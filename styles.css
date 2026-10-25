@@ -427,6 +427,24 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	flex-wrap: wrap;
 }
 
+.diff-rename-match-summary {
+	margin-block: 4px;
+}
+
+.diff-rename-match-score {
+	display: inline-block;
+	padding: 1px 6px;
+	border: 2px solid var(--diff-match-color);
+	border-radius: 4px;
+	background-color: color-mix(in srgb, var(--diff-match-color) 20%, var(--background-primary));
+	color: var(--text-normal);
+	font-weight: var(--font-bold);
+}
+
+.diff-rename-match-score.is-identical { --diff-match-color: var(--color-green); }
+.diff-rename-match-score.is-similar { --diff-match-color: var(--color-yellow); }
+.diff-rename-match-score.is-different { --diff-match-color: var(--color-red); }
+
 .diff-view-rename-suggestions:empty {
 	display: none;
 }

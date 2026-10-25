@@ -24,7 +24,14 @@ export function renderRenameSuggestions(container: HTMLElement, diff: PendingDif
 		const best = candidates[0];
 		if (best) {
 			renamePaths(container, diff.path ?? "Missing file", best.path);
-			container.createDiv({text: best.score === 1 ? "Possible rename · identical contents; confirmation required." : `Possible rename · ${Math.floor(best.score * 100)}% content similarity; confirmation required.`});
+			const summary = container.createDiv({cls: "diff-rename-match-summary"});
+			summary.createSpan({text: "Possible rename · "});
+			const level = best.score === 1 ? "identical" : best.score >= 0.97 ? "similar" : "different";
+			summary.createSpan({
+				cls: `diff-rename-match-score is-${level}`,
+				text: best.score === 1 ? "Identical contents" : `${Math.floor(best.score * 100)}% content similarity`,
+			});
+			summary.createSpan({text: "; confirmation required."});
 			if (candidates.length > 1) container.createDiv({text: `${candidates.length - 1} other possible matches available.`});
 		} else if (diff.renameDecisionPending) {
 			container.createDiv({text: "Association undone. Select a renamed file or treat these as separate files to enable deletion actions."});
