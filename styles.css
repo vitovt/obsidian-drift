@@ -416,6 +416,14 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	color: var(--text-error);
 }
 
+.diff-rename-draft {
+	display: block;
+	width: 100%;
+	min-height: 10em;
+	font-family: var(--font-monospace);
+	white-space: pre-wrap;
+}
+
 .diff-view-bulk-counts {
 	grid-column: 1 / -1;
 	color: var(--text-muted);
@@ -450,14 +458,14 @@ body:has(.diff-view-filepath:hover) .tooltip {
 }
 
 .diff-rename-modal .modal-content {
-	display: flex;
-	flex-direction: column;
+	display: block;
 	min-height: 0;
+	overflow-y: auto;
 }
 
 .diff-rename-preview {
-	flex: 1 1 auto;
 	min-height: 80px;
+	max-height: 45vh;
 	overflow: auto;
 }
 

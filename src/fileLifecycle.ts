@@ -93,7 +93,7 @@ export class FileLifecycle {
 				if (diff.originalPath === next) {
 					const wasRenameOnly = renameOnly(diff);
 					diff.originalPath = undefined;
-					if (wasRenameOnly) continue;
+					if (wasRenameOnly && !diff.renameUndo) continue;
 				}
 				reviews.set(next, diff);
 			}

@@ -4,6 +4,7 @@ import {EditorState, Transaction, Extension} from "@codemirror/state";
 import {DEFAULT_SETTINGS, ExternalDiffSettings, ExternalDiffSettingTab, manualEditorEvents} from "./settings";
 import {DiffView, DIFF_VIEW_TYPE, PendingDiff} from "./DiffView";
 import {PersistedDiffEntry, restoreReview} from "./reviewDraft";
+import {SavedDraftModal, restoreSavedDraft} from "./savedDraftModal";
 import {EXPORT_TEXT_VIEW, ExportTextView} from "./export/ExportTextView";
 import {formatExportFilename} from "./export/filename";
 import {validContextLines} from "./export/unifiedDiff";
@@ -350,7 +351,7 @@ export default class ExternalDiffPlugin extends Plugin {
 				this.pendingDiffs.set(entry.path, diff);
 				continue;
 			}
-			const snapshot = restoreReview(entry, currentContent) ?? (entry.originalPath || entry.created ? {oldContent: entry.oldContent, newContent: currentContent, draftContent: currentContent, conflicted: false} : null);
+			const snapshot = restoreReview(entry, currentContent) ?? (entry.originalPath || entry.created || entry.renameUndo || entry.savedDrafts?.length ? {oldContent: entry.oldContent, newContent: currentContent, draftContent: currentContent, conflicted: false} : null);
 			if (!snapshot) continue;
 			const diff = Object.assign(this.makeDiffCallbacks(entry.path, snapshot.oldContent, snapshot.newContent), snapshot);
 			diff.originalPath = entry.originalPath;
@@ -700,6 +701,15 @@ export default class ExternalDiffPlugin extends Plugin {
 			onKeepDeletion: () => this.operations.keepDeletion(diff.path!, diff),
 			onFindRename: () => new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher).open(),
 			onUndoRename: () => this.renameMatcher.undo(diff),
+			onSavedDrafts: () => {
+				const expected = diff.draftContent;
+				new SavedDraftModal(this.app, diff, content => {
+					if (this.pendingDiffs.get(diff.path!) !== diff || diff.draftContent !== expected || this.applying.has(diff.path!)) return false;
+					restoreSavedDraft(diff, content);
+					this.getExistingDiffView()?.addFile(diff.path!, diff);
+					return true;
+				}).open();
+			},
 			onConfirmRename: async target => {
 				if (!await this.renameMatcher.confirmCandidate(diff.path!, diff, target)) {
 					new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher, target).open();

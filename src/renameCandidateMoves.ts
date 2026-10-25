@@ -20,6 +20,11 @@ export function moveRenameCandidates<T>(created: Map<string, T>, reviews: Map<st
 		if (next !== undefined && (next === path || !previous.has(next))) created.set(next, candidate);
 	}
 	for (const [source, diff] of reviews) {
+		// Only the active binding follows a native move; historical source paths stay intact.
+		if (diff.renameUndo) {
+			const next = destination(diff.renameUndo.targetPath);
+			if (next === source) diff.renameUndo.targetPath = next;
+		}
 		const suggestions = diff.renameCandidates;
 		if (!suggestions) continue;
 		const paths = new Set(suggestions.map(candidate => candidate.path));

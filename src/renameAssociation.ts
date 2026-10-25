@@ -30,8 +30,11 @@ export type AssociationPlan = {kind: "combine"; result: string; from: "source" |
 /** Compatibility concerns review history, never proof of file identity. */
 export function planAssociation(source: PendingDiff, target: PendingDiff | undefined, current: string): AssociationPlan {
 	const sourceEdited = source.draftContent !== source.newContent;
-	if (!target) return {kind: "combine", result: sourceEdited ? source.draftContent : current, from: sourceEdited ? "source" : "disk"};
-	if (target.created || target.deleted || target.missing || target.originalPath || target.renameUndo || target.renameDecisionPending) {
+	if (!target) {
+		if (sourceEdited && (source.conflicted || source.newContent !== current)) return {kind: "choose", reason: "The source draft was edited against an older file version. Choose or edit the combined result before linking."};
+		return {kind: "combine", result: sourceEdited ? source.draftContent : current, from: sourceEdited ? "source" : "disk"};
+	}
+	if (target.created || target.deleted || target.missing || target.originalPath || target.renameUndo || target.renameDecisionPending || target.renameCandidates?.length) {
 		return {kind: "blocked", reason: "The selected file has its own unfinished review of a creation, deletion or rename. Review it separately before linking."};
 	}
 	if (target.oldContent !== source.newContent || (source.matchContent ?? source.newContent) !== source.newContent) {

@@ -6,6 +6,11 @@ import {renamePaths} from "./renamePaths";
 export function renderRenameSuggestions(container: HTMLElement, diff: PendingDiff, tracking: boolean): void {
 	container.empty();
 	container.removeAttribute("title");
+	if (diff.savedDrafts?.length && diff.onSavedDrafts) {
+		const saved = container.createEl("button", {text: `Saved drafts… (${diff.savedDrafts.length})`});
+		saved.title = "Recover versions preserved by undoing an association. Available until this review is resolved.";
+		saved.addEventListener("click", () => diff.onSavedDrafts?.());
+	}
 	if (diff.renameUndo && diff.onUndoRename) {
 		const undo = container.createEl("button", {text: "Undo association"});
 		undo.title = "Reopen the rename decision without moving files. Available until this review is resolved, including after restart.";

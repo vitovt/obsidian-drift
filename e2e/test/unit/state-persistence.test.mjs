@@ -170,3 +170,22 @@ test('recent rename candidates persist without checkpoint storage', async () => 
   assert.equal(restored.recentRenameCandidates[0][0], 'known.md');
   assert.equal(restored.baselines, undefined);
 });
+
+test('combined review commits both undo snapshots together and retains them after a failed update', async () => {
+  const data = legacy(), f = fixture(data), store = f.makeStore();
+  await store.load(f.disk); await store.save(data);
+  const combined = data.pendingDiffs[0];
+  combined.renameUndo.target = {path: 'a.md', oldContent: 'old', newContent: 'external', draftContent: 'target draft', conflicted: false};
+  combined.renameUndo.resultDraft = 'chosen result';
+  combined.renameUndo.links = [{source: 'old.md', score: .98}];
+  combined.savedDrafts = [{label: 'Combined result', content: 'saved work'}];
+  await store.save(data);
+  const committed = clone(data);
+  combined.renameUndo.target.draftContent = 'later target work';
+  combined.savedDrafts.push({label: 'Later work', content: 'new work'});
+  f.failCommit = true;
+  await assert.rejects(store.save(data), /Index write failed/);
+  assert.deepEqual(await f.makeStore().load(f.disk), committed);
+  f.failCommit = false; await store.save(data);
+  assert.deepEqual(await f.makeStore().load(f.disk), data);
+});

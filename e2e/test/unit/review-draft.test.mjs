@@ -25,7 +25,7 @@ export function setIcon() {}
 export function setTooltip() {}
 `;
 const result = await build({
-  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export * from './src/reviewDraft'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
+  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export * from './src/reviewDraft'; export * from './src/renameAssociation'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
   bundle: true, write: false, platform: 'node', format: 'esm',
   plugins: [{name: 'mock-obsidian', setup(b) {
     b.onResolve({filter: /^obsidian$/}, () => ({path: 'obsidian', namespace: 'mock'}));
@@ -34,7 +34,7 @@ const result = await build({
     b.onLoad({filter: /.*/, namespace: 'mock'}, () => ({contents: mock, loader: 'js'}));
   }}],
 });
-const {searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
+const {planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 
 function setup(disk = 'external') {
@@ -892,7 +892,7 @@ test('disabling matching preserves unresolved suggestions and bulk exclusions', 
   } finally { matcher.dispose(); }
 });
 
-test('rename confirmation explains missing preview and remains retryable after errors', async () => {
+test('rename confirmation requires a refreshed preview after errors', async () => {
   const modal = Object.create(RenameReviewModal.prototype);
   modal.confirmButton = {disabled: false};
   let message = '';
@@ -909,11 +909,14 @@ test('rename confirmation explains missing preview and remains retryable after e
   modal.selected = {path: 'new.md', content: 'preview'};
   await modal.confirm();
   assert.match(message, /files changed/);
-  assert.equal(modal.confirmButton.disabled, false);
+  assert.equal(modal.confirmButton.disabled, true);
   assert.equal(attempts, 1);
   assert.equal(closed, false);
 
   modal.matcher.confirm = async () => { attempts++; };
+  await modal.confirm();
+  assert.equal(attempts, 1);
+  modal.confirmButton.disabled = false; // Refresh preview succeeds.
   await modal.confirm();
   assert.equal(attempts, 2);
   assert.equal(closed, true);
@@ -1653,5 +1656,137 @@ test('undo restores competing candidate links without discarding their originals
     await matcher.undo(source);
     assert.ok(competitor.renameCandidates.some(candidate => candidate.path === 'new.md'));
     assert.deepEqual(new Set(plugin.pendingDiffs.get('new.md').renameSources), new Set(['old.md', 'another.md']));
+  } finally { matcher.dispose(); }
+});
+
+test('source and two-draft histories require explicit resolution and preserve both alternatives', async () => {
+  for (const twoDrafts of [false, true]) {
+    const state = matcherSetup(); const {matcher, plugin, io} = state;
+    try {
+      const {source, target, current} = occupiedMatch(state, {sourceDraft: 'source work', targetDraft: twoDrafts ? 'target work' : undefined});
+      await matcher.refresh();
+      assert.equal(planAssociation(source, target, current).kind, 'choose');
+      assert.equal(await matcher.confirmCandidate('old.md', source, 'new.md'), false);
+      await assert.rejects(matcher.confirm('old.md', source, 'new.md', current), /Choose or edit/);
+      assert.equal(plugin.pendingDiffs.size, 2);
+      const preview = matcher.preview(source, 'new.md');
+      await matcher.confirm('old.md', source, 'new.md', current, {preview, result: 'explicit combined work'});
+      assert.equal(source.oldContent, 'earliest original'); assert.equal(source.newContent, current);
+      assert.equal(source.draftContent, 'explicit combined work'); assert.equal(source.conflicted, false);
+      const entries = JSON.parse(JSON.stringify(plugin.serializePendingDiffs()));
+      plugin.pendingDiffs.clear(); await plugin.restorePendingDiffs(entries);
+      const restored = plugin.pendingDiffs.get('new.md');
+      restored.onDraftChange('more work after linking');
+      await matcher.undo(restored);
+      assert.equal(plugin.pendingDiffs.get('old.md').draftContent, 'source work');
+      assert.equal(plugin.pendingDiffs.get('new.md').draftContent, twoDrafts ? 'target work' : current);
+      assert.ok(restored.savedDrafts.some(draft => draft.content === 'more work after linking'));
+      assert.ok(restored.savedDrafts.some(draft => draft.content === 'explicit combined work'));
+      restoreSavedDraft(restored, 'more work after linking');
+      assert.equal(restored.draftContent, 'more work after linking');
+      assert.ok(restored.savedDrafts.some(draft => draft.content === 'source work'));
+      assert.equal(io.writes, 0);
+    } finally { matcher.dispose(); }
+  }
+});
+
+test('explicit resolution rejects stale preview drafts and a replaced target review', async () => {
+  for (const change of ['source', 'target', 'replacement']) {
+    const state = matcherSetup(); const {matcher, plugin} = state;
+    try {
+      const {source, target, current} = occupiedMatch(state, {sourceDraft: 'source work', targetDraft: 'target work'});
+      const preview = matcher.preview(source, 'new.md');
+      if (change === 'source') source.draftContent = 'new source work';
+      if (change === 'target') target.draftContent = 'new target work';
+      if (change === 'replacement') plugin.pendingDiffs.set('new.md', {...target});
+      await assert.rejects(matcher.confirm('old.md', source, 'new.md', current, {preview, result: 'old choice'}), /changed/);
+      assert.equal(plugin.pendingDiffs.size, 2);
+    } finally { matcher.dispose(); }
+  }
+});
+
+test('conflicted destination drafts must be reconciled against current disk contents', async () => {
+  const state = matcherSetup(); const {matcher, contents, plugin} = state;
+  try {
+    const {source, target, current} = occupiedMatch(state, {targetDraft: 'target work'});
+    const latest = current + '\nexternal change'; contents.set('new.md', latest); target.conflicted = true;
+    const preview = matcher.preview(source, 'new.md');
+    await assert.rejects(matcher.confirm('old.md', source, 'new.md', latest), /Choose or edit/);
+    await matcher.confirm('old.md', source, 'new.md', latest, {preview, result: 'resolved latest draft'});
+    assert.equal(source.newContent, latest); assert.equal(source.conflicted, false);
+    await matcher.undo(source);
+    const restored = plugin.pendingDiffs.get('new.md');
+    assert.equal(restored.draftContent, 'target work'); assert.equal(restored.conflicted, true);
+    assert.equal(plugin.baselines.get('new.md'), latest);
+  } finally { matcher.dispose(); }
+});
+
+test('independent originals and destination lifecycle histories cannot be overridden by draft choice', async () => {
+  for (const field of ['original', 'created', 'originalPath', 'deleted', 'renameUndo', 'matchContent']) {
+    const state = matcherSetup(); const {matcher, plugin} = state;
+    try {
+      const {source, target, current} = occupiedMatch(state);
+      if (field === 'original') target.oldContent = 'unrelated original';
+      else if (field === 'matchContent') source.matchContent = 'newer source contents';
+      else target[field] = field === 'originalPath' ? 'another.md' : field === 'renameUndo' ? {sourcePath: 'a.md', targetPath: 'new.md', source: {...target}} : true;
+      const preview = matcher.preview(source, 'new.md');
+      await assert.rejects(matcher.confirm('old.md', source, 'new.md', current, {preview, result: 'forced choice'}), /unfinished review/);
+      assert.equal(plugin.pendingDiffs.get('new.md'), target); assert.equal(plugin.pendingDiffs.get('old.md'), source);
+    } finally { matcher.dispose(); }
+  }
+});
+
+test('successive associations retain prior undo after serialization and native target moves', async () => {
+  const state = matcherSetup(); const {matcher, deleted, created, plugin, files, contents, lifecycle} = state;
+  try {
+    const source = deleted('old.md'); created('middle.md');
+    await matcher.confirm('old.md', source, 'middle.md', matchText);
+    const previous = source.renameUndo;
+    files.delete('middle.md'); source.deleted = true; source.missing = true;
+    created('new.md');
+    await matcher.confirm('middle.md', source, 'new.md', matchText);
+    assert.equal(source.renameUndo.source.renameUndo, previous);
+    const entries = JSON.parse(JSON.stringify(plugin.serializePendingDiffs()));
+    plugin.pendingDiffs.clear(); await plugin.restorePendingDiffs(entries);
+    const restored = plugin.pendingDiffs.get('new.md');
+    const file = files.get('new.md'); files.delete('new.md'); file.path = 'moved.md'; files.set(file.path, file);
+    contents.set('moved.md', matchText); lifecycle.rename(file, 'new.md');
+    assert.equal(restored.renameUndo.targetPath, 'moved.md');
+    await matcher.undo(restored);
+    assert.equal(plugin.pendingDiffs.get('middle.md'), restored);
+    assert.equal(restored.renameUndo.sourcePath, 'old.md'); assert.equal(restored.originalPath, 'old.md');
+    // Recreate the intermediate destination so the earlier association can also be undone.
+    created('middle.md'); restored.deleted = false; restored.missing = false;
+    await matcher.undo(restored);
+    assert.equal(plugin.pendingDiffs.get('old.md'), restored); assert.equal(restored.renameUndo, undefined);
+  } finally { matcher.dispose(); lifecycle.dispose(); }
+});
+
+test('reviewing latest associated contents keeps the initial Original and both undo snapshots', async () => {
+  const state = matcherSetup(); const {matcher, plugin, contents} = state;
+  try {
+    const {source, current} = occupiedMatch(state);
+    await matcher.confirm('old.md', source, 'new.md', current);
+    source.draftContent = 'user work';
+    const saved = source.renameUndo;
+    contents.set('new.md', current + '\nnew change');
+    await source.onReviewLatest();
+    const latest = plugin.pendingDiffs.get('new.md');
+    assert.equal(latest.oldContent, 'earliest original'); assert.equal(latest.renameUndo, saved);
+    assert.equal(latest.draftContent, 'user work');
+    await matcher.undo(latest);
+    assert.equal(plugin.pendingDiffs.size, 2);
+    assert.equal(plugin.pendingDiffs.get('new.md').conflicted, true);
+  } finally { matcher.dispose(); }
+});
+
+test('undo retains a custom combined result even without subsequent edits', async () => {
+  const state = matcherSetup(); const {matcher} = state;
+  try {
+    const {source, current} = occupiedMatch(state, {sourceDraft: 'source work', targetDraft: 'target work'});
+    await matcher.confirm('old.md', source, 'new.md', current, {preview: matcher.preview(source, 'new.md'), result: 'custom merged work'});
+    await matcher.undo(source);
+    assert.ok(source.savedDrafts.some(draft => draft.content === 'custom merged work'));
+    assert.equal(source.draftContent, 'source work');
   } finally { matcher.dispose(); }
 });

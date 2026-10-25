@@ -69,6 +69,7 @@ export interface PendingDiff extends ReviewSnapshot {
 	onKeepSeparate?: () => void;
 	onResumeMatching?: () => void;
 	onUndoRename?: () => Promise<void>;
+	onSavedDrafts?: () => void;
 	onDraftChange: (content: string) => void;
 	onReviewLatest: () => Promise<void>;
 }

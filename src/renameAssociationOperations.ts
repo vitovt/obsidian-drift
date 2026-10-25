@@ -44,8 +44,9 @@ export class RenameAssociationOperations {
 			const other = reviews.get(targetPath);
 			const plan = planAssociation(diff, other, current);
 			if (plan.kind === "blocked") throw new Error(plan.reason);
-			if (plan.kind === "choose" && options.result === undefined) throw new AssociationChoiceError(plan.reason);
-			const result = options.result ?? (plan.kind === "combine" ? plan.result : current);
+			if (options.result !== undefined && !options.preview) throw new Error("Preview both reviews before choosing a combined result.");
+			if (plan.kind === "choose" && options.result === undefined && (other || options.preview)) throw new AssociationChoiceError(plan.reason);
+			const result = options.result ?? (plan.kind === "combine" ? plan.result : diff.draftContent);
 			const before = snapshotReview(diff), beforeTarget = other && snapshotReview(other);
 			const beforeEditor = diff.editorState, targetEditor = other?.editorState;
 			const legacyConflict = !other && options.result === undefined && diff.draftContent !== diff.newContent && diff.newContent !== current;
@@ -99,6 +100,9 @@ export class RenameAssociationOperations {
 			}
 			const draft = diff.draftContent, editor = diff.editorState;
 			const alternatives = diff.savedDrafts ?? [];
+			const combined = saved.resultDraft;
+			const combinedIsAlternative = combined !== undefined && combined !== saved.source.draftContent &&
+				combined !== saved.target?.draftContent && combined !== diff.newContent;
 			const changedDraft = draft !== (saved.resultDraft ?? diff.newContent);
 			Object.assign(diff, snapshotReview(saved.source));
 			diff.path = sourcePath;
@@ -107,6 +111,9 @@ export class RenameAssociationOperations {
 			if (changedDraft && !saved.target) { diff.draftContent = draft; diff.editorState = editor; }
 			if (changedDraft && saved.target && draft !== diff.draftContent && draft !== saved.target.draftContent) {
 				diff.savedDrafts = [...(diff.savedDrafts ?? []), {label: "Result edited after association", content: draft}];
+			}
+			if (combinedIsAlternative && !diff.savedDrafts?.some(item => item.content === combined)) {
+				(diff.savedDrafts ??= []).push({label: "Combined result", content: combined});
 			}
 			for (const alternative of alternatives) {
 				if (!diff.savedDrafts?.some(item => item.content === alternative.content)) (diff.savedDrafts ??= []).push(alternative);

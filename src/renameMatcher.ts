@@ -1,7 +1,7 @@
 import {TFile, type TAbstractFile, type Vault} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {ExternalDiffSettings} from "./settings";
-import {associationPreview, AssociationChoiceError} from "./renameAssociation";
+import {associationPreview, AssociationChoiceError, planAssociation} from "./renameAssociation";
 import {RenameAssociationOperations, RenameContentChangedError, type AssociationOptions} from "./renameAssociationOperations";
 import {fingerprint, similarity, MAX_MATCH_TEXT, type Fingerprint} from "./renameSimilarity";
 import {moveRenameCandidates} from "./renameCandidateMoves";
@@ -175,6 +175,7 @@ export class RenameMatcher {
 		// Exact suggestions can be revalidated against the source after cache eviction.
 		const expected = suggestion.score === 1 ? diff.matchContent ?? diff.newContent : candidate?.text;
 		if (expected === undefined) return false;
+		if (planAssociation(diff, this.host.reviews.get(targetPath), expected).kind === "choose") return false;
 		try {
 			await this.confirm(sourcePath, diff, targetPath, expected);
 			return true;

@@ -6,6 +6,8 @@ import type {PendingDiff} from "./DiffView";
 import type {RenameMatcher} from "./renameMatcher";
 import {searchRenameFiles} from "./renameSearch";
 import {renamePath, renamePaths} from "./renamePaths";
+import {previewCurrent, type AssociationPreview} from "./renameAssociation";
+import {renderRenameResolution} from "./renameResolution";
 
 class RenameFilePicker extends FuzzySuggestModal<TFile> {
 	constructor(app: App, private source: string, private select: (file: TFile) => void) {
@@ -23,7 +25,8 @@ export class RenameReviewModal extends Modal {
 	private previewEl!: HTMLElement;
 	private status!: HTMLElement;
 	private confirmButton!: HTMLButtonElement;
-	private selected?: {path: string; content: string};
+	private selected?: {path: string; content: string; preview: AssociationPreview; result?: string};
+	private resolutionEl!: HTMLElement;
 	private generation = 0;
 	private closed = false;
 	private searchGeneration = 0;
@@ -56,11 +59,15 @@ export class RenameReviewModal extends Modal {
 			.addButton(button => button.setButtonText("Treat as separate files").onClick(() => { this.matcher.keepSeparate(this.diff); this.close(); }));
 		if (this.diff.draftContent !== this.diff.newContent) this.contentEl.createEl("p", {text: "Your edited result and undo history will be preserved. The preview compares the last known contents with the selected file."});
 		this.previewEl = this.contentEl.createDiv({cls: "diff-rename-preview"});
+		this.resolutionEl = this.contentEl.createDiv();
 		const footer = this.contentEl.createDiv({cls: "diff-rename-footer"});
 		this.status = footer.createDiv({cls: "diff-rename-status", attr: {"aria-live": "polite"}});
 		this.status.setText("Preview a candidate before confirming the rename.");
 		new Setting(footer)
 			.addButton(button => button.setButtonText("Cancel").onClick(() => this.close()))
+			.addButton(button => button.setButtonText("Refresh preview").onClick(() => {
+				if (this.selected) void this.select(this.selected.path);
+			}))
 			.addButton(button => {
 				button.setButtonText("Confirm rename").setCta().onClick(() => { void this.confirm(); });
 				this.confirmButton = button.buttonEl;
@@ -97,15 +104,18 @@ export class RenameReviewModal extends Modal {
 		this.confirmButton.disabled = true;
 		this.preview?.destroy(); this.preview = undefined;
 		this.previewEl.empty();
+		this.resolutionEl.empty();
 		this.status.removeClass("is-error");
 		this.status.setText("Loading preview…");
 		try {
 			const file = this.app.vault.getAbstractFileByPath(path);
 			if (!(file instanceof TFile) || file.extension !== "md") throw new Error("The selected Markdown file is no longer available.");
 			if (file.stat.size > 1024 * 1024 || (this.diff.matchContent ?? this.diff.newContent).length > 1024 * 1024) throw new Error("This file exceeds the 1 MB rename preview limit.");
+			const preview = this.matcher.preview(this.diff, path);
 			const content = await this.app.vault.read(file);
 			if (this.closed || generation !== this.generation) return;
 			if (file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file) throw new Error("The selected file moved. Select it again.");
+			if (!previewCurrent(preview, this.diff, this.matcher.preview(this.diff, path).target)) throw new Error("The reviews changed. Refresh the preview before linking.");
 			const extensions = [lineNumbers(), EditorView.lineWrapping, EditorState.readOnly.of(true), EditorView.editable.of(false)];
 			this.preview = new MergeView({parent: this.previewEl,
 				a: {doc: this.diff.matchContent ?? this.diff.newContent, extensions}, b: {doc: content, extensions},
@@ -113,8 +123,13 @@ export class RenameReviewModal extends Modal {
 			this.status.empty();
 			renamePaths(this.status, this.path, path, true);
 			this.status.createSpan({text: "Confirm rename links this review to the selected file; it does not move or modify files."});
-			this.selected = {path, content};
-			this.confirmButton.disabled = false;
+			this.selected = {path, content, preview};
+			const kind = renderRenameResolution(this.resolutionEl, this.diff, preview, content, result => {
+				if (this.selected?.preview !== preview) return;
+				this.selected.result = result;
+				this.confirmButton.disabled = false;
+			});
+			this.confirmButton.disabled = kind !== "combine";
 		} catch (error) {
 			if (!this.closed && generation === this.generation) this.showError(error, "Could not load preview.");
 		}
@@ -128,12 +143,14 @@ export class RenameReviewModal extends Modal {
 		}
 		this.confirmButton.disabled = true;
 		try {
-			await this.matcher.confirm(this.path, this.diff, this.selected.path, this.selected.content);
+			await this.matcher.confirm(this.path, this.diff, this.selected.path, this.selected.content,
+				{preview: this.selected.preview, result: this.selected.result});
 			this.close();
 		} catch (error) {
 			if (!this.closed) {
 				this.showError(error, "Could not confirm rename.");
-				this.confirmButton.disabled = false;
+				// A stale preview cannot authorize another attempt; Refresh preview re-enables it.
+				this.confirmButton.disabled = true;
 			}
 		}
 	}
