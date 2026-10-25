@@ -25,7 +25,8 @@ export class RenameReviewModal extends Modal {
 	private previewEl!: HTMLElement;
 	private status!: HTMLElement;
 	private confirmButton!: HTMLButtonElement;
-	private selected?: {path: string; content: string; preview: AssociationPreview; result?: string};
+	private selected?: {path: string; content: string; preview: AssociationPreview; result?: string; valid?: boolean};
+	private confirming = false;
 	private resolutionEl!: HTMLElement;
 	private generation = 0;
 	private closed = false;
@@ -99,6 +100,7 @@ export class RenameReviewModal extends Modal {
 	}
 
 	private async select(path: string): Promise<void> {
+		if (this.confirming) return;
 		const generation = ++this.generation;
 		this.selected = undefined;
 		this.confirmButton.disabled = true;
@@ -125,10 +127,14 @@ export class RenameReviewModal extends Modal {
 			this.status.createSpan({text: "Confirm rename links this review to the selected file; it does not move or modify files."});
 			this.selected = {path, content, preview};
 			const kind = renderRenameResolution(this.resolutionEl, this.diff, preview, content, result => {
-				if (this.selected?.preview !== preview) return;
+				if (this.selected?.preview !== preview || this.selected.valid === false || this.confirming) return;
 				this.selected.result = result;
 				this.confirmButton.disabled = false;
 			});
+			if (kind === "blocked") {
+				const separate = this.resolutionEl.createEl("button", {text: "Treat this pair as separate"});
+				separate.addEventListener("click", () => { this.matcher.separatePair(this.path, path); this.close(); });
+			}
 			this.confirmButton.disabled = kind !== "combine";
 		} catch (error) {
 			if (!this.closed && generation === this.generation) this.showError(error, "Could not load preview.");
@@ -136,12 +142,15 @@ export class RenameReviewModal extends Modal {
 	}
 
 	private async confirm(): Promise<void> {
-		if (this.confirmButton.disabled) return;
+		if (this.confirmButton.disabled || this.selected?.valid === false) return;
 		if (!this.selected) {
 			this.showError("Preview a candidate before confirming the rename.", "Select a file first.");
 			return;
 		}
 		this.confirmButton.disabled = true;
+		this.confirming = true;
+		this.resolutionEl?.querySelectorAll<HTMLButtonElement | HTMLTextAreaElement>("button, textarea")
+			.forEach(control => { control.disabled = true; });
 		try {
 			await this.matcher.confirm(this.path, this.diff, this.selected.path, this.selected.content,
 				{preview: this.selected.preview, result: this.selected.result});
@@ -149,9 +158,12 @@ export class RenameReviewModal extends Modal {
 		} catch (error) {
 			if (!this.closed) {
 				this.showError(error, "Could not confirm rename.");
+				this.selected.valid = false;
 				// A stale preview cannot authorize another attempt; Refresh preview re-enables it.
 				this.confirmButton.disabled = true;
 			}
+		} finally {
+			this.confirming = false;
 		}
 	}
 

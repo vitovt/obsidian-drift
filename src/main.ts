@@ -701,6 +701,12 @@ export default class ExternalDiffPlugin extends Plugin {
 			onKeepDeletion: () => this.operations.keepDeletion(diff.path!, diff),
 			onFindRename: () => new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher).open(),
 			onUndoRename: () => this.renameMatcher.undo(diff),
+			onReviewRenameSource: sourcePath => {
+				const source = this.pendingDiffs.get(sourcePath);
+				if (source) new RenameReviewModal(this.app, sourcePath, source, this.renameMatcher, diff.path).open();
+			},
+			onSeparateRenamePair: source => this.renameMatcher.separatePair(source, diff.path!),
+			onSeparateRenameTarget: () => this.renameMatcher.separateTarget(diff.path!),
 			onSavedDrafts: () => {
 				const expected = diff.draftContent;
 				new SavedDraftModal(this.app, diff, content => {

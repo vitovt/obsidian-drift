@@ -470,9 +470,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 }
 
 .diff-rename-footer {
-	flex-shrink: 0;
-	position: sticky;
-	bottom: 0;
 	background: var(--background-primary);
 }
 

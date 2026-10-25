@@ -1,7 +1,7 @@
 import {TFile, type TAbstractFile, type Vault} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {ExternalDiffSettings} from "./settings";
-import {associationPreview, AssociationChoiceError, planAssociation} from "./renameAssociation";
+import {associationPreview, AssociationChoiceError, planAssociation, rebuildRenameSources} from "./renameAssociation";
 import {RenameAssociationOperations, RenameContentChangedError, type AssociationOptions} from "./renameAssociationOperations";
 import {fingerprint, similarity, MAX_MATCH_TEXT, type Fingerprint} from "./renameSimilarity";
 import {moveRenameCandidates} from "./renameCandidateMoves";
@@ -116,7 +116,7 @@ export class RenameMatcher {
 				const candidates: {path: string; score: number}[] = [];
 				let comparisons = 0;
 				for (const [target, candidate] of this.created) {
-					if (candidate.print && target !== path && vault.getAbstractFileByPath(target) instanceof TFile) {
+					if (candidate.print && target !== path && !diff.renameExcluded?.includes(target) && vault.getAbstractFileByPath(target) instanceof TFile) {
 						const score = similarity(source, candidate.print);
 						if (score >= 0.8) candidates.push({path: target, score});
 					}
@@ -140,7 +140,7 @@ export class RenameMatcher {
 			const suggested = [...(results.get(path) ?? []), ...previous.filter(candidate => !settings.enabled || !settings.trackFileRenames || !this.created.has(candidate.path))]
 				.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path)).slice(0, 8);
 			diff.renameCandidates = (diff.missing || diff.deleted) && !diff.renameDismissed
-				? suggested.filter(candidate => candidate.path !== path && vault.getAbstractFileByPath(candidate.path) instanceof TFile) : [];
+				? suggested.filter(candidate => candidate.path !== path && !diff.renameExcluded?.includes(candidate.path) && vault.getAbstractFileByPath(candidate.path) instanceof TFile) : [];
 			for (const candidate of diff.renameCandidates) {
 				const target = reviews.get(candidate.path);
 				if (target) (target.renameSources ??= []).push(path);
@@ -155,12 +155,38 @@ export class RenameMatcher {
 		diff.renameDecisionPending = false;
 		diff.renameDismissed = true;
 		diff.renameCandidates = [];
+		rebuildRenameSources(this.host.reviews);
 		this.schedule();
 		this.host.changed();
 	}
 
 	resume(diff: PendingDiff): void {
 		diff.renameDismissed = false;
+		diff.renameExcluded = [];
+		this.schedule();
+		this.host.changed();
+	}
+
+	/** Reject a pair without dismissing other candidates or accepting either review. */
+	separatePair(sourcePath: string, targetPath: string): void {
+		this.separatePairs([sourcePath], targetPath);
+	}
+
+	separateTarget(targetPath: string): void {
+		// Use current links, not a UI snapshot: another candidate may have arrived.
+		const sources = [...this.host.reviews].filter(([, review]) => review.renameCandidates?.some(candidate => candidate.path === targetPath));
+		this.separatePairs(sources.map(([source]) => source), targetPath);
+	}
+
+	private separatePairs(sourcePaths: string[], targetPath: string): void {
+		for (const path of sourcePaths) {
+			const source = this.host.reviews.get(path);
+			if (!source) continue;
+			source.renameExcluded = [...new Set([...(source.renameExcluded ?? []), targetPath])];
+			source.renameCandidates = source.renameCandidates?.filter(candidate => candidate.path !== targetPath);
+			if (!source.renameCandidates?.length) source.renameDecisionPending = false;
+		}
+		rebuildRenameSources(this.host.reviews);
 		this.schedule();
 		this.host.changed();
 	}
@@ -175,7 +201,7 @@ export class RenameMatcher {
 		// Exact suggestions can be revalidated against the source after cache eviction.
 		const expected = suggestion.score === 1 ? diff.matchContent ?? diff.newContent : candidate?.text;
 		if (expected === undefined) return false;
-		if (planAssociation(diff, this.host.reviews.get(targetPath), expected).kind === "choose") return false;
+		if (planAssociation(diff, this.host.reviews.get(targetPath), expected).kind !== "combine") return false;
 		try {
 			await this.confirm(sourcePath, diff, targetPath, expected);
 			return true;

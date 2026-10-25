@@ -609,7 +609,8 @@ test('uncached exact confirmation retains path, review and busy guards', async (
       if (reason === 'moved') plugin.app.vault.read = async file => {
         files.delete('new.md'); file.path = 'elsewhere.md'; files.set(file.path, file); return matchText;
       };
-      await assert.rejects(matcher.confirmCandidate('old.md', diff, 'new.md'), /changed|unfinished review/);
+      if (reason === 'occupied') assert.equal(await matcher.confirmCandidate('old.md', diff, 'new.md'), false);
+      else await assert.rejects(matcher.confirmCandidate('old.md', diff, 'new.md'), /changed|unfinished review/);
       assert.equal(diff.path, 'old.md'); assert.equal(diff.oldContent, matchText);
       assert.equal(io.writes, 0);
     } finally { matcher.dispose(); }
@@ -677,7 +678,7 @@ test('folder moves migrate nested candidates and review references but respect p
     assert.deepEqual(new Set(source.renameCandidates.map(c => c.path)), new Set(['moved/a.md', 'moved/nested/b.md', 'folder-other/c.md']));
     assert.equal(matcher.created.get('folder-other/c.md'), unaffected);
     await matcher.refresh();
-    await assert.rejects(matcher.confirmCandidate('old.md', source, 'moved/a.md'), /unfinished review/);
+    assert.equal(await matcher.confirmCandidate('old.md', source, 'moved/a.md'), false);
     assert.equal(await matcher.confirmCandidate('old.md', source, 'moved/nested/b.md'), true);
     assert.equal(target.draftContent, 'precious draft'); assert.equal(io.writes, 0);
   } finally { matcher.dispose(); lifecycle.dispose(); }
@@ -917,6 +918,7 @@ test('rename confirmation requires a refreshed preview after errors', async () =
   await modal.confirm();
   assert.equal(attempts, 1);
   modal.confirmButton.disabled = false; // Refresh preview succeeds.
+  modal.selected.valid = true;
   await modal.confirm();
   assert.equal(attempts, 2);
   assert.equal(closed, true);
@@ -1486,7 +1488,7 @@ test('missing legacy reviews survive restart and link with tracking disabled', a
   } finally { matcher.dispose(); }
 });
 
-test('manual missing-file linking preserves drafts and refuses every destination review', async () => {
+test('manual missing-file linking preserves drafts and refuses independent histories', async () => {
   const {matcher, plugin, created, deleted} = matcherSetup();
   try {
     const diff = deleted('old.md'); diff.deleted = undefined; diff.missing = true;
@@ -1722,12 +1724,11 @@ test('conflicted destination drafts must be reconciled against current disk cont
 });
 
 test('independent originals and destination lifecycle histories cannot be overridden by draft choice', async () => {
-  for (const field of ['original', 'created', 'originalPath', 'deleted', 'renameUndo', 'matchContent']) {
+  for (const field of ['original', 'created', 'originalPath', 'deleted', 'renameUndo']) {
     const state = matcherSetup(); const {matcher, plugin} = state;
     try {
       const {source, target, current} = occupiedMatch(state);
       if (field === 'original') target.oldContent = 'unrelated original';
-      else if (field === 'matchContent') source.matchContent = 'newer source contents';
       else target[field] = field === 'originalPath' ? 'another.md' : field === 'renameUndo' ? {sourcePath: 'a.md', targetPath: 'new.md', source: {...target}} : true;
       const preview = matcher.preview(source, 'new.md');
       await assert.rejects(matcher.confirm('old.md', source, 'new.md', current, {preview, result: 'forced choice'}), /unfinished review/);
@@ -1788,5 +1789,104 @@ test('undo retains a custom combined result even without subsequent edits', asyn
     await matcher.undo(source);
     assert.ok(source.savedDrafts.some(draft => draft.content === 'custom merged work'));
     assert.equal(source.draftContent, 'source work');
+  } finally { matcher.dispose(); }
+});
+
+test('rejecting a single pair preserves other candidates and survives restart and refresh', async () => {
+  const state = matcherSetup(); const {matcher, plugin, created} = state;
+  try {
+    const {source, target} = occupiedMatch(state);
+    created('alternative.md');
+    await matcher.refresh();
+    matcher.separatePair('old.md', 'new.md');
+    assert.equal(source.renameDismissed, undefined);
+    assert.deepEqual(target.renameSources, []);
+    assert.deepEqual(source.renameCandidates.map(candidate => candidate.path), ['alternative.md']);
+    const saved = JSON.parse(JSON.stringify(plugin.serializePendingDiffs()));
+    plugin.pendingDiffs.clear(); await plugin.restorePendingDiffs(saved); await matcher.refresh();
+    const restored = plugin.pendingDiffs.get('old.md');
+    assert.deepEqual(restored.renameExcluded, ['new.md']);
+    assert.deepEqual(restored.renameCandidates.map(candidate => candidate.path), ['alternative.md']);
+    matcher.resume(restored); await matcher.refresh();
+    assert.ok(restored.renameCandidates.some(candidate => candidate.path === 'new.md'));
+  } finally { matcher.dispose(); }
+});
+
+test('reviewing a target separately unlocks it immediately without accepting any changes', async () => {
+  const state = matcherSetup(); const {matcher, plugin, deleted, io} = state;
+  try {
+    const {source, target} = occupiedMatch(state, {targetDraft: 'independent work'});
+    const other = deleted('another.md');
+    await matcher.refresh();
+    assert.equal(target.renameSources.length, 2);
+    matcher.separateTarget('new.md');
+    assert.deepEqual(target.renameSources, []);
+    assert.equal(summarizeReviews([target]).unresolved, 0);
+    assert.equal(target.draftContent, 'independent work'); assert.equal(target.oldContent, matchText);
+    assert.equal(plugin.pendingDiffs.size, 3); assert.equal(io.writes, 0);
+    assert.deepEqual(source.renameExcluded, ['new.md']); assert.deepEqual(other.renameExcluded, ['new.md']);
+    await matcher.refresh(); assert.deepEqual(target.renameSources, []);
+  } finally { matcher.dispose(); }
+});
+
+test('rejected pairs follow native target moves and cannot be restored accidentally by undo', async () => {
+  const state = matcherSetup(); const {matcher, deleted, files, contents, lifecycle, plugin} = state;
+  try {
+    const {source, current} = occupiedMatch(state);
+    const other = deleted('another.md'); await matcher.refresh();
+    await matcher.confirm('old.md', source, 'new.md', current);
+    matcher.separatePair('another.md', 'new.md');
+    const file = files.get('new.md'); files.delete('new.md'); file.path = 'moved.md'; files.set(file.path, file);
+    contents.set('moved.md', current); lifecycle.rename(file, 'new.md');
+    assert.deepEqual(other.renameExcluded, ['moved.md']);
+    await matcher.undo(source); await matcher.refresh();
+    assert.ok(!other.renameCandidates.some(candidate => candidate.path === 'moved.md'));
+    assert.equal(plugin.pendingDiffs.get('moved.md').renameSources.includes('another.md'), false);
+  } finally { matcher.dispose(); lifecycle.dispose(); }
+});
+
+test('a pair rejected while its preview is open invalidates that confirmation', async () => {
+  const state = matcherSetup(); const {matcher, plugin} = state;
+  try {
+    const {source, current} = occupiedMatch(state); await matcher.refresh();
+    const preview = matcher.preview(source, 'new.md');
+    matcher.separatePair('old.md', 'new.md');
+    await assert.rejects(matcher.confirm('old.md', source, 'new.md', current, {preview}), /changed/);
+    assert.equal(plugin.pendingDiffs.size, 2);
+  } finally { matcher.dispose(); }
+});
+
+test('modal confirmation disables draft controls and invalidates a failed preview', async () => {
+  const modal = Object.create(RenameReviewModal.prototype);
+  const controls = [{disabled: false}, {disabled: false}];
+  modal.resolutionEl = {querySelectorAll() { return controls; }};
+  modal.confirmButton = {disabled: false};
+  modal.selected = {path: 'new.md', content: 'disk', preview: {}};
+  modal.status = {addClass() {}, setText() {}};
+  modal.matcher = {async confirm() {
+    assert.equal(modal.confirming, true);
+    assert.ok(controls.every(control => control.disabled));
+    throw new Error('Changed during confirmation');
+  }};
+  await modal.confirm();
+  assert.equal(modal.confirming, false);
+  assert.equal(modal.selected.valid, false);
+  assert.equal(modal.confirmButton.disabled, true);
+});
+
+test('a source draft based on an older observed version can be explicitly reconciled', async () => {
+  const state = matcherSetup(); const {matcher, plugin} = state;
+  try {
+    const {source, target, current} = occupiedMatch(state, {sourceDraft: 'draft based on earlier contents'});
+    source.matchContent = matchText + '\nlast source update'; source.conflicted = true;
+    target.oldContent = source.matchContent;
+    assert.equal(planAssociation(source, target, current).kind, 'choose');
+    const preview = matcher.preview(source, 'new.md');
+    await matcher.confirm('old.md', source, 'new.md', current, {preview, result: 'reconciled work'});
+    assert.equal(source.oldContent, 'earliest original'); assert.equal(source.conflicted, false);
+    await matcher.undo(source);
+    assert.equal(source.matchContent, matchText + '\nlast source update');
+    assert.equal(source.draftContent, 'draft based on earlier contents');
+    assert.equal(plugin.pendingDiffs.get('new.md').oldContent, source.matchContent);
   } finally { matcher.dispose(); }
 });

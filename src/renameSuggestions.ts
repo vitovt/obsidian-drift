@@ -59,11 +59,21 @@ export function renderRenameSuggestions(container: HTMLElement, diff: PendingDif
 		if (best || diff.renameDecisionPending) {
 			const separate = container.createEl("button", {text: "Treat as separate files"});
 			separate.addEventListener("click", () => diff.onKeepSeparate?.());
-		} else if (diff.renameDismissed) {
+		} else if (diff.renameDismissed || diff.renameExcluded?.length) {
 			const resume = container.createEl("button", {text: "Look for matches again"});
 			resume.addEventListener("click", () => diff.onResumeMatching?.());
 		}
 	} else if (diff.renameSources?.length) {
-		container.createDiv({text: `Possible rename candidate for: ${diff.renameSources.join(", ")}. Resolve the missing-file review first.`});
+		container.createDiv({text: "This file is a possible rename destination. Review a link or continue with this file separately."});
+		for (const source of diff.renameSources) {
+			const row = container.createDiv({text: source});
+			const review = row.createEl("button", {text: "Review link…"});
+			review.addEventListener("click", () => diff.onReviewRenameSource?.(source));
+			const separate = row.createEl("button", {text: "Treat this pair as separate"});
+			separate.addEventListener("click", () => diff.onSeparateRenamePair?.(source));
+		}
+		const independent = container.createEl("button", {text: "Review this file separately"});
+		independent.title = "Reject the suggested links to this file. Both originals and drafts are kept; no file changes are accepted.";
+		independent.addEventListener("click", () => diff.onSeparateRenameTarget?.());
 	}
 }

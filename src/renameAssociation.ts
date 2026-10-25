@@ -4,7 +4,8 @@ import type {PendingDiff} from "./DiffView";
 function version(review: PendingDiff): readonly unknown[] {
 	return [review.oldContent, review.newContent, review.draftContent, review.matchContent,
 		review.path, review.originalPath, review.created, review.deleted, review.missing,
-		review.conflicted, review.renameUndo, review.savedDrafts];
+		review.conflicted, review.renameUndo, review.savedDrafts, review.renameExcluded,
+		review.renameDismissed, review.renameDecisionPending];
 }
 
 export interface AssociationPreview {
@@ -37,11 +38,12 @@ export function planAssociation(source: PendingDiff, target: PendingDiff | undef
 	if (target.created || target.deleted || target.missing || target.originalPath || target.renameUndo || target.renameDecisionPending || target.renameCandidates?.length) {
 		return {kind: "blocked", reason: "The selected file has its own unfinished review of a creation, deletion or rename. Review it separately before linking."};
 	}
-	if (target.oldContent !== source.newContent || (source.matchContent ?? source.newContent) !== source.newContent) {
+	const lastObserved = source.matchContent ?? source.newContent;
+	if (target.oldContent !== source.newContent && target.oldContent !== lastObserved) {
 		return {kind: "blocked", reason: "The selected file has its own unfinished review with a different content history. Review the files separately; neither original nor draft has been changed."};
 	}
 	const targetEdited = target.draftContent !== target.newContent;
-	if (source.conflicted || target.conflicted || target.newContent !== current ||
+	if (lastObserved !== source.newContent || source.conflicted || target.conflicted || target.newContent !== current ||
 		sourceEdited && (targetEdited || source.newContent !== current)) {
 		return {kind: "choose", reason: "Both reviews will be preserved for undo. Choose or edit the combined result before linking; the file on disk will not change."};
 	}

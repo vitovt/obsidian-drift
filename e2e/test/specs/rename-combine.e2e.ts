@@ -82,4 +82,45 @@ describe('Combining rename reviews', () => {
     expect((await read()).find((r: any) => r.path === 'old.md').result).toBe('edited after linking');
     expect(await ObsidianApp.readFileFromVault('moved.md')).toBe(b);
   });
+
+  it('offers a usable exit for an independent destination review', async () => {
+    const a = Array.from({length: 60}, (_, i) => `Template paragraph ${i}: document item_${i} for later review.`).join('\n');
+    const b = a + 'Independent update';
+    await ObsidianApp.createNoteViaApi('independent.md', b);
+    await browser.execute(async (original: string, current: string) => {
+      // @ts-expect-error Obsidian application global
+      const plugin = app.plugins.plugins.drift;
+      plugin.pendingDiffs.clear();
+      const source = plugin.makeDiffCallbacks('missing.md', original, original);
+      Object.assign(source, {deleted: true, missing: true, matchContent: original});
+      const target = plugin.makeDiffCallbacks('independent.md', 'Different original', current);
+      plugin.pendingDiffs.set('missing.md', source); plugin.pendingDiffs.set('independent.md', target);
+      plugin.renameMatcher.observe('independent.md', current, true);
+      await plugin.renameMatcher.refresh();
+      await plugin.ensureDiffTab();
+    }, a, b);
+    await ObsidianApp.focusDiffTab();
+    await ObsidianApp.waitForDiffSectionCount(2);
+    // Inspect the link directly from the destination, without finding the source row.
+    await $('button=Review link…').click();
+    const modal = $('.diff-rename-modal'); await modal.waitForDisplayed();
+    await browser.waitUntil(async () => (await modal.$('button=Treat this pair as separate').isExisting()));
+    expect(await modal.$('button=Confirm rename').isEnabled()).toBe(false);
+    expect(await modal.getText()).toContain('different content history');
+    await modal.$('button=Treat this pair as separate').click();
+    await modal.waitForExist({reverse: true});
+    await browser.waitUntil(async () => browser.execute(() => {
+      // @ts-expect-error Obsidian application global
+      return app.plugins.plugins.drift.pendingDiffs.get('independent.md').renameSources.length === 0;
+    }));
+    const result = await browser.execute(() => {
+      // @ts-expect-error Obsidian application global
+      const plugin = app.plugins.plugins.drift;
+      return {count: plugin.pendingDiffs.size, excluded: plugin.pendingDiffs.get('missing.md').renameExcluded,
+        original: plugin.pendingDiffs.get('independent.md').oldContent};
+    });
+    expect(result).toEqual({count: 2, excluded: ['independent.md'], original: 'Different original'});
+    expect(await ObsidianApp.readFileFromVault('independent.md')).toBe(b);
+  });
+
 });

@@ -64,7 +64,7 @@ export class RenameAssociationOperations {
 			diff.internalReview = false;
 			diff.savedDrafts = [...(diff.savedDrafts ?? []), ...(other?.savedDrafts ?? [])];
 			const entries = [...reviews];
-			const links = entries.flatMap(([source, review]) => (review.renameCandidates ?? [])
+			const links = entries.flatMap(([source, review]) => ((source === sourcePath ? before : review).renameCandidates ?? [])
 				.filter(candidate => candidate.path === targetPath).map(candidate => ({source, score: candidate.score})));
 			reviews.clear();
 			for (const [path, entry] of entries) {

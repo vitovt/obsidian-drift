@@ -24,6 +24,7 @@ export function renderRenameResolution(container: HTMLElement, source: PendingDi
 	container.createEl("p", {text: plan.reason});
 	showText(container, "Source original", source.oldContent);
 	showText(container, "Source draft base", source.newContent);
+	if (source.matchContent !== undefined && source.matchContent !== source.newContent) showText(container, "Source last observed version", source.matchContent);
 	showText(container, "Source draft", source.draftContent);
 	if (target) {
 		showText(container, "Target original", target.oldContent);
