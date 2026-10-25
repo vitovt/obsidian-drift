@@ -8,7 +8,7 @@ import {reviewLabels, summarizeReviews, reviewDecision} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
 import {renderRenameSuggestions} from "./renameSuggestions";
 import {renderFilename} from "./renamePaths";
-import {DiffToolbar} from "./diffToolbar";
+import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
 import {DiffScrollbar} from "./diffScrollbar";
@@ -99,13 +99,15 @@ export class DiffView extends ItemView {
 	private applying = new Set<string>();
 	private omissionStatus?: HTMLElement;
 
-	constructor(leaf: WorkspaceLeaf, private settings: ExternalDiffSettings, private matchingStatus: () => string = () => "") {
+	constructor(leaf: WorkspaceLeaf, private settings: ExternalDiffSettings, private matchingStatus: () => string = () => "",
+		private saveDisplaySettings: () => Promise<void> = () => Promise.resolve()) {
 		super(leaf);
 		this.wordLevelHighlighting = settings.wordLevelHighlighting;
 	}
 
 	/** Rebuild diffs only when the algorithm changes; preserve current content. */
 	updateSettings(): void {
+		this.toolbar?.setDisplaySettings(this.settings);
 		this.updateContrast();
 		const algorithmChanged = this.wordLevelHighlighting !== this.settings.wordLevelHighlighting;
 		this.wordLevelHighlighting = this.settings.wordLevelHighlighting;
@@ -123,6 +125,14 @@ export class DiffView extends ItemView {
 			}
 			section.scrollbar?.refresh();
 		}
+	}
+
+	private toggleDisplaySetting(key: DiffDisplaySetting): void {
+		this.settings[key] = !this.settings[key];
+		this.updateSettings();
+		void this.saveDisplaySettings().catch(error => {
+			new Notice(error instanceof Error ? error.message : "Could not save display settings.");
+		});
 	}
 
 	getViewType(): string {
@@ -241,7 +251,7 @@ export class DiffView extends ItemView {
 					if (section.checkbox) section.checkbox.checked = false;
 				}
 				this.updateBulkCounts();
-			}));
+			}, {settings: this.settings, toggle: key => this.toggleDisplaySetting(key)}));
 		this.updateExportAvailability();
 
 		this.omissionStatus = container.createDiv({cls: "diff-view-review-status", attr: {"aria-live": "polite"}});

@@ -31,6 +31,11 @@
 	flex-wrap: wrap;
 }
 
+.diff-view-toolbar-navigation .clickable-icon[aria-pressed="true"] {
+	color: var(--text-accent);
+	background-color: var(--background-modifier-active-hover);
+}
+
 .diff-view-toolbar-actions {
 	grid-column: 2;
 }

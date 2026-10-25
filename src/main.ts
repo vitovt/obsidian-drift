@@ -98,7 +98,8 @@ export default class ExternalDiffPlugin extends Plugin {
 		if (this.settings.debug) this.startDebugMonitoring();
 		this.debugLog.write("plugin.loaded");
 
-		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings, () => this.renameMatcher?.status ?? ""));
+		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
+			() => this.renameMatcher?.status ?? "", () => this.saveSettings()));
 		this.registerView(EXPORT_TEXT_VIEW, leaf => new ExportTextView(leaf));
 
 		const syncEditors = () => this.programmaticEdits.sync(

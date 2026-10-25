@@ -1,4 +1,8 @@
 import {Component, setIcon, setTooltip} from "obsidian";
+import type {ExternalDiffSettings} from "./settings";
+
+export type DiffDisplaySetting = "wordWrap" | "wordLevelHighlighting";
+type DisplaySettings = Pick<ExternalDiffSettings, DiffDisplaySetting>;
 
 export class DiffToolbar extends Component {
 	private keepButton?: HTMLButtonElement;
@@ -6,8 +10,10 @@ export class DiffToolbar extends Component {
 	private counts: HTMLElement;
 	private exportButton: HTMLButtonElement;
 	private clearButton: HTMLButtonElement;
+	private displayButtons = new Map<DiffDisplaySetting, HTMLButtonElement>();
 	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean) => void,
-		accept: () => void, reject: () => void, exportDiff: () => void, clearSelection: () => void) {
+		accept: () => void, reject: () => void, exportDiff: () => void, clearSelection: () => void,
+		display: {settings: DisplaySettings; toggle: (key: DiffDisplaySetting) => void}) {
 		super();
 		const toolbar = container.createDiv({cls: "diff-view-toolbar"});
 		const navigation = toolbar.createDiv({cls: "diff-view-toolbar-navigation"});
@@ -24,6 +30,17 @@ export class DiffToolbar extends Component {
 		setIcon(this.clearButton, "list-x");
 		setTooltip(this.clearButton, "Clear selection — bulk actions will apply to all files again");
 		this.registerDomEvent(this.clearButton, "click", clearSelection);
+		for (const [key, icon, label] of [
+			["wordWrap", "wrap-text", "Word wrap"],
+			["wordLevelHighlighting", "whole-word", "Word-level highlighting"],
+		] as const) {
+			const button = navigation.createEl("button", {cls: "clickable-icon", attr: {"aria-label": label}});
+			setIcon(button, icon);
+			setTooltip(button, label);
+			this.displayButtons.set(key, button);
+			this.registerDomEvent(button, "click", () => display.toggle(key));
+		}
+		this.setDisplaySettings(display.settings);
 		const actions = toolbar.createDiv({cls: "diff-view-toolbar-actions"});
 		if (multiple) {
 			const rejectButton = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-reject", text: "Restore originals…"});
@@ -37,6 +54,9 @@ export class DiffToolbar extends Component {
 		this.counts = toolbar.createDiv({cls: "diff-view-bulk-counts", attr: {"aria-live": "polite"}});
 		this.exportButton = actions.createEl("button", {cls: "diff-view-btn", text: "Export diff"});
 		this.registerDomEvent(this.exportButton, "click", exportDiff);
+	}
+	setDisplaySettings(settings: DisplaySettings): void {
+		for (const [key, button] of this.displayButtons) button.setAttribute("aria-pressed", String(settings[key]));
 	}
 	setCounts(counts: {keep: number; restore: number; drafts: number; unresolved: number; unavailable: number}, selected = 0): void {
 		this.clearButton.disabled = selected === 0;
