@@ -424,6 +424,22 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	white-space: pre-wrap;
 }
 
+.diff-view-unchanged-badge {
+	flex-shrink: 0;
+	padding: 2px 6px;
+	border: 1px solid var(--text-success);
+	border-radius: 4px;
+	color: var(--text-success);
+	font-weight: var(--font-bold);
+}
+
+.diff-view-unchanged-note {
+	margin: 8px 12px;
+	padding: 10px 12px;
+	border-inline-start: 3px solid var(--text-success);
+	background: var(--background-secondary);
+}
+
 .diff-view-bulk-counts {
 	grid-column: 1 / -1;
 	color: var(--text-muted);

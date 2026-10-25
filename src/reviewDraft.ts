@@ -19,6 +19,8 @@ export interface LifecycleState {
 	savedDrafts?: {label: string; content: string}[];
 	/** Explicitly rejected source/target pairs must not be suggested again. */
 	renameExcluded?: string[];
+	/** A recorded content change subsequently returned to the saved original. */
+	returnedToOriginal?: boolean;
 }
 
 export interface RenameUndo {
@@ -44,6 +46,7 @@ export function snapshotReview(review: ReviewSnapshot): ReviewSnapshot {
 		renameUndo: review.renameUndo,
 		savedDrafts: review.savedDrafts?.map(draft => ({...draft})),
 		renameExcluded: review.renameExcluded?.slice(),
+		returnedToOriginal: review.returnedToOriginal,
 	};
 }
 
@@ -53,6 +56,14 @@ export function unresolvedRename(diff: LifecycleState): boolean {
 
 export function renameOnly(diff: ReviewSnapshot): boolean {
 	return !!diff.originalPath && !diff.created && !diff.deleted && diff.oldContent === diff.newContent && diff.draftContent === diff.newContent;
+}
+
+/** An existing, ordinary file with no draft, lifecycle decision or recovery data. */
+export function noContentChanges(diff: ReviewSnapshot & {missing?: boolean}): boolean {
+	return !diff.missing && !diff.deleted && !diff.created && !diff.originalPath && !diff.renameUndo &&
+		!diff.savedDrafts?.length && !diff.conflicted && !unresolvedRename(diff) &&
+		diff.oldContent === diff.newContent && diff.draftContent === diff.newContent &&
+		(diff.matchContent ?? diff.newContent) === diff.newContent;
 }
 
 export interface ReviewSnapshot extends LifecycleState {
@@ -76,7 +87,11 @@ export function restoreReview(entry: PersistedDiffEntry, current: string): Revie
 		return {oldContent: entry.oldContent, newContent: entry.newContent,
 			draftContent: draft, conflicted: current !== entry.newContent};
 	}
-	if (current === entry.oldContent) return null;
+	if (current === entry.oldContent) {
+		if (entry.created || entry.deleted || entry.originalPath) return null;
+		return {oldContent: current, newContent: current, draftContent: current, conflicted: false,
+			returnedToOriginal: entry.returnedToOriginal || entry.newContent !== entry.oldContent || undefined};
+	}
 	return {oldContent: entry.oldContent, newContent: current, draftContent: current, conflicted: false};
 }
 

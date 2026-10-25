@@ -114,6 +114,8 @@ If deletion arrives first, its unresolved review can match a creation delivered 
 
 Drift opens in a background tab by default. Enable **Focus diff tab on external change** to switch automatically. Use **Open diff viewer** to reopen it.
 
+If a file changes and later returns to its Original, its review remains visible with a **No changes** badge and an explanation, including after restart. The comparison collapses automatically and can be expanded for inspection. **Close review** checks the current file and closes the review without writing it; if new changes arrive, the ordinary comparison reopens instead. Existing equal-text reviews also show the status, without claiming an earlier reversion that Drift did not record. Edited or saved drafts, conflicts and pending lifecycle decisions keep their normal controls.
+
 Comparisons support collapsible unchanged regions, per-file collapse, synchronized scrolling, and a shared horizontal scrollbar. **Word wrap** is off by default. **Word-level highlighting** uses patience diff for line alignment and character diff inside changed blocks. **High-contrast word highlighting** adds red/green backgrounds with white text. Changing the diff algorithm preserves draft text and available session history. Suggestion updates preserve existing comparison editors, selection, and scroll position.
 
 ## Export a review

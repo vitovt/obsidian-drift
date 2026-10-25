@@ -34,7 +34,7 @@ const result = await build({
     b.onLoad({filter: /.*/, namespace: 'mock'}, () => ({contents: mock, loader: 'js'}));
   }}],
 });
-const {planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
+const {noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 
 function setup(disk = 'external') {
@@ -99,8 +99,9 @@ test('failed recreation preserves the review and never falls back to overwriting
   assert.equal(io.writes, 0);
 });
 
-test('restores legacy entries and discards resolved reviews', () => {
-  assert.equal(restoreReview({oldContent:'a', newContent:'b'}, 'a'), null);
+test('restores legacy entries and retains returned content reviews', () => {
+  assert.deepEqual(restoreReview({oldContent:'a', newContent:'b'}, 'a'),
+    {oldContent:'a', newContent:'a', draftContent:'a', conflicted:false, returnedToOriginal:true});
   assert.deepEqual(restoreReview({oldContent:'a', newContent:'b'}, 'c'),
     {oldContent:'a', newContent:'c', draftContent:'c', conflicted:false});
 });
@@ -1889,4 +1890,98 @@ test('a source draft based on an older observed version can be explicitly reconc
     assert.equal(source.draftContent, 'draft based on earlier contents');
     assert.equal(plugin.pendingDiffs.get('new.md').oldContent, source.matchContent);
   } finally { matcher.dispose(); }
+});
+
+test('external change and reversion keep a no-change review until explicit closure', async () => {
+  const {plugin, file, io} = setup('original');
+  plugin.getExistingDiffView = () => null;
+  plugin.ensureDiffTab = async () => ({addFile() {}});
+  plugin.pendingDiffs.clear();
+  plugin.handleExternalChange(file.path, 'original', 'external');
+  io.disk = 'original'; plugin.handleExternalChange(file.path, 'external', 'original');
+  const review = plugin.pendingDiffs.get(file.path);
+  assert.equal(noContentChanges(review), true); assert.equal(review.returnedToOriginal, true);
+  assert.equal(reviewLabels(review).keep, 'Close review');
+  const counts = summarizeReviews([review]);
+  assert.equal(counts.unchanged, 1); assert.equal(counts.restore, 0);
+  assert.equal(selectExportEntries(plugin.pendingDiffs).entries.length, 0);
+  const saved = JSON.parse(JSON.stringify(plugin.serializePendingDiffs()));
+  plugin.pendingDiffs.clear(); await plugin.restorePendingDiffs(saved);
+  const restored = plugin.pendingDiffs.get(file.path);
+  assert.equal(noContentChanges(restored), true); assert.equal(restored.returnedToOriginal, true);
+  assert.equal(await restored.onCloseUnchanged(), true);
+  assert.equal(plugin.pendingDiffs.size, 0); assert.equal(io.disk, 'original'); assert.equal(io.writes, 0);
+});
+
+test('restored equal legacy texts do not invent an earlier change', async () => {
+  const {plugin, file, io} = setup('original');
+  plugin.pendingDiffs.clear();
+  await plugin.restorePendingDiffs([{path: file.path, oldContent: 'original', newContent: 'original'}]);
+  const restored = plugin.pendingDiffs.get(file.path);
+  assert.equal(noContentChanges(restored), true); assert.equal(restored.returnedToOriginal, undefined);
+  io.disk = 'next change'; plugin.ensureDiffTab = async () => ({addFile() {}});
+  plugin.handleExternalChange(file.path, 'original', io.disk);
+  const next = plugin.pendingDiffs.get(file.path);
+  assert.equal(noContentChanges(next), false); assert.equal(next.returnedToOriginal, undefined);
+  assert.equal(next.oldContent, 'original'); assert.equal(next.newContent, 'next change');
+});
+
+test('no-change closure refreshes a newer disk version instead of silently acknowledging it', async () => {
+  const {plugin, file, io} = setup('newer disk version');
+  const review = plugin.makeDiffCallbacks(file.path, 'original', 'original');
+  plugin.pendingDiffs.set(file.path, review);
+  assert.equal(await review.onCloseUnchanged(), false);
+  assert.equal(plugin.pendingDiffs.get(file.path), review);
+  assert.equal(review.oldContent, 'original'); assert.equal(review.newContent, io.disk);
+  assert.equal(review.draftContent, io.disk); assert.equal(noContentChanges(review), false);
+  assert.equal(io.writes, 0);
+});
+
+test('no-change closure preserves a draft edited during the file read', async () => {
+  const {plugin, file, io} = setup('original');
+  const review = plugin.makeDiffCallbacks(file.path, 'original', 'original');
+  plugin.pendingDiffs.set(file.path, review);
+  plugin.app.vault.read = async () => { review.onDraftChange('work started during read'); return io.disk; };
+  assert.equal(await review.onCloseUnchanged(), false);
+  assert.equal(review.draftContent, 'work started during read');
+  assert.equal(plugin.pendingDiffs.size, 1); assert.equal(io.writes, 0);
+});
+
+test('no-change status never hides lifecycle decisions, conflicts or saved drafts', async () => {
+  for (const extra of [{missing:true}, {deleted:true}, {created:true}, {originalPath:'old.md'},
+    {conflicted:true}, {draftContent:'edited'}, {renameSources:['old.md']}, {renameCandidates:[{path:'next.md',score:1}]},
+    {renameDecisionPending:true}, {matchContent:'new disk version'}, {savedDrafts:[{label:'work',content:'precious'}]},
+    {renameUndo:{sourcePath:'old.md',targetPath:'note.md',source:{}}}]) {
+    const {plugin, file, io} = setup('original');
+    const review = Object.assign(plugin.makeDiffCallbacks(file.path, 'original', 'original'), extra);
+    plugin.pendingDiffs.set(file.path, review);
+    assert.equal(noContentChanges(review), false, JSON.stringify(extra));
+    assert.equal(await review.onCloseUnchanged(), false); assert.equal(plugin.pendingDiffs.size, 1);
+    assert.equal(io.writes, 0);
+  }
+});
+
+test('no-change sections collapse once, allow inspection and reopen on subsequent changes', () => {
+  const {plugin, file} = setup('original');
+  const review = plugin.makeDiffCallbacks(file.path, 'original', 'original');
+  const view = Object.create(DiffView.prototype);
+  const section = {diff:review, expanded:true, unchanged:false};
+  view.sections = new Map([[file.path, section]]);
+  view.updateBulkCounts = () => {};
+  view.updateReviewStatus(file.path); assert.equal(section.expanded, false);
+  section.expanded = true; // Inspect identical text manually.
+  view.updateReviewStatus(file.path); assert.equal(section.expanded, true);
+  section.expanded = false;
+  review.newContent = review.draftContent = 'new changes';
+  view.updateReviewStatus(file.path); assert.equal(section.expanded, true);
+  assert.equal(reviewLabels(review).keep, 'Keep current');
+});
+
+test('an atomic replacement returning original content keeps the explanatory review', async () => {
+  const {plugin, diff, io, files} = lifecycleSetup();
+  const replacement = new TFile('note.md'); files.set('note.md', replacement); io.disk = 'original';
+  await plugin.handleCreate(replacement);
+  assert.equal(plugin.pendingDiffs.get('note.md'), diff);
+  assert.equal(noContentChanges(diff), true); assert.equal(diff.returnedToOriginal, true);
+  assert.equal(io.writes, 0);
 });

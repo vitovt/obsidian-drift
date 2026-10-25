@@ -1,25 +1,31 @@
 import ObsidianApp from "../pageobjects/ObsidianApp";
 
 describe("Persistence", () => {
-  it("should discard stale diffs on reload", async () => {
+  it("retains a returned-content review on reload until explicitly closed", async () => {
     const originalContent = "Stale test original";
-    await ObsidianApp.createNewNote(originalContent);
-    const filePath = await ObsidianApp.getActiveFilePath();
-
-    await ObsidianApp.modifyFileExternally(filePath, "Stale test - modified");
+    await ObsidianApp.createNoteViaApi("returned.md", originalContent);
+    await ObsidianApp.modifyFileExternally("returned.md", "Stale test - modified");
     await ObsidianApp.waitForDiffTab();
-
-    // Revert the file to original content (simulates external revert while "closed")
-    await ObsidianApp.modifyFileExternally(filePath, originalContent);
-    await browser.pause(2000);
-
-    // Reload plugin — the persisted diff should be discarded as stale
-    // (current content matches oldContent, so no diff needed)
-    await ObsidianApp.reloadPlugin();
-    await browser.pause(3000);
-
-    // Diff tab should NOT reappear
-    const containers = await $$(".diff-view-container");
-    expect(containers.length).toBe(0);
+    await ObsidianApp.modifyFileExternally("returned.md", originalContent);
+    await $(".diff-view-unchanged-note").waitForExist();
+    await browser.execute(async () => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      // @ts-expect-error Obsidian global
+      await app.plugins.disablePlugin("drift");
+      await plugin.saveQueue;
+      // @ts-expect-error Obsidian global
+      await app.plugins.enablePlugin("drift");
+    });
+    await browser.waitUntil(async () => browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      return !!app.plugins.plugins.drift?.baselineReady;
+    }));
+    await ObsidianApp.openDiffViewer();
+    await $("button=Close review").waitForExist();
+    await ObsidianApp.focusDiffTab();
+    expect(await $(".diff-view-unchanged-note").getText()).toContain("No content changes remain");
+    await $("button=Close review").click();
+    expect(await ObsidianApp.readFileFromVault("returned.md")).toBe(originalContent);
   });
 });

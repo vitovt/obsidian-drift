@@ -58,11 +58,11 @@ export class DiffToolbar extends Component {
 	setDisplaySettings(settings: DisplaySettings): void {
 		for (const [key, button] of this.displayButtons) button.setAttribute("aria-pressed", String(settings[key]));
 	}
-	setCounts(counts: {keep: number; restore: number; drafts: number; unresolved: number; unavailable: number}, selected = 0): void {
+	setCounts(counts: {keep: number; restore: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0): void {
 		this.clearButton.disabled = selected === 0;
 		if (this.keepButton) { this.keepButton.setText(`Keep ${selected ? "selected" : "all current"} (${counts.keep})`); this.keepButton.disabled = counts.keep === 0; }
 		if (this.restoreButton) { this.restoreButton.setText(`Restore ${selected ? "selected" : "all originals"}… (${counts.restore})`); this.restoreButton.disabled = counts.restore === 0; }
-		this.counts.setText(`${selected ? `${selected} selected · ` : ""}${counts.keep} ready · ${counts.drafts} drafts · ${counts.unresolved} awaiting rename decisions · ${counts.unavailable} unavailable`);
+		this.counts.setText(`${selected ? `${selected} selected · ` : ""}${counts.keep - (counts.unchanged ?? 0)} ready${counts.unchanged ? ` · ${counts.unchanged} without changes` : ""} · ${counts.drafts} drafts · ${counts.unresolved} awaiting rename decisions · ${counts.unavailable} unavailable`);
 	}
 	setExportEnabled(enabled: boolean): void { this.exportButton.disabled = !enabled; }
 }

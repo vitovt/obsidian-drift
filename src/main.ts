@@ -315,6 +315,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			renameUndo: diff.renameUndo,
 			savedDrafts: diff.savedDrafts,
 			renameExcluded: diff.renameExcluded,
+			returnedToOriginal: diff.returnedToOriginal,
 			internalReview: diff.internalReview,
 		}));
 	}
@@ -330,7 +331,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		}, PERSIST_IDLE_MS);
 	}
 
-	/** Restore pending diffs from persisted data, discarding stale entries. */
+	/** Restore pending reviews, including unchanged content awaiting explicit closure. */
 	private async restorePendingDiffs(entries: PersistedDiffEntry[]): Promise<void> {
 		for (const entry of entries) {
 			const file = this.app.vault.getAbstractFileByPath(entry.path);
@@ -496,6 +497,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		if (this.disposed) return;
 		const trackCreation = this.baselineReady;
 		if (this.applying.has(path)) return;
+		const deletionOnly = this.pendingDiffs.get(path)?.deletionOnly;
 		this.refreshMissingReviews();
 		if (!(file instanceof TFile) || file.extension !== "md") return;
 		const previous = this.pendingDiffs.get(path);
@@ -512,8 +514,15 @@ export default class ExternalDiffPlugin extends Plugin {
 				markPresent(previous);
 				const edited = previous.draftContent !== previous.newContent;
 				if (!edited && current === previous.oldContent && !previous.originalPath) {
-					// The deletion/content change is undone; no decision remains to apply.
-					this.pendingDiffs.delete(path);
+					if ((deletionOnly || previous.created) && !previous.renameUndo && !previous.savedDrafts?.length) {
+						this.pendingDiffs.delete(path);
+					} else {
+						// Atomic replacement can deliver a content reversion as a create event.
+						previous.returnedToOriginal = previous.returnedToOriginal || previous.newContent !== current || undefined;
+						if (previous.draftContent !== current) previous.editorState = undefined;
+						previous.newContent = previous.draftContent = previous.matchContent = current;
+						previous.conflicted = false;
+					}
 				} else if (edited || current === previous.newContent) {
 					// Preserve the object and history, including an already edited draft.
 					previous.conflicted = current !== previous.newContent;
@@ -697,6 +706,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			draftContent: newContent,
 			conflicted: false,
 			onAccept: content => this.operations.completeReview(diff.path!, diff, content, true),
+			onCloseUnchanged: () => this.operations.closeUnchanged(diff.path!, diff),
 			onReject: () => this.operations.completeReview(diff.path!, diff, diff.oldContent),
 			onKeepDeletion: () => this.operations.keepDeletion(diff.path!, diff),
 			onFindRename: () => new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher).open(),
@@ -771,6 +781,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			return;
 		}
 		const diff = this.makeDiffCallbacks(path, previous?.oldContent ?? oldContent, newContent);
+		if (previous && previous.oldContent !== previous.newContent && newContent === previous.oldContent) diff.returnedToOriginal = true;
 		diff.originalPath = previous?.originalPath;
 		diff.renameUndo = previous?.renameUndo;
 		diff.savedDrafts = previous?.savedDrafts;

@@ -1,6 +1,6 @@
 import {Notice, TFile, type App} from "obsidian";
 import type {DiffView, PendingDiff} from "./DiffView";
-import {ReviewConflictError, writeReviewedContent, unresolvedRename} from "./reviewDraft";
+import {ReviewConflictError, writeReviewedContent, unresolvedRename, noContentChanges} from "./reviewDraft";
 
 interface ReviewHost {
 	app: App;
@@ -18,6 +18,37 @@ interface ReviewHost {
 /** File effects and their preconditions, separate from detection and presentation. */
 export class ReviewOperations {
 	constructor(private host: ReviewHost) {}
+
+	/** Close only the unchanged version shown; never write, create or move a file. */
+	async closeUnchanged(path: string, diff: PendingDiff): Promise<boolean> {
+		const {reviews, app, applying} = this.host;
+		if (reviews.get(path) !== diff || applying.has(path) || !noContentChanges(diff)) return false;
+		const file = app.vault.getAbstractFileByPath(path);
+		if (!(file instanceof TFile)) { this.host.refreshMissing(); return false; }
+		applying.add(path);
+		try {
+			const current = await app.vault.read(file);
+			if (reviews.get(path) !== diff || file.path !== path || app.vault.getAbstractFileByPath(path) !== file || !noContentChanges(diff)) return false;
+			if (current !== diff.oldContent) {
+				// A filesystem event may still be queued. Show the newly read version now.
+				diff.newContent = diff.draftContent = diff.matchContent = current;
+				diff.returnedToOriginal = undefined;
+				diff.editorState = undefined;
+				this.host.baselines.set(path, current);
+				this.host.view()?.addFile(path, diff);
+				this.host.changed();
+				new Notice("The file changed again. Its review remains open.");
+				return false;
+			}
+			reviews.delete(path);
+			this.host.baselines.set(path, current);
+			this.host.changed();
+			return true;
+		} catch {
+			new Notice("Could not check the file. The review remains open; no files were changed.");
+			return false;
+		} finally { applying.delete(path); }
+	}
 	/** Apply only to the version reviewed, leaving failed/conflicting drafts open. */
 	async completeReview(path: string, diff: PendingDiff, content: string, accept = false): Promise<boolean> {
 		if (this.host.reviews.get(path) !== diff || this.host.applying.has(path)) return false;
