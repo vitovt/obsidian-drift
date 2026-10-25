@@ -312,6 +312,8 @@ export default class ExternalDiffPlugin extends Plugin {
 			renameDismissed: diff.renameDismissed,
 			renameDecisionPending: diff.renameDecisionPending,
 			renameUndo: diff.renameUndo,
+			savedDrafts: diff.savedDrafts,
+			renameExcluded: diff.renameExcluded,
 			internalReview: diff.internalReview,
 		}));
 	}
@@ -353,6 +355,8 @@ export default class ExternalDiffPlugin extends Plugin {
 			const diff = Object.assign(this.makeDiffCallbacks(entry.path, snapshot.oldContent, snapshot.newContent), snapshot);
 			diff.originalPath = entry.originalPath;
 			diff.renameUndo = entry.renameUndo;
+			diff.savedDrafts = entry.savedDrafts;
+			diff.renameExcluded = entry.renameExcluded;
 			diff.created = entry.created;
 			diff.renameSources = entry.renameSources;
 			diff.internalReview = entry.internalReview;
@@ -753,6 +757,8 @@ export default class ExternalDiffPlugin extends Plugin {
 		const diff = this.makeDiffCallbacks(path, previous?.oldContent ?? oldContent, newContent);
 		diff.originalPath = previous?.originalPath;
 		diff.renameUndo = previous?.renameUndo;
+		diff.savedDrafts = previous?.savedDrafts;
+		diff.renameExcluded = previous?.renameExcluded;
 		diff.created = previous?.created ?? created;
 		diff.internalReview = internal;
 		diff.renameSources = previous?.renameSources ?? [...this.pendingDiffs].filter(([, review]) => review.renameCandidates?.some(candidate => candidate.path === path)).map(([source]) => source);

@@ -142,11 +142,14 @@ export class ReviewOperations {
 		try {
 			const current = await this.host.app.vault.read(file);
 			if (this.host.reviews.get(path) !== previous) return;
-			const diff = this.host.make(path, current, current);
+			const diff = this.host.make(path, previous.renameUndo ? previous.oldContent : current, current);
 			diff.draftContent = previous.draftContent;
 			diff.renameSources = previous.renameSources;
 			diff.originalPath = previous.originalPath;
 			diff.created = previous.created;
+			diff.renameUndo = previous.renameUndo;
+			diff.savedDrafts = previous.savedDrafts;
+			diff.renameExcluded = previous.renameExcluded;
 			this.host.reviews.set(path, diff);
 			this.host.view()?.addFile(path, diff);
 			this.host.changed();

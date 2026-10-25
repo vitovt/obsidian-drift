@@ -1,8 +1,8 @@
 import {TFile, type TAbstractFile, type Vault} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {ExternalDiffSettings} from "./settings";
-import {markPresent} from "./reviewTransitions";
-import {snapshotReview, type RenameUndo} from "./reviewDraft";
+import {associationPreview, AssociationChoiceError} from "./renameAssociation";
+import {RenameAssociationOperations, RenameContentChangedError, type AssociationOptions} from "./renameAssociationOperations";
 import {fingerprint, similarity, MAX_MATCH_TEXT, type Fingerprint} from "./renameSimilarity";
 import {moveRenameCandidates} from "./renameCandidateMoves";
 
@@ -10,9 +10,6 @@ const MAX_CANDIDATES = 128;
 const MAX_TEXT = 2 * 1024 * 1024;
 const RETENTION_MS = 30 * 60 * 1000;
 interface Candidate {text: string; print?: Fingerprint | null; observed: number}
-class RenameContentChangedError extends Error {
-	constructor() { super("The files changed. Open a new preview before confirming."); }
-}
 interface Host {
 	vault: Vault;
 	settings: ExternalDiffSettings;
@@ -33,8 +30,14 @@ export class RenameMatcher {
 	private nextSource = 0;
 	status = "";
 	private limited = false;
-	private undoEditors = new WeakMap<RenameUndo, {source: PendingDiff["editorState"]; target: PendingDiff["editorState"]}>();
-	constructor(private host: Host) {}
+	private associations: RenameAssociationOperations;
+	constructor(private host: Host) {
+		this.associations = new RenameAssociationOperations(host,
+			path => { this.created.delete(path); this.schedule(); },
+			(path, current) => { this.observe(path, current, true); this.schedule(); });
+	}
+
+	preview(diff: PendingDiff, path: string) { return associationPreview(diff, this.host.reviews.get(path)); }
 
 	observe(path: string, text: string, created = false): void {
 		if (this.disposed || !this.host.settings.enabled || !this.host.settings.trackFileRenames) return;
@@ -176,97 +179,16 @@ export class RenameMatcher {
 			await this.confirm(sourcePath, diff, targetPath, expected);
 			return true;
 		} catch (error) {
-			if (error instanceof RenameContentChangedError) return false;
+			if (error instanceof RenameContentChangedError || error instanceof AssociationChoiceError) return false;
 			throw error;
 		}
 	}
 
-	async confirm(sourcePath: string, diff: PendingDiff, targetPath: string, expected: string): Promise<void> {
-		const {vault, reviews} = this.host;
-		const target = vault.getAbstractFileByPath(targetPath);
-		if (!(target instanceof TFile) || target.extension !== "md" || targetPath === sourcePath) throw new Error("Select an existing Markdown file at a different path.");
-		const current = await vault.read(target);
-		if (this.disposed || reviews.get(sourcePath) !== diff || vault.getAbstractFileByPath(sourcePath) ||
-			target.path !== targetPath || vault.getAbstractFileByPath(targetPath) !== target ||
-			this.host.busy(sourcePath) || this.host.busy(targetPath)) throw new Error("The files changed. Open a new preview before confirming.");
-		if (current !== expected) throw new RenameContentChangedError();
-		const other = reviews.get(targetPath);
-		if (other) {
-			throw new Error("The selected file has its own unfinished review. Resolve it before associating these files.");
-		}
-		const before = snapshotReview(diff);
-		const beforeEditor = diff.editorState;
-		const edited = diff.draftContent !== diff.newContent;
-		if (!edited) {
-			if (diff.draftContent !== current) diff.editorState = undefined;
-			diff.newContent = current;
-			diff.draftContent = current;
-		}
-		diff.conflicted = edited && diff.newContent !== current;
-		diff.originalPath ??= sourcePath;
-		diff.path = targetPath;
-		if (diff.originalPath === targetPath) diff.originalPath = undefined;
-		markPresent(diff);
-		diff.renameDismissed = false;
-		diff.renameCandidates = [];
-		diff.renameSources = [];
-		diff.matchContent = current;
-		diff.internalReview = false;
-		const entries = [...reviews];
-		reviews.clear();
-		for (const [path, entry] of entries) {
-			if (path === targetPath) continue;
-			reviews.set(path === sourcePath ? targetPath : path, entry);
-		}
-		if (!diff.originalPath && diff.oldContent === current && diff.draftContent === current) reviews.delete(targetPath);
-		this.created.delete(targetPath);
-		this.host.baselines.set(targetPath, current);
-		for (const entry of reviews.values()) entry.renameCandidates = entry.renameCandidates?.filter(candidate => candidate.path !== targetPath);
-		diff.renameUndo = {sourcePath, targetPath, source: before};
-		this.undoEditors.set(diff.renameUndo, {source: beforeEditor, target: undefined});
-		this.host.changed();
-		this.schedule();
+	async confirm(sourcePath: string, diff: PendingDiff, targetPath: string, expected: string, options?: AssociationOptions): Promise<void> {
+		await this.associations.confirm(sourcePath, diff, targetPath, expected, options);
 	}
 
-	async undo(diff: PendingDiff): Promise<void> {
-		const saved = diff.renameUndo;
-		if (!saved) throw new Error("Undo data is not available for this older association.");
-		const {sourcePath, targetPath} = saved;
-		const {vault, reviews} = this.host;
-		const target = vault.getAbstractFileByPath(targetPath);
-		if (!(target instanceof TFile)) throw new Error("The associated file is missing. Restore it before undoing the association.");
-		const latest = await vault.read(target);
-		if (this.disposed || reviews.get(targetPath) !== diff || diff.path !== targetPath || diff.renameUndo !== saved ||
-			vault.getAbstractFileByPath(sourcePath) || reviews.has(sourcePath) ||
-			vault.getAbstractFileByPath(targetPath) !== target || target.path !== targetPath ||
-			this.host.busy(sourcePath) || this.host.busy(targetPath)) {
-			throw new Error("The paths or reviews changed. Resolve them before undoing this association.");
-		}
-		const draft = diff.draftContent;
-		const editor = diff.editorState;
-		const edited = draft !== diff.newContent;
-		Object.assign(diff, snapshotReview(saved.source));
-		diff.path = sourcePath;
-		diff.missing = true;
-		diff.renameUndo = undefined;
-		diff.editorState = this.undoEditors.get(saved)?.source;
-		if (edited) { diff.draftContent = draft; diff.editorState = editor; }
-		diff.renameDismissed = false;
-		diff.renameDecisionPending = true;
-		diff.renameCandidates = saved.source.renameCandidates?.filter(candidate => vault.getAbstractFileByPath(candidate.path) instanceof TFile) ?? [];
-		reviews.delete(targetPath);
-		reviews.set(sourcePath, diff);
-		if (saved.target) {
-			const other = Object.assign(this.host.createReview(targetPath, saved.target.oldContent, saved.target.newContent), saved.target);
-			other.path = targetPath;
-			other.editorState = this.undoEditors.get(saved)?.target;
-			other.conflicted = latest !== other.newContent;
-			reviews.set(targetPath, other);
-		}
-		this.observe(targetPath, latest, true);
-		this.host.changed();
-		this.schedule();
-	}
+	async undo(diff: PendingDiff): Promise<void> { await this.associations.undo(diff); }
 
 	serializeCandidates(): [string, number][] {
 		return [...this.created].filter(([, candidate]) => Date.now() - candidate.observed <= RETENTION_MS)
@@ -305,5 +227,6 @@ export class RenameMatcher {
 		if (this.timer) clearTimeout(this.timer);
 		this.created.clear();
 		this.sources.clear();
+		this.associations.dispose();
 	}
 }

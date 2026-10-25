@@ -510,7 +510,8 @@ function matcherSetup() {
   const contents = new Map();
   plugin.app.vault.read = async file => contents.get(file.path) ?? io.disk;
   const matcher = new RenameMatcher({vault: plugin.app.vault, settings: plugin.settings,
-    reviews: plugin.pendingDiffs, baselines: plugin.baselines, busy: path => plugin.applying.has(path), changed() {}});
+    reviews: plugin.pendingDiffs, baselines: plugin.baselines, busy: path => plugin.applying.has(path), changed() {},
+    createReview: (path, original, result) => plugin.makeDiffCallbacks(path, original, result)});
   plugin.renameMatcher = matcher;
   const deleted = (path, text = matchText) => {
     files.delete(path);
@@ -1551,5 +1552,106 @@ test('manual linking refuses a source that reappears during confirmation', async
     await assert.rejects(matcher.confirm('old.md', diff, 'new.md', matchText), /changed/);
     assert.equal(plugin.pendingDiffs.get('old.md'), diff);
     assert.equal(plugin.pendingDiffs.has('new.md'), false);
+  } finally { matcher.dispose(); }
+});
+
+function occupiedMatch(state, {sourceDraft, targetDraft} = {}) {
+  const {deleted, created, plugin} = state;
+  const source = deleted('old.md');
+  source.oldContent = 'earliest original';
+  const current = matchText.replace('item_42', 'docs/testreports/item_42');
+  created('new.md', current);
+  const target = plugin.makeDiffCallbacks('new.md', matchText, current);
+  if (sourceDraft !== undefined) source.draftContent = sourceDraft;
+  if (targetDraft !== undefined) target.draftContent = targetDraft;
+  plugin.pendingDiffs.set('new.md', target);
+  return {source, target, current};
+}
+
+test('compatible move and subsequent edits combine two reviews without accepting changes', async () => {
+  const state = matcherSetup(); const {matcher, plugin, io} = state;
+  try {
+    const {source, target, current} = occupiedMatch(state);
+    await matcher.refresh();
+    assert.deepEqual(target.renameSources, ['old.md']);
+    await matcher.confirm('old.md', source, 'new.md', current);
+    assert.equal(plugin.pendingDiffs.size, 1);
+    assert.equal(plugin.pendingDiffs.get('new.md'), source);
+    assert.equal(source.oldContent, 'earliest original');
+    assert.equal(source.newContent, current); assert.equal(source.draftContent, current);
+    assert.equal(source.originalPath, 'old.md'); assert.equal(source.conflicted, false);
+    assert.deepEqual(source.renameSources, []); assert.deepEqual(source.renameCandidates, []);
+    assert.equal(source.renameUndo.target.oldContent, target.oldContent);
+    assert.equal(plugin.baselines.get('new.md'), current);
+    assert.equal(io.writes, 0);
+    await matcher.undo(source);
+    assert.equal(plugin.pendingDiffs.size, 2);
+    assert.equal(source.oldContent, 'earliest original');
+    assert.equal(plugin.pendingDiffs.get('new.md').oldContent, matchText);
+    assert.equal(plugin.pendingDiffs.get('new.md').draftContent, current);
+    assert.equal(io.writes, 0);
+  } finally { matcher.dispose(); }
+});
+
+test('combining preserves the only target draft and its session editor history', async () => {
+  const state = matcherSetup(); const {matcher, plugin} = state;
+  try {
+    const {source, target, current} = occupiedMatch(state, {targetDraft: 'reviewed target draft'});
+    const editor = target.editorState = EditorState.create({doc: target.draftContent, extensions: [history()]});
+    await matcher.confirm('old.md', source, 'new.md', current);
+    assert.equal(source.draftContent, 'reviewed target draft'); assert.equal(source.editorState, editor);
+    assert.equal(source.newContent, current); assert.equal(source.conflicted, false);
+    const saved = JSON.parse(JSON.stringify(plugin.serializePendingDiffs()));
+    plugin.pendingDiffs.clear(); await plugin.restorePendingDiffs(saved);
+    const restored = plugin.pendingDiffs.get('new.md');
+    await matcher.undo(restored);
+    assert.equal(plugin.pendingDiffs.get('new.md').draftContent, 'reviewed target draft');
+    assert.equal(plugin.pendingDiffs.get('old.md').oldContent, 'earliest original');
+  } finally { matcher.dispose(); }
+});
+
+test('association detects draft and destination changes during asynchronous reads', async () => {
+  for (const change of ['source', 'target', 'replace']) {
+    const state = matcherSetup(); const {matcher, plugin} = state;
+    try {
+      const {source, target, current} = occupiedMatch(state);
+      plugin.app.vault.read = async () => {
+        if (change === 'source') source.draftContent = 'changed during read';
+        if (change === 'target') target.draftContent = 'changed during read';
+        if (change === 'replace') plugin.pendingDiffs.set('new.md', plugin.makeDiffCallbacks('new.md', matchText, current));
+        return current;
+      };
+      await assert.rejects(matcher.confirm('old.md', source, 'new.md', current), /changed/);
+      assert.equal(plugin.pendingDiffs.get('old.md'), source); assert.equal(plugin.pendingDiffs.size, 2);
+    } finally { matcher.dispose(); }
+  }
+});
+
+test('association locks both paths across simultaneous confirmations', async () => {
+  const state = matcherSetup(); const {matcher, plugin} = state;
+  try {
+    const {source, current} = occupiedMatch(state);
+    let release;
+    plugin.app.vault.read = () => new Promise(resolve => { release = () => resolve(current); });
+    const pending = matcher.confirm('old.md', source, 'new.md', current);
+    await assert.rejects(matcher.confirm('old.md', source, 'new.md', current), /already in progress/);
+    release(); await pending;
+    assert.equal(plugin.pendingDiffs.size, 1);
+  } finally { matcher.dispose(); }
+});
+
+test('undo restores competing candidate links without discarding their originals', async () => {
+  const state = matcherSetup(); const {matcher, deleted, plugin} = state;
+  try {
+    const {source, current} = occupiedMatch(state);
+    const competitor = deleted('another.md');
+    await matcher.refresh();
+    assert.ok(competitor.renameCandidates.some(candidate => candidate.path === 'new.md'));
+    await matcher.confirm('old.md', source, 'new.md', current);
+    assert.equal(plugin.pendingDiffs.get('another.md'), competitor);
+    assert.deepEqual(competitor.renameCandidates, []);
+    await matcher.undo(source);
+    assert.ok(competitor.renameCandidates.some(candidate => candidate.path === 'new.md'));
+    assert.deepEqual(new Set(plugin.pendingDiffs.get('new.md').renameSources), new Set(['old.md', 'another.md']));
   } finally { matcher.dispose(); }
 });

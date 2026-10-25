@@ -15,6 +15,10 @@ export interface LifecycleState {
 	/** Undoing an association requires an explicit new rename/separate decision. */
 	renameDecisionPending?: boolean;
 	renameUndo?: RenameUndo;
+	/** Alternatives retained when undoing an association after further draft edits. */
+	savedDrafts?: {label: string; content: string}[];
+	/** Explicitly rejected source/target pairs must not be suggested again. */
+	renameExcluded?: string[];
 }
 
 export interface RenameUndo {
@@ -22,6 +26,8 @@ export interface RenameUndo {
 	targetPath: string;
 	source: ReviewSnapshot;
 	target?: ReviewSnapshot;
+	resultDraft?: string;
+	links?: {source: string; score: number}[];
 }
 
 /** Only review data: no callbacks or CodeMirror state enter persisted snapshots. */
@@ -35,6 +41,9 @@ export function snapshotReview(review: ReviewSnapshot): ReviewSnapshot {
 		renameCandidates: review.renameCandidates?.map(candidate => ({...candidate})),
 		renameSources: review.renameSources?.slice(), renameDismissed: review.renameDismissed,
 		renameDecisionPending: review.renameDecisionPending,
+		renameUndo: review.renameUndo,
+		savedDrafts: review.savedDrafts?.map(draft => ({...draft})),
+		renameExcluded: review.renameExcluded?.slice(),
 	};
 }
 
