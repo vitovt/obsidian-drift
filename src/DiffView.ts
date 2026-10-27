@@ -266,9 +266,10 @@ export class DiffView extends ItemView {
 				const {entries, omitted} = selectExportEntries([...this.sections].map(([path, section]) => [path, section.diff] as const));
 				new ExportModal(this.app, entries, this.settings.exportFilenameTemplate, this.settings.exportContextLines, this.settings.exportUnicodePaths, omitted).open();
 			}, () => {
+				const selectAll = ![...this.sections.values()].every(section => section.selected);
 				for (const section of this.sections.values()) {
-					section.selected = false;
-					if (section.checkbox) section.checkbox.checked = false;
+					section.selected = selectAll;
+					if (section.checkbox) section.checkbox.checked = selectAll;
 				}
 				this.updateBulkCounts();
 			}, {settings: this.settings, toggle: key => this.toggleDisplaySetting(key)}));
@@ -509,7 +510,7 @@ export class DiffView extends ItemView {
 
 	private updateBulkCounts(): void {
 		const selected = [...this.sections.values()].filter(section => section.selected).length;
-		this.toolbar?.setCounts(summarizeReviews(this.bulkEntries().map(([, section]) => section.diff)), selected);
+		this.toolbar?.setCounts(summarizeReviews(this.bulkEntries().map(([, section]) => section.diff)), selected, this.sections.size);
 	}
 
 	private bulkEntries(): [string, FileSection][] {

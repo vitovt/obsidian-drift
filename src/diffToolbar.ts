@@ -9,10 +9,10 @@ export class DiffToolbar extends Component {
 	private restoreButton?: HTMLButtonElement;
 	private counts: HTMLElement;
 	private exportButton: HTMLButtonElement;
-	private clearButton: HTMLButtonElement;
+	private selectionButton: HTMLButtonElement;
 	private displayButtons = new Map<DiffDisplaySetting, HTMLButtonElement>();
 	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean) => void,
-		accept: () => void, reject: () => void, exportDiff: () => void, clearSelection: () => void,
+		accept: () => void, reject: () => void, exportDiff: () => void, toggleSelection: () => void,
 		display: {settings: DisplaySettings; toggle: (key: DiffDisplaySetting) => void}) {
 		super();
 		const toolbar = container.createDiv({cls: "diff-view-toolbar"});
@@ -26,10 +26,10 @@ export class DiffToolbar extends Component {
 			setTooltip(button, label);
 			this.registerDomEvent(button, "click", () => expand(expanded));
 		}
-		this.clearButton = navigation.createEl("button", {cls: "clickable-icon", attr: {"aria-label": "Clear selection"}});
-		setIcon(this.clearButton, "list-x");
-		setTooltip(this.clearButton, "Clear selection — bulk actions will apply to all files again");
-		this.registerDomEvent(this.clearButton, "click", clearSelection);
+		this.selectionButton = navigation.createEl("button", {cls: "clickable-icon diff-view-toggle-selection", attr: {"aria-label": "Select all files", "aria-pressed": "false"}});
+		setIcon(this.selectionButton, "list-checks");
+		setTooltip(this.selectionButton, "Select all files");
+		this.registerDomEvent(this.selectionButton, "click", toggleSelection);
 		for (const [key, icon, label] of [
 			["wordWrap", "wrap-text", "Word wrap"],
 			["wordLevelHighlighting", "whole-word", "Word-level highlighting"],
@@ -58,8 +58,13 @@ export class DiffToolbar extends Component {
 	setDisplaySettings(settings: DisplaySettings): void {
 		for (const [key, button] of this.displayButtons) button.setAttribute("aria-pressed", String(settings[key]));
 	}
-	setCounts(counts: {keep: number; restore: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0): void {
-		this.clearButton.disabled = selected === 0;
+	setCounts(counts: {keep: number; restore: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0, total = 0): void {
+		const allSelected = total > 0 && selected === total;
+		this.selectionButton.disabled = total === 0;
+		this.selectionButton.setAttribute("aria-label", allSelected ? "Clear selection" : "Select all files");
+		this.selectionButton.setAttribute("aria-pressed", allSelected ? "true" : selected ? "mixed" : "false");
+		setIcon(this.selectionButton, allSelected ? "list-x" : "list-checks");
+		setTooltip(this.selectionButton, allSelected ? "Clear selection" : "Select all files");
 		if (this.keepButton) { this.keepButton.setText(`Keep ${selected ? "selected" : "all current"} (${counts.keep})`); this.keepButton.disabled = counts.keep === 0; }
 		if (this.restoreButton) { this.restoreButton.setText(`Restore ${selected ? "selected" : "all originals"}… (${counts.restore})`); this.restoreButton.disabled = counts.restore === 0; }
 		this.counts.setText(`${selected ? `${selected} selected · ` : ""}${counts.keep - (counts.unchanged ?? 0)} ready${counts.unchanged ? ` · ${counts.unchanged} without changes` : ""} · ${counts.drafts} drafts · ${counts.unresolved} awaiting rename decisions · ${counts.unavailable} unavailable`);

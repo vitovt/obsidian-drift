@@ -6,7 +6,7 @@ Review changes to Markdown notes in one place inside Obsidian. Drift compares th
 
 ## Selecting reviews and confirming renames
 
-Use the checkbox beside a file to limit **Keep selected** and **Restore selected** to selected reviews. With no selection, those buttons apply to all reviews. The compact **Clear selection** icon beside Expand/Collapse returns to that all-files scope. Unresolved rename decisions and other existing safety exclusions still apply; export continues to include all eligible reviews independently of selection.
+Use the checkbox beside a file to limit **Keep selected** and **Restore selected** to selected reviews. With no selection, those buttons apply to all reviews. The compact selection icon beside Expand/Collapse selects all files when none or some are selected; when all are selected, it clears every checkbox. Its icon and tooltip show the next action. Clearing selection returns to the all-files scope. Unresolved rename decisions and other existing safety exclusions still apply; export continues to include all eligible reviews independently of selection.
 
 The **Word wrap** and **Word-level highlighting** icons beside these controls toggle the same saved options as Settings. Active buttons show which options are enabled, and changes apply to all open diff panels.
 
