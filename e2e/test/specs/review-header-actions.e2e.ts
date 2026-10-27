@@ -37,4 +37,41 @@ describe('Review header actions', () => {
     await toggle.click();
     expect(await checked()).toBe(0);
   });
+
+  it('opens the current renamed file in a new tab without saving its review draft', async () => {
+    await browser.execute(async () => {
+      // @ts-expect-error Obsidian global
+      const view = app.workspace.getLeavesOfType('external-diff-view')[0].view;
+      const editor = view.sections.get('first.md').mergeView.b;
+      editor.dispatch({changes: {from: 0, to: editor.state.doc.length, insert: 'Unsaved review draft'}});
+      // Open it once: the header action must still create another tab.
+      // @ts-expect-error Obsidian global
+      const file = app.vault.getAbstractFileByPath('first.md');
+      // @ts-expect-error Obsidian global
+      await app.workspace.getLeaf('tab').openFile(file);
+      // @ts-expect-error Obsidian global
+      await app.vault.rename(file, 'renamed.md');
+    });
+    await ObsidianApp.focusDiffTab();
+    const sections = await $$('.diff-view-section');
+    expect(await sections[2].$('.diff-view-btn-open').isEnabled()).toBe(false);
+    const tabCount = () => browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      return app.workspace.getLeavesOfType('markdown').filter((leaf: any) => leaf.view.file?.path === 'renamed.md').length;
+    });
+    const before = await tabCount();
+    expect(before).toBe(1);
+    await sections[0].$('.diff-view-btn-open').click();
+    await browser.waitUntil(async () => (await tabCount()) === before + 1);
+    const state = await browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      // @ts-expect-error Obsidian global
+      return {active: app.workspace.getActiveFile()?.path, count: plugin.pendingDiffs.size,
+        draft: plugin.pendingDiffs.get('renamed.md').draftContent};
+    });
+    expect(state).toEqual({active: 'renamed.md', count: 3, draft: 'Unsaved review draft'});
+    expect(await ObsidianApp.readFileFromVault('renamed.md')).toBe('First current contents');
+  });
+
 });

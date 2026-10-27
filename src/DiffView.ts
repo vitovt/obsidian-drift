@@ -1,4 +1,4 @@
-import {App, Modal, Setting, Notice, ItemView, setTooltip, WorkspaceLeaf} from "obsidian";
+import {App, Modal, Setting, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
 import {Change, MergeView} from "@codemirror/merge";
 import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
 import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/commands";
@@ -89,6 +89,7 @@ interface FileSection {
 	chevron?: HTMLElement;
 	header?: HTMLElement;
 	acceptButton?: HTMLButtonElement;
+	openButton?: HTMLButtonElement;
 	rejectButton?: HTMLButtonElement;
 	scrollbar?: DiffScrollbar;
 	reviewControls?: ReviewControls;
@@ -203,6 +204,10 @@ export class DiffView extends ItemView {
 		const section = this.sections.get(path);
 		if (!section) return;
 		const diff = section.diff;
+		if (section.openButton) {
+			section.openButton.disabled = !(this.app.vault.getAbstractFileByPath(path) instanceof TFile);
+			setTooltip(section.openButton, section.openButton.disabled ? "File missing. Restore or link it before opening." : "Open file in new tab");
+		}
 		const unchanged = noContentChanges(diff);
 		if (section.unchanged !== unchanged) {
 			if (unchanged || section.unchanged === true) section.expanded = !unchanged;
@@ -309,6 +314,9 @@ export class DiffView extends ItemView {
 			section.unchangedBadge = header.createSpan({text: "No changes", cls: "diff-view-unchanged-badge"});
 
 			const actions = header.createDiv({cls: "diff-view-actions"});
+			section.openButton = actions.createEl("button", {cls: "clickable-icon diff-view-btn-open", attr: {"aria-label": "Open file in new tab"}});
+			setIcon(section.openButton, "external-link");
+			section.openButton.addEventListener("click", () => { void this.openReviewedFile(path, section); });
 			const rejectBtn = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-reject", text: "Restore original"});
 			const acceptBtn = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-accept", text: "Keep current"});
 
@@ -465,6 +473,18 @@ export class DiffView extends ItemView {
 		section.mergeView.a.dispatch({effects: setFoldRanges.of(rangesA)});
 		section.mergeView.b.dispatch({effects: setFoldRanges.of(rangesB)});
 		this.updateReviewStatus(path);
+	}
+
+	private async openReviewedFile(path: string, section: FileSection): Promise<void> {
+		if (this.sections.get(path) !== section) return;
+		const file = this.app.vault.getAbstractFileByPath(path);
+		if (!(file instanceof TFile)) {
+			this.updateReviewStatus(path);
+			new Notice("The file is missing. Restore or link it before opening.");
+			return;
+		}
+		try { await this.app.workspace.getLeaf("tab").openFile(file); }
+		catch { new Notice("Could not open the file. The review remains open."); }
 	}
 
 	/** Accept current state of editor B (includes any partial chunk reverts). */
