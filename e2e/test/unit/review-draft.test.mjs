@@ -25,7 +25,7 @@ export function setIcon() {}
 export function setTooltip() {}
 `;
 const result = await build({
-  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export * from './src/reviewDraft'; export {isIgnored} from './src/ignoreList'; export * from './src/renameAssociation'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
+  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export {DEFAULT_SETTINGS} from './src/settings'; export * from './src/reviewDraft'; export {isIgnored} from './src/ignoreList'; export * from './src/renameAssociation'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
   bundle: true, write: false, platform: 'node', format: 'esm',
   plugins: [{name: 'mock-obsidian', setup(b) {
     b.onResolve({filter: /^obsidian$/}, () => ({path: 'obsidian', namespace: 'mock'}));
@@ -34,7 +34,7 @@ const result = await build({
     b.onLoad({filter: /.*/, namespace: 'mock'}, () => ({contents: mock, loader: 'js'}));
   }}],
 });
-const {isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
+const {DEFAULT_SETTINGS, isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 
 function setup(disk = 'external') {
@@ -43,7 +43,7 @@ function setup(disk = 'external') {
   const file = new TFile('note.md');
   const io = {disk, writes: 0, fail: false};
   plugin.persistState = () => {};
-  plugin.settings = {enabled: true};
+  plugin.settings = {...DEFAULT_SETTINGS};
   plugin.app = {workspace: {getLeavesOfType: () => []}, vault: {
     getAbstractFileByPath: () => file,
     read: async () => io.disk,
@@ -496,6 +496,7 @@ test('API deletion reviews obey their independent setting', async () => {
   for (const trackApiChanges of [false, true]) {
     const {plugin, lifecycle, files, file} = lifecycleSetup();
     plugin.settings.trackApiChanges = trackApiChanges;
+    plugin.settings.trackApiDeletions = true;
     plugin.pendingDiffs.clear(); files.clear(); lifecycle.deleted(file, true);
     await new Promise(resolve => setTimeout(resolve, 550));
     assert.equal(plugin.pendingDiffs.size, trackApiChanges ? 1 : 0);
@@ -964,6 +965,7 @@ test('matching visits older pending sources beyond one bounded batch', async () 
 
 test('ignored API writes preserve an existing external review', async () => {
   const {plugin, diff, file, io} = setup();
+  plugin.settings.trackApiContentChanges = false;
   file.saving = true; io.disk = 'plugin changed it again';
   plugin.app.vault.cachedRead = async () => io.disk;
   await plugin.handleModify(file);
@@ -975,6 +977,7 @@ test('ignored API writes preserve an existing external review', async () => {
 test('API review is independent of typing review', async () => {
   const {plugin, file, io} = setup();
   plugin.settings.trackApiChanges = true;
+  plugin.settings.trackApiContentChanges = true;
   plugin.settings.trackInAppChanges = false;
   plugin.ensureDiffTab = async () => ({addFile() {}});
   plugin.baselines.set(file.path, 'original');
@@ -1028,6 +1031,7 @@ test('delayed URL autosave never reverses a newer editor link conversion', async
     if (!withDraft) plugin.pendingDiffs.clear();
     else diff.draftContent = 'precious draft';
     plugin.settings.trackApiChanges = true;
+    plugin.settings.trackApiContentChanges = true;
     plugin.ensureDiffTab = async () => ({addFile() {}});
     const raw = 'https://example.com/';
     const linked = '[Example](https://example.com/)';
