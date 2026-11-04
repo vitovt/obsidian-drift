@@ -24,6 +24,7 @@ export interface ExternalDiffSettings {
 	trackFileRenames: boolean;
 	trackFileDeletions: boolean;
 	ignoreEmptyFileChanges: boolean;
+	ignoreList: string;
 	focusDiffOnChange: boolean;
 	wordWrap: boolean;
 	wordLevelHighlighting: boolean;
@@ -48,6 +49,7 @@ export const DEFAULT_SETTINGS: ExternalDiffSettings = {
 	trackFileRenames: false,
 	trackFileDeletions: false,
 	ignoreEmptyFileChanges: false,
+	ignoreList: "",
 	focusDiffOnChange: false,
 	wordWrap: false,
 	wordLevelHighlighting: false,
@@ -146,6 +148,23 @@ export class ExternalDiffSettingTab extends PluginSettingTab {
 					}));
 			}
 		}
+
+		new Setting(sources)
+			.setName("Ignore list")
+			// eslint-disable-next-line obsidianmd/ui/sentence-case -- Wildcard punctuation is literal pattern syntax.
+			.setDesc("One vault-relative path or pattern per line; folders include their contents; names without a slash match anywhere; * matches within names, ** across folders, ? one character; matching is case-sensitive; blank lines and # comments are skipped; existing reviews and drafts are kept.")
+			.addTextArea(text => {
+				text.setPlaceholder("Private/note.md\nArchive/\n**/draft-*.md\n*.tmp\nNotes/day-?.md")
+					.setValue(this.plugin.settings.ignoreList)
+					.onChange(async value => {
+						this.plugin.settings.ignoreList = value;
+						await this.plugin.saveSettings();
+					});
+				text.inputEl.rows = 7;
+				text.inputEl.cols = 35;
+				text.inputEl.spellcheck = false;
+				text.inputEl.setAttribute("aria-label", "Ignore list");
+			});
 
 		const files = section("New files, renames, and deletions");
 		new Setting(files)

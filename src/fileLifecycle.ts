@@ -1,3 +1,4 @@
+import {isIgnored} from "./ignoreList";
 import {TFile, type TAbstractFile, type Vault} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {ExternalDiffSettings} from "./settings";
@@ -47,7 +48,7 @@ export class FileLifecycle {
 				baselines.delete(path);
 				continue;
 			}
-			if (settings.enabled && (settings.trackFileDeletions || settings.trackFileRenames) && (!internal || settings.trackApiChanges && settings.trackApiDeletions) && (previous || baseline !== undefined)) {
+			if ((previous || !isIgnored(path, settings.ignoreList)) && settings.enabled && (settings.trackFileDeletions || settings.trackFileRenames) && (!internal || settings.trackApiChanges && settings.trackApiDeletions) && (previous || baseline !== undefined)) {
 				const diff = previous ?? this.host.make(path, baseline!, baseline!);
 				diff.matchContent ??= previous?.newContent ?? baseline;
 				markDeleted(diff, previous ? !!previous.deletionOnly : true);
@@ -71,7 +72,7 @@ export class FileLifecycle {
 			baselines.set(destination(path), content);
 		}
 		if (reviews.size || settings.enabled && settings.trackFileRenames) {
-			if (settings.enabled && (!internal || settings.trackApiChanges && settings.trackApiRenames) && settings.trackFileRenames && file instanceof TFile && file.extension === "md" && !reviews.has(oldPath) && baseline !== undefined) {
+			if (settings.enabled && (!internal || settings.trackApiChanges && settings.trackApiRenames) && settings.trackFileRenames && file instanceof TFile && file.extension === "md" && !reviews.has(oldPath) && baseline !== undefined && !isIgnored(oldPath, settings.ignoreList) && !isIgnored(file.path, settings.ignoreList)) {
 				reviews.set(oldPath, this.host.make(oldPath, baseline, baseline));
 			}
 			// Rebuild keys in place order, keeping review objects and editor history.
@@ -87,7 +88,7 @@ export class FileLifecycle {
 					reviews.set(path, diff);
 					continue;
 				}
-				if (settings.enabled && settings.trackFileRenames && (!internal || settings.trackApiChanges && settings.trackApiRenames)) diff.originalPath ??= path;
+				if (!isIgnored(path, settings.ignoreList) && !isIgnored(next, settings.ignoreList) && settings.enabled && settings.trackFileRenames && (!internal || settings.trackApiChanges && settings.trackApiRenames)) diff.originalPath ??= path;
 				diff.path = next;
 				diff.missing = false;
 				if (diff.originalPath === next) {

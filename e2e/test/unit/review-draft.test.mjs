@@ -25,7 +25,7 @@ export function setIcon() {}
 export function setTooltip() {}
 `;
 const result = await build({
-  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export * from './src/reviewDraft'; export * from './src/renameAssociation'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
+  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export * from './src/reviewDraft'; export {isIgnored} from './src/ignoreList'; export * from './src/renameAssociation'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
   bundle: true, write: false, platform: 'node', format: 'esm',
   plugins: [{name: 'mock-obsidian', setup(b) {
     b.onResolve({filter: /^obsidian$/}, () => ({path: 'obsidian', namespace: 'mock'}));
@@ -34,7 +34,7 @@ const result = await build({
     b.onLoad({filter: /.*/, namespace: 'mock'}, () => ({contents: mock, loader: 'js'}));
   }}],
 });
-const {noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
+const {isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 
 function setup(disk = 'external') {
@@ -1984,4 +1984,49 @@ test('an atomic replacement returning original content keeps the explanatory rev
   assert.equal(plugin.pendingDiffs.get('note.md'), diff);
   assert.equal(noContentChanges(diff), true); assert.equal(diff.returnedToOriginal, true);
   assert.equal(io.writes, 0);
+});
+
+
+test('ignore patterns match paths and folder boundaries with literal regex characters', () => {
+  for (const [pattern, yes, no] of [
+    ['Archive/', 'Archive/sub/note.md', 'Archives/note.md'],
+    ['Private/note.md', 'Private/note.md', 'other/Private/note.md'],
+    ['*.tmp', 'nested/file.tmp', 'nested/file.md'],
+    ['**/draft-*.md', 'nested/draft-note.md', 'nested/normal.md'],
+    ['Notes/day-?.md', 'Notes/day-1.md', 'Notes/day-12.md'],
+    ['a[1].md', 'a[1].md', 'a1.md'],
+    ['/root.md', 'root.md', 'nested/root.md'],
+  ]) {
+    assert.equal(isIgnored(yes, pattern), true, pattern);
+    assert.equal(isIgnored(no, pattern), false, pattern);
+  }
+  assert.equal(isIgnored('note.md', '# comment\n\n'), false);
+});
+
+test('ignored changes establish baselines while existing drafts remain protected', () => {
+  const {plugin, file, diff} = setup();
+  plugin.settings.ignoreList = '*.md';
+  diff.onDraftChange('precious draft');
+  plugin.handleExternalChange(file.path, 'external', 'new disk contents');
+  assert.equal(diff.draftContent, 'precious draft');
+  assert.equal(diff.conflicted, true);
+  plugin.pendingDiffs.clear();
+  plugin.handleExternalChange(file.path, 'new disk contents', 'ignored update');
+  assert.equal(plugin.pendingDiffs.size, 0);
+  assert.equal(plugin.baselines.get(file.path), 'ignored update');
+});
+
+test('ignore list excludes automatic candidates and deletion reviews', async () => {
+  const {matcher, plugin, created, deleted, lifecycle, file, files} = matcherSetup();
+  try {
+    plugin.settings.ignoreList = 'ignored/';
+    const source = deleted('source.md');
+    created('ignored/candidate.md');
+    await matcher.refresh();
+    assert.deepEqual(source.renameCandidates, []);
+    file.path = 'ignored/deleted.md'; files.delete(file.path);
+    plugin.baselines.set(file.path, 'original');
+    lifecycle.deleted(file); lifecycle.flushDeletions();
+    assert.equal(plugin.pendingDiffs.has(file.path), false);
+  } finally { matcher.dispose(); lifecycle.dispose(); }
 });

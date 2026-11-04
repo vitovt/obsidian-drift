@@ -1,3 +1,4 @@
+import {isIgnored} from "./ignoreList";
 import {App, MarkdownView, Modal, Notice, Plugin, Setting, TAbstractFile, TFile} from "obsidian";
 import {EditorView, ViewUpdate} from "@codemirror/view";
 import {EditorState, Transaction, Extension} from "@codemirror/state";
@@ -240,7 +241,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			for (const [path, text] of previous) {
 				if (contents.has(path) || unavailable.has(path)) continue;
 				const existing = this.pendingDiffs.get(path);
-				if (!existing && !this.settings.trackFileRenames) continue;
+				if (!existing && (!this.settings.trackFileRenames || isIgnored(path, this.settings.ignoreList))) continue;
 				const diff = existing ?? this.makeDiffCallbacks(path, text, text);
 				markDeleted(diff, existing ? !!existing.deletionOnly : true);
 				this.pendingDiffs.set(path, diff);
@@ -764,6 +765,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		this.renameMatcher?.observe(path, newContent);
 		this.baselines.set(path, newContent);
 		const previous = this.pendingDiffs.get(path);
+		if (!previous && isIgnored(path, this.settings.ignoreList)) { this.persistState(); return; }
 		if (previous) previous.matchContent = newContent;
 		if (!created && !previous && this.settings.ignoreEmptyFileChanges && oldContent === "") {
 			this.baselines.set(path, newContent);

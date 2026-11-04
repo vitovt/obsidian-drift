@@ -162,3 +162,17 @@ End-to-end tests launch a separate Obsidian profile; see [test environment notes
 Commands retain stable IDs: **Open diff viewer** and **Toggle external change detection**.
 
 Persistence benchmark and profiling instructions: [Persistence performance](docs/persistence-performance.md).
+
+## Ignore list
+
+Settings → Drift → **Ignore list** accepts one file, folder or shell pattern per line. Paths containing `/` start at the vault root; names without `/` match at any depth. Folder entries include descendants. Matching is case-sensitive: `*` matches within a name, `**` crosses folders, and `?` matches one character. Blank lines and lines starting with `#` are skipped. For example:
+
+```text
+Private/note.md
+Archive/
+**/draft-*.md
+*.tmp
+Notes/day-?.md
+```
+
+Ignored paths do not create new content, creation, rename or deletion reviews, including changes found at startup. Automatic rename matching skips them. Existing reviews and drafts remain available and continue tracking their current file; manual linking/search remains available. Checkpoints still follow observed contents, so removing an entry resumes detection from the latest observed version.
