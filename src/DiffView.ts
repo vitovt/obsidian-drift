@@ -310,6 +310,11 @@ export class DiffView extends ItemView {
 			setTooltip(filename, section.diff.originalPath ? `${section.diff.originalPath} → ${path}` : path, {placement: "bottom"});
 			left.addEventListener("click", () => {
 				this.setExpanded(path, section, !section.expanded);
+				if (section.expanded) {
+					// Leave enough room to align even the last, short review at the top.
+					scrollArea.setCssProps({"--diff-view-scroll-tail": `${Math.max(0, scrollArea.clientHeight - block.offsetHeight)}px`});
+					scrollArea.scrollTop += header.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top;
+				}
 			});
 			section.unchangedBadge = header.createSpan({text: "No changes", cls: "diff-view-unchanged-badge"});
 

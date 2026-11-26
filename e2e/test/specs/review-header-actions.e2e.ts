@@ -74,4 +74,35 @@ describe('Review header actions', () => {
     expect(await ObsidianApp.readFileFromVault('renamed.md')).toBe('First current contents');
   });
 
+  it('aligns an expanded header with the top of the list, including the last short review', async () => {
+    await browser.execute(async () => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      plugin.pendingDiffs.clear();
+      for (let i = 0; i < 20; i++) {
+        const path = `scroll-review-${i}.md`;
+        plugin.pendingDiffs.set(path, plugin.makeDiffCallbacks(path, 'Original', 'Current'));
+      }
+      const view = await plugin.ensureDiffTab();
+      view.syncFiles(plugin.pendingDiffs);
+    });
+    await ObsidianApp.focusDiffTab();
+    await ObsidianApp.waitForDiffSectionCount(20);
+    await $('[aria-label="Collapse all files"]').click();
+    const alignment = () => browser.execute(() => {
+      const scroll = document.querySelector('.diff-view-scroll')!;
+      const header = document.querySelector('.diff-view-section-header.is-expanded')!;
+      return Math.abs(header.getBoundingClientRect().top - scroll.getBoundingClientRect().top);
+    });
+    const sections = await $$('.diff-view-section');
+    await sections[10].$('.diff-view-section-left').click();
+    await browser.waitUntil(async () => (await alignment()) < 2);
+    // Closing a review must not jump to another header.
+    await sections[10].$('.diff-view-section-left').click();
+    await sections[19].$('.diff-view-section-left').click();
+    await browser.waitUntil(async () => (await alignment()) < 2);
+    expect(await sections[19].$('.diff-view-btn-accept').isDisplayed()).toBe(true);
+    expect(await sections[19].$('.diff-view-btn-reject').isDisplayed()).toBe(true);
+  });
+
 });

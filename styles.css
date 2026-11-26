@@ -44,6 +44,7 @@
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
+	padding-bottom: var(--diff-view-scroll-tail, 0px);
 }
 
 /* Collapsible file section */
