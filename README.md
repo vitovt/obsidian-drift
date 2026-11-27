@@ -176,3 +176,5 @@ Notes/day-?.md
 ```
 
 Ignored paths do not create new content, creation, rename or deletion reviews, including changes found at startup. Automatic rename matching skips them. Existing reviews and drafts remain available and continue tracking their current file; manual linking/search remains available. Checkpoints still follow observed contents, so removing an entry resumes detection from the latest observed version.
+
+Select a checkbox, then **Shift + click** another checkbox to select or clear the range between them in the current review order. The last checkbox determines whether the range is selected or cleared.

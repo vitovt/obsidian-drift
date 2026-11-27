@@ -106,6 +106,7 @@ export class DiffView extends ItemView {
 	private wordLevelHighlighting: boolean;
 	private toolbar: DiffToolbar | null = null;
 	private applying = new Set<string>();
+	private selectionAnchor?: FileSection;
 	private omissionStatus?: HTMLElement;
 
 	constructor(leaf: WorkspaceLeaf, private settings: ExternalDiffSettings, private matchingStatus: () => string = () => "",
@@ -293,8 +294,19 @@ export class DiffView extends ItemView {
 			const checkbox = header.createEl("input", {type: "checkbox", cls: "diff-view-select", attr: {"aria-label": `Select ${path}`}});
 			checkbox.checked = !!section.selected;
 			section.checkbox = checkbox;
-			checkbox.addEventListener("change", () => {
-				section.selected = checkbox.checked;
+			checkbox.addEventListener("click", event => {
+				const entries = [...this.sections.values()];
+				const anchor = this.selectionAnchor && entries.indexOf(this.selectionAnchor);
+				if (event.shiftKey && anchor !== undefined && anchor >= 0) {
+					const index = entries.indexOf(section);
+					for (const entry of entries.slice(Math.min(anchor, index), Math.max(anchor, index) + 1)) {
+						entry.selected = checkbox.checked;
+						if (entry.checkbox) entry.checkbox.checked = checkbox.checked;
+					}
+				} else {
+					section.selected = checkbox.checked;
+					this.selectionAnchor = section;
+				}
 				this.updateBulkCounts();
 			});
 

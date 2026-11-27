@@ -36,6 +36,18 @@ describe('Review header actions', () => {
     expect(await checked()).toBe(3);
     await toggle.click();
     expect(await checked()).toBe(0);
+    const boxes = await $$('.diff-view-select');
+    await boxes[0].click();
+    await browser.performActions([{type: 'key', id: 'range-keyboard', actions: [{type: 'keyDown', value: '\uE008'}]}]);
+    try { await boxes[2].click(); } finally { await browser.releaseActions(); }
+    expect(await checked()).toBe(3);
+    await boxes[1].click();
+    await browser.performActions([{type: 'key', id: 'range-keyboard', actions: [{type: 'keyDown', value: '\uE008'}]}]);
+    try { await boxes[0].click(); } finally { await browser.releaseActions(); }
+    expect(await checked()).toBe(1);
+    expect(await boxes[2].isSelected()).toBe(true);
+    await toggle.click();
+    await toggle.click();
   });
 
   it('opens the current renamed file in a new tab without saving its review draft', async () => {
