@@ -25,7 +25,7 @@ export function setIcon() {}
 export function setTooltip() {}
 `;
 const result = await build({
-  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export {DEFAULT_SETTINGS} from './src/settings'; export * from './src/reviewDraft'; export {isIgnored} from './src/ignoreList'; export * from './src/renameAssociation'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
+  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export {DEFAULT_SETTINGS} from './src/settings'; export * from './src/reviewDraft'; export {isIgnored} from './src/ignoreList'; export * from './src/renameAssociation'; export * from './src/renameBatch'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
   bundle: true, write: false, platform: 'node', format: 'esm',
   plugins: [{name: 'mock-obsidian', setup(b) {
     b.onResolve({filter: /^obsidian$/}, () => ({path: 'obsidian', namespace: 'mock'}));
@@ -34,7 +34,7 @@ const result = await build({
     b.onLoad({filter: /.*/, namespace: 'mock'}, () => ({contents: mock, loader: 'js'}));
   }}],
 });
-const {DEFAULT_SETTINGS, isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
+const {prepareRenameBatch, applyRenameBatchRow, DEFAULT_SETTINGS, isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 
 function setup(disk = 'external') {
@@ -2033,4 +2033,193 @@ test('ignore list excludes automatic candidates and deletion reviews', async () 
     lifecycle.deleted(file); lifecycle.flushDeletions();
     assert.equal(plugin.pendingDiffs.has(file.path), false);
   } finally { matcher.dispose(); lifecycle.dispose(); }
+});
+
+
+test('batch rename links only selected compatible pairs and preserves originals and restart undo', async () => {
+  const state = matcherSetup(); const {matcher, plugin, deleted, created, io, contents} = state;
+  try {
+    const first = deleted('old/first.md'); first.oldContent = 'Earliest original';
+    const second = deleted('old/second.md');
+    const untouched = deleted('old/untouched.md');
+    created('new/first.md'); created('new/second.md', matchText + '\nNew line'); created('new/untouched.md');
+    first.renameCandidates = [{path: 'new/first.md', score: 1}];
+    second.renameCandidates = [{path: 'new/second.md', score: .98}];
+    untouched.renameCandidates = [{path: 'new/untouched.md', score: 1}];
+    const rows = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old/first.md', 'old/second.md'], 'confirm');
+    assert.equal(rows.length, 2); assert.ok(rows.every(row => !row.reason));
+    assert.equal(rows[0].score, 1); assert.ok(rows[1].score < 1);
+    for (const row of rows) await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm');
+    assert.equal(plugin.pendingDiffs.get('new/first.md'), first);
+    assert.equal(first.oldContent, 'Earliest original');
+    assert.equal(second.newContent, contents.get('new/second.md'));
+    assert.equal(plugin.pendingDiffs.get('old/untouched.md'), untouched);
+    assert.equal(io.writes, 0);
+    const saved = JSON.parse(JSON.stringify(plugin.serializePendingDiffs()));
+    plugin.pendingDiffs.clear(); await plugin.restorePendingDiffs(saved);
+    await matcher.undo(plugin.pendingDiffs.get('new/first.md'));
+    assert.equal(plugin.pendingDiffs.get('old/first.md').oldContent, 'Earliest original');
+    assert.equal(plugin.pendingDiffs.has('new/second.md'), true);
+    assert.equal(io.writes, 0);
+  } finally { matcher.dispose(); }
+});
+
+test('batch rename rejects ambiguous candidates and competing sources, including unselected sources', async () => {
+  const {matcher, plugin, deleted, created} = matcherSetup();
+  try {
+    created('one.md'); created('two.md');
+    const a = deleted('a.md'), b = deleted('b.md');
+    a.renameCandidates = [{path: 'one.md', score: 1}, {path: 'two.md', score: 1}];
+    let [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md'], 'confirm');
+    assert.match(row.reason, /single match/);
+    a.renameCandidates = [{path: 'one.md', score: 1}]; b.renameCandidates = [{path: 'one.md', score: .9}];
+    [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md'], 'confirm');
+    assert.match(row.reason, /Another missing-file/);
+    await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm'));
+    assert.equal(plugin.pendingDiffs.get('a.md'), a);
+  } finally { matcher.dispose(); }
+});
+
+test('batch rename leaves source and target edited drafts for individual review', async () => {
+  for (const side of ['source', 'target', 'both']) {
+    const state = matcherSetup(); const {matcher, plugin} = state;
+    try {
+      const {source, target} = occupiedMatch(state);
+      source.renameCandidates = [{path: 'new.md', score: .98}];
+      if (side !== 'target') source.draftContent = 'Source draft';
+      if (side !== 'source') target.draftContent = 'Target draft';
+      const [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old.md'], 'confirm');
+      assert.match(row.reason, /edited draft/);
+      assert.equal(plugin.pendingDiffs.size, 2);
+    } finally { matcher.dispose(); }
+  }
+});
+
+test('batch rename combines compatible target reviews but protects unrelated history', async () => {
+  for (const compatible of [true, false]) {
+    const state = matcherSetup(); const {matcher, plugin} = state;
+    try {
+      const {source, target} = occupiedMatch(state);
+      source.renameCandidates = [{path: 'new.md', score: .98}];
+      if (!compatible) target.oldContent = 'Unrelated original';
+      const [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old.md'], 'confirm');
+      if (!compatible) { assert.match(row.reason, /different content history/); continue; }
+      assert.equal(row.reason, undefined);
+      await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm');
+      assert.equal(source.renameUndo.target.oldContent, matchText);
+      await matcher.undo(source);
+      assert.equal(plugin.pendingDiffs.get('new.md').oldContent, matchText);
+    } finally { matcher.dispose(); }
+  }
+});
+
+test('batch rename rechecks file contents, drafts, candidates, and competing claims after preview', async () => {
+  for (const change of ['disk', 'draft', 'candidate', 'competition', 'move', 'source-present']) {
+    const {matcher, plugin, deleted, created, contents, files} = matcherSetup();
+    try {
+      const source = deleted('old.md'); created('new.md');
+      source.renameCandidates = [{path: 'new.md', score: 1}];
+      const [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old.md'], 'confirm');
+      if (change === 'disk') contents.set('new.md', 'New external changes');
+      if (change === 'draft') source.draftContent = 'New draft';
+      if (change === 'candidate') source.renameCandidates.push({path: 'other.md', score: .9});
+      if (change === 'competition') deleted('another.md').renameCandidates = [{path: 'new.md', score: 1}];
+      if (change === 'move') files.delete('new.md');
+      if (change === 'source-present') files.set('old.md', new TFile('old.md'));
+      await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm'));
+      assert.equal(plugin.pendingDiffs.get('old.md'), source);
+      assert.equal(source.originalPath, undefined);
+    } finally { matcher.dispose(); }
+  }
+});
+
+test('batch rename detects changes during preparation and continues after an independent row fails', async () => {
+  const {matcher, plugin, deleted, created, contents} = matcherSetup();
+  try {
+    const a = deleted('a.md'), b = deleted('b.md'); created('new-a.md'); created('new-b.md');
+    a.renameCandidates = [{path: 'new-a.md', score: 1}]; b.renameCandidates = [{path: 'new-b.md', score: 1}];
+    const read = plugin.app.vault.read;
+    plugin.app.vault.read = async file => { a.draftContent = 'Draft during read'; return read(file); };
+    const [stale] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md'], 'confirm');
+    assert.match(stale.reason, /changed/);
+    plugin.app.vault.read = read; a.draftContent = a.newContent;
+    const rows = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md', 'b.md'], 'confirm');
+    contents.set('new-a.md', 'Changed after preview');
+    await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, rows[0], 'confirm'));
+    await applyRenameBatchRow(matcher, plugin.pendingDiffs, rows[1], 'confirm');
+    assert.equal(plugin.pendingDiffs.get('a.md'), a);
+    assert.equal(plugin.pendingDiffs.get('new-b.md'), b);
+  } finally { matcher.dispose(); }
+});
+
+test('batch separation rejects only selected source links without accepting deletions or drafts', async () => {
+  const state = matcherSetup(); const {matcher, plugin, deleted, created, io} = state;
+  try {
+    const {source, target} = occupiedMatch(state, {sourceDraft: 'Source draft', targetDraft: 'Target draft'});
+    source.renameCandidates = [{path: 'new.md', score: .98}]; target.renameSources = ['old.md'];
+    const other = deleted('other.md'); created('other-new.md'); other.renameCandidates = [{path: 'other-new.md', score: 1}];
+    const [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old.md'], 'separate');
+    await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'separate');
+    assert.equal(source.renameDismissed, true); assert.deepEqual(source.renameCandidates, []);
+    assert.equal(source.draftContent, 'Source draft'); assert.equal(target.draftContent, 'Target draft');
+    assert.deepEqual(target.renameSources, []);
+    assert.equal(plugin.pendingDiffs.size, 3);
+    assert.equal(other.renameCandidates.length, 1); assert.equal(io.writes, 0);
+    matcher.resume(source); assert.equal(source.renameDismissed, false);
+  } finally { matcher.dispose(); }
+});
+
+test('a folder-sized batch links all 46 pairs without writing Markdown or closing reviews', async () => {
+  const {matcher, plugin, deleted, created, io} = matcherSetup();
+  try {
+    const paths = [];
+    for (let i = 0; i < 46; i++) {
+      const path = `old/folder/note-${i}.md`, target = `new/folder/note-${i}.md`;
+      const source = deleted(path); created(target);
+      source.renameCandidates = [{path: target, score: 1}]; paths.push(path);
+    }
+    const rows = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, paths, 'confirm');
+    assert.equal(rows.length, 46); assert.ok(rows.every(row => !row.reason));
+    for (const row of rows) await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm');
+    assert.equal(plugin.pendingDiffs.size, 46);
+    assert.ok([...plugin.pendingDiffs.values()].every(review => review.renameUndo && review.originalPath));
+    assert.equal(io.writes, 0);
+  } finally { matcher.dispose(); }
+});
+
+test('batch checking skips conflicted sources and stale low-similarity suggestions and stops when cancelled', async () => {
+  const {matcher, plugin, deleted, created} = matcherSetup();
+  try {
+    const a = deleted('a.md'), b = deleted('b.md'); created('new-a.md'); created('new-b.md', 'Entirely unrelated text');
+    a.conflicted = true;
+    a.renameCandidates = [{path: 'new-a.md', score: 1}]; b.renameCandidates = [{path: 'new-b.md', score: .9}];
+    let rows = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md', 'b.md'], 'confirm');
+    assert.match(rows[0].reason, /conflict/); assert.match(rows[1].reason, /no longer support/);
+    let reads = 0;
+    const read = plugin.app.vault.read;
+    plugin.app.vault.read = async file => { reads++; return read(file); };
+    rows = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md', 'b.md'], 'confirm', () => reads === 0);
+    assert.equal(reads, 1); assert.equal(rows.length, 1);
+  } finally { matcher.dispose(); }
+});
+
+
+test('batch confirmation rejects new competing claims or candidate changes during its final file read', async () => {
+  for (const change of ['competition', 'candidate']) {
+    const {matcher, plugin, deleted, created} = matcherSetup();
+    try {
+      const source = deleted('old.md'); created('new.md');
+      source.renameCandidates = [{path: 'new.md', score: 1}];
+      const [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old.md'], 'confirm');
+      const read = plugin.app.vault.read;
+      plugin.app.vault.read = async file => {
+        if (change === 'competition') deleted('competitor.md').renameCandidates = [{path: 'new.md', score: 1}];
+        else source.renameCandidates = [];
+        return read(file);
+      };
+      await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm'), /Another missing-file|changed/);
+      assert.equal(plugin.pendingDiffs.get('old.md'), source);
+      assert.equal(source.renameUndo, undefined);
+    } finally { matcher.dispose(); }
+  }
 });

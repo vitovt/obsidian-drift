@@ -507,3 +507,32 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	padding-inline-start: 12px;
 	border-inline-start: 2px solid var(--background-modifier-border);
 }
+
+.diff-rename-batch-list {
+	max-height: 50vh;
+	overflow-y: auto;
+}
+
+.diff-rename-batch-row {
+	padding: 8px 0;
+	border-bottom: 1px solid var(--background-modifier-border);
+	overflow-wrap: anywhere;
+}
+
+.diff-rename-batch-error {
+	color: var(--text-error);
+}
+
+.diff-rename-batch-controls {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 12px;
+}
+
+.diff-view-toolbar-renames {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}

@@ -10,10 +10,13 @@ export class DiffToolbar extends Component {
 	private counts: HTMLElement;
 	private exportButton: HTMLButtonElement;
 	private selectionButton: HTMLButtonElement;
+	private renameActions?: HTMLElement;
+	private renameButton?: HTMLButtonElement;
+	private separateButton?: HTMLButtonElement;
 	private displayButtons = new Map<DiffDisplaySetting, HTMLButtonElement>();
 	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean) => void,
 		accept: () => void, reject: () => void, exportDiff: () => void, toggleSelection: () => void,
-		display: {settings: DisplaySettings; toggle: (key: DiffDisplaySetting) => void}) {
+		display: {settings: DisplaySettings; toggle: (key: DiffDisplaySetting) => void}, batch?: {confirm: () => void; separate: () => void}) {
 		super();
 		const toolbar = container.createDiv({cls: "diff-view-toolbar"});
 		const navigation = toolbar.createDiv({cls: "diff-view-toolbar-navigation"});
@@ -51,6 +54,14 @@ export class DiffToolbar extends Component {
 			this.registerDomEvent(acceptButton, "click", accept);
 			this.registerDomEvent(rejectButton, "click", reject);
 		}
+		if (batch) {
+			this.renameActions = toolbar.createDiv({cls: "diff-view-toolbar-renames"});
+			this.renameButton = this.renameActions.createEl("button", {text: "Confirm selected renames…", cls: "diff-view-batch-renames"});
+			this.separateButton = this.renameActions.createEl("button", {text: "Treat selected as separate…", cls: "diff-view-batch-separate"});
+			this.registerDomEvent(this.renameButton, "click", batch.confirm);
+			this.registerDomEvent(this.separateButton, "click", batch.separate);
+			this.setRenameCount(0);
+		}
 		this.counts = toolbar.createDiv({cls: "diff-view-bulk-counts", attr: {"aria-live": "polite"}});
 		this.exportButton = actions.createEl("button", {cls: "diff-view-btn", text: "Export diff"});
 		this.registerDomEvent(this.exportButton, "click", exportDiff);
@@ -69,5 +80,11 @@ export class DiffToolbar extends Component {
 		if (this.restoreButton) { this.restoreButton.setText(`Restore ${selected ? "selected" : "all originals"}… (${counts.restore})`); this.restoreButton.disabled = counts.restore === 0; }
 		this.counts.setText(`${selected ? `${selected} selected · ` : ""}${counts.keep - (counts.unchanged ?? 0)} ready${counts.unchanged ? ` · ${counts.unchanged} without changes` : ""} · ${counts.drafts} drafts · ${counts.unresolved} awaiting rename decisions · ${counts.unavailable} unavailable`);
 	}
+	setRenameCount(count: number): void {
+		this.renameActions?.toggle(count > 0);
+		this.renameButton?.setText(`Confirm selected renames… (${count})`);
+		this.separateButton?.setText(`Treat selected as separate… (${count})`);
+	}
+
 	setExportEnabled(enabled: boolean): void { this.exportButton.disabled = !enabled; }
 }

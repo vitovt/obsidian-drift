@@ -6,6 +6,7 @@ import {Compartment, EditorState} from "@codemirror/state";
 import type {ExternalDiffSettings} from "./settings";
 import {reviewLabels, summarizeReviews, reviewDecision} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
+import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
 import {renderRenameSuggestions} from "./renameSuggestions";
 import {renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
@@ -110,7 +111,8 @@ export class DiffView extends ItemView {
 	private omissionStatus?: HTMLElement;
 
 	constructor(leaf: WorkspaceLeaf, private settings: ExternalDiffSettings, private matchingStatus: () => string = () => "",
-		private saveDisplaySettings: () => Promise<void> = () => Promise.resolve()) {
+		private saveDisplaySettings: () => Promise<void> = () => Promise.resolve(),
+		private batchRename?: (paths: string[], action: BatchRenameAction) => void) {
 		super(leaf);
 		this.wordLevelHighlighting = settings.wordLevelHighlighting;
 	}
@@ -278,7 +280,9 @@ export class DiffView extends ItemView {
 					if (section.checkbox) section.checkbox.checked = selectAll;
 				}
 				this.updateBulkCounts();
-			}, {settings: this.settings, toggle: key => this.toggleDisplaySetting(key)}));
+			}, {settings: this.settings, toggle: key => this.toggleDisplaySetting(key)}, this.batchRename && {
+				confirm: () => this.openRenameBatch("confirm"), separate: () => this.openRenameBatch("separate"),
+			}));
 		this.updateExportAvailability();
 
 		this.omissionStatus = container.createDiv({cls: "diff-view-review-status", attr: {"aria-live": "polite"}});
@@ -375,7 +379,7 @@ export class DiffView extends ItemView {
 	private updateOmissions(): void {
 		const uncertain = [...this.sections.values()].filter(({diff}) => unresolvedRename(diff)).length;
 		const matching = this.matchingStatus?.() ?? "";
-		this.omissionStatus?.setText([uncertain ? `${uncertain} files awaiting rename decisions are excluded from bulk actions and export.` : "", matching].filter(Boolean).join(" "));
+		this.omissionStatus?.setText([uncertain ? `${uncertain} files awaiting rename decisions are excluded from Keep/Restore and export.` : "", matching].filter(Boolean).join(" "));
 		this.omissionStatus?.toggle(uncertain > 0 || !!matching);
 	}
 
@@ -545,7 +549,13 @@ export class DiffView extends ItemView {
 		}
 	}
 
+	private openRenameBatch(action: BatchRenameAction): void {
+		const paths = [...this.sections].filter(([, section]) => section.selected && batchRenameSource(section.diff)).map(([path]) => path);
+		if (paths.length) this.batchRename?.(paths, action);
+	}
+
 	private updateBulkCounts(): void {
+		this.toolbar?.setRenameCount([...this.sections.values()].filter(section => section.selected && batchRenameSource(section.diff)).length);
 		const selected = [...this.sections.values()].filter(section => section.selected).length;
 		this.toolbar?.setCounts(summarizeReviews(this.bulkEntries().map(([, section]) => section.diff)), selected, this.sections.size);
 	}

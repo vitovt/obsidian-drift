@@ -9,6 +9,7 @@ import {SavedDraftModal, restoreSavedDraft} from "./savedDraftModal";
 import {EXPORT_TEXT_VIEW, ExportTextView} from "./export/ExportTextView";
 import {formatExportFilename} from "./export/filename";
 import {validContextLines} from "./export/unifiedDiff";
+import {RenameBatchModal} from "./renameBatchModal";
 import {RenameMatcher} from "./renameMatcher";
 import {RenameReviewModal} from "./renameReviewModal";
 import {InternalOperations} from "./internalOperations";
@@ -101,7 +102,8 @@ export default class ExternalDiffPlugin extends Plugin {
 		this.debugLog.write("plugin.loaded");
 
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
-			() => this.renameMatcher?.status ?? "", () => this.saveSettings()));
+			() => this.renameMatcher?.status ?? "", () => this.saveSettings(),
+			(paths, action) => new RenameBatchModal(this.app, this.app.vault, this.pendingDiffs, this.renameMatcher, paths, action).open()));
 		this.registerView(EXPORT_TEXT_VIEW, leaf => new ExportTextView(leaf));
 
 		const syncEditors = () => this.programmaticEdits.sync(

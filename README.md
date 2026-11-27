@@ -104,7 +104,13 @@ External tools can deliver a rename as deletion plus creation, in either order. 
 - **Treat as separate files** dismisses automatic suggestions for that missing review. **Look for matches again** reverses the dismissal. **Link to existing file…** / **Select another file…** allow manual selection for every missing review, even with rename and deletion tracking disabled. Missing reviews retain their Original and draft across restart. **Find matches in vault** searches existing Markdown files, including paths already in checkpoints; it is cancellable and reads current contents. Search skips files larger than 256 KiB and bounds fuzzy matching with the automatic fingerprint limits; manual selection remains available for larger files.
 - A destination review offers **Review link…** for each source, **Treat this pair as separate**, and **Review this file separately**. The last action rejects its incoming suggestions without accepting either file's changes. Pair rejections survive refresh, restart and native target moves; other candidates remain available. **Look for matches again** clears rejections, and manual selection can still link a rejected pair. Incompatible previews explain the reason and offer pair separation instead of an unusable confirmation.
 
-Unresolved sources and candidate reviews are excluded from bulk actions and export, with a visible omission count. Resolve or dismiss the association first. Disabling matching does not silently accept saved associations. Duplicate/template notes require confirmation even when their contents are identical.
+Unresolved sources and candidate reviews are excluded from **Keep / Restore** bulk actions and export, with a visible omission count. Resolve or dismiss the association first. Disabling matching does not silently accept saved associations. Duplicate/template notes require confirmation even when their contents are identical.
+
+For a deliberate folder move, select the missing-file reviews and choose **Confirm selected renames…**. The dialog groups old → new paths by folder and shows current content similarity. Confirming links eligible pairs without accepting their content changes; each association keeps its own **Undo association**, including after restart. Multiple candidates, competing sources, edited drafts, conflicts and incompatible destination histories require individual review. Files and review versions are checked again before every association. Failures are reported per file while independent pairs continue; closing the dialog stops after the current file.
+
+**Treat selected as separate…** rejects suggestions only for the selected missing-file reviews. It keeps originals and drafts and accepts no deletions. Afterwards, use **Keep selected** if you want to acknowledge those deletions, or **Look for matches again** to resume matching.
+
+Select a checkbox, then **Shift + click** another checkbox to select or clear the range between them in the current review order. The last checkbox determines whether the range is selected or cleared.
 
 Deletions wait 500 ms so temporary replacements can settle. Delete/create saves at the same path compare the replacement against the previous baseline. A returning original with unchanged contents and no edited draft clears an obsolete review. An unconfirmed external rename round trip can still leave a review for the temporary filename; the plugin does not invent an association.
 
@@ -176,5 +182,3 @@ Notes/day-?.md
 ```
 
 Ignored paths do not create new content, creation, rename or deletion reviews, including changes found at startup. Automatic rename matching skips them. Existing reviews and drafts remain available and continue tracking their current file; manual linking/search remains available. Checkpoints still follow observed contents, so removing an entry resumes detection from the latest observed version.
-
-Select a checkbox, then **Shift + click** another checkbox to select or clear the range between them in the current review order. The last checkbox determines whether the range is selected or cleared.

@@ -17,7 +17,12 @@ export class RenameContentChangedError extends Error {
 	constructor() { super("The files or drafts changed. Open a new preview before confirming."); }
 }
 
-export interface AssociationOptions {preview?: AssociationPreview; result?: string}
+export interface AssociationOptions {
+	preview?: AssociationPreview;
+	result?: string;
+	/** Additional batch constraints, checked after the last asynchronous read. */
+	validate?: () => void;
+}
 
 /** File reads and an atomic in-memory transition; never writes Markdown files. */
 export class RenameAssociationOperations {
@@ -41,6 +46,7 @@ export class RenameAssociationOperations {
 				this.host.busy(sourcePath) || this.host.busy(targetPath) ||
 				!previewCurrent(preview, diff, reviews.get(targetPath))) throw new Error("The files or drafts changed. Open a new preview before confirming.");
 			if (current !== expected) throw new RenameContentChangedError();
+			options.validate?.();
 			const other = reviews.get(targetPath);
 			const plan = planAssociation(diff, other, current);
 			if (plan.kind === "blocked") throw new Error(plan.reason);
