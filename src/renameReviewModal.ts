@@ -45,7 +45,7 @@ export class RenameReviewModal extends Modal {
 		if (!candidates.length) this.contentEl.createEl("p", {text: "No automatic match found. You can select a file manually."});
 		for (const candidate of candidates) {
 			const setting = new Setting(this.contentEl);
-			renamePath(setting.nameEl, "To", candidate.path, true);
+			renamePath(setting.nameEl, "To", candidate.path, true, this.path);
 			setting
 				.setDesc(candidate.score === 1 ? "Identical contents" : `${Math.floor(candidate.score * 100)}% content similarity`)
 				.addButton(button => button.setButtonText("Preview").onClick(() => { void this.select(candidate.path); }));

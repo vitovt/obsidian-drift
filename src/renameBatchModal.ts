@@ -1,6 +1,7 @@
 import {App, Modal, Notice, type Vault} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {RenameMatcher} from "./renameMatcher";
+import {renderFilename} from "./renamePaths";
 import {prepareRenameBatch, applyRenameBatchRow, type BatchRenameAction, type RenameBatchRow} from "./renameBatch";
 
 export class RenameBatchModal extends Modal {
@@ -37,8 +38,11 @@ export class RenameBatchModal extends Modal {
 					groups.set(group, groupEl);
 				}
 				const item = groupEl.createDiv({cls: "diff-rename-batch-row"});
-				item.createDiv({text: row.sourcePath});
-				if (this.action === "confirm" && row.targetPath) item.createDiv({text: `→ ${row.targetPath}`});
+				renderFilename(item.createDiv(), row.sourcePath, row.targetPath);
+				if (this.action === "confirm" && row.targetPath) {
+					const destination = item.createDiv({text: "→ "});
+					renderFilename(destination, row.targetPath, row.sourcePath);
+				}
 				const detail = item.createDiv();
 				if (row.reason) { detail.setText(row.reason); detail.addClass("diff-rename-batch-error"); }
 				else if (this.action === "separate") detail.setText("Ready to reject suggested links.");

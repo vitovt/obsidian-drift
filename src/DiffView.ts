@@ -318,7 +318,7 @@ export class DiffView extends ItemView {
 			section.chevron = left.createSpan({cls: `diff-view-chevron ${section.expanded ? "is-expanded" : ""}`, text: "›"});
 			const filename = left.createSpan({cls: "diff-view-filepath"});
 			if (section.diff.originalPath) {
-				renderFilename(filename, section.diff.originalPath);
+				renderFilename(filename, section.diff.originalPath, path);
 				filename.appendText(" → ");
 			}
 			if (section.diff.originalPath) renderFilename(filename, path, section.diff.originalPath);
