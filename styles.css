@@ -536,3 +536,8 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	flex-wrap: wrap;
 	gap: 6px;
 }
+
+.diff-rename-batch-heading {
+	font-weight: normal;
+	overflow-wrap: anywhere;
+}

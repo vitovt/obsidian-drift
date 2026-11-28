@@ -34,7 +34,13 @@ export class RenameBatchModal extends Modal {
 				let groupEl = groups.get(group);
 				if (!groupEl) {
 					groupEl = list.createDiv();
-					groupEl.createEl("h4", {text: group});
+					const heading = groupEl.createEl("h4", {cls: "diff-rename-batch-heading"});
+					if (this.action === "confirm" && row.targetPath) {
+						const from = folder(row.sourcePath), to = folder(row.targetPath);
+						renderFilename(heading, from, to);
+						heading.appendText(" → ");
+						renderFilename(heading, to, from);
+					} else heading.setText(group);
 					groups.set(group, groupEl);
 				}
 				const item = groupEl.createDiv({cls: "diff-rename-batch-row"});
