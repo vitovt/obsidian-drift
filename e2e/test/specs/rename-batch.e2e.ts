@@ -62,9 +62,9 @@ describe('Batch rename decisions', () => {
       button.click(); button.click();
     });
     await browser.waitUntil(async () => (await modal.getText()).includes('2 completed'));
-    expect(await modal.$('.diff-rename-batch-confirm').isEnabled()).toBe(false);
+    expect(await modal.$('.diff-rename-batch-confirm').isEnabled()).toBe(true);
     await browser.saveScreenshot('/tmp/drift-rename-batch.png');
-    await modal.$('button=Close').click();
+    await modal.$('button=Finished').click();
     await ObsidianApp.waitForDiffSectionCount(2);
     const state = await browser.execute(() => {
       // @ts-expect-error Obsidian global
@@ -109,7 +109,7 @@ describe('Batch rename decisions', () => {
     await browser.waitUntil(async () => (await modal.$('.diff-rename-batch-confirm').isEnabled()));
     await modal.$('.diff-rename-batch-confirm').click();
     await browser.waitUntil(async () => (await modal.getText()).includes('2 completed'));
-    await modal.$('button=Close').click();
+    await modal.$('button=Finished').click();
     await ObsidianApp.waitForDiffSectionCount(3);
     const state = await browser.execute(() => {
       // @ts-expect-error Obsidian global
@@ -144,7 +144,7 @@ describe('Batch rename decisions', () => {
     await modal.$('.diff-rename-batch-confirm').click();
     await browser.waitUntil(async () => (await modal.getText()).includes('0 completed · 1 failed'));
     expect(await modal.getText()).toContain('changed');
-    await modal.$('button=Close').click();
+    await modal.$('button=Finished').click();
     const draft = await browser.execute(() => {
       // @ts-expect-error Obsidian global
       return app.plugins.plugins.drift.pendingDiffs.get('old/first.md').draftContent;

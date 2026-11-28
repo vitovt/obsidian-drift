@@ -51,7 +51,9 @@ export class RenameBatchModal extends Modal {
 			status.setText(`${eligible.length} ready · ${rows.length - eligible.length} require individual review.`);
 			confirm.setText(this.action === "confirm" ? `Confirm renames (${eligible.length})` : `Treat as separate (${eligible.length})`);
 			confirm.disabled = eligible.length === 0;
+			let finished = false;
 			confirm.addEventListener("click", () => {
+				if (finished) { this.close(); return; }
 				if (this.running) return;
 				this.running = true;
 				confirm.disabled = true;
@@ -73,8 +75,10 @@ export class RenameBatchModal extends Modal {
 						await new Promise<void>(resolve => setTimeout(resolve, 0));
 					}
 					this.running = false;
-					cancel.setText("Close");
+					finished = true;
+					cancel.remove();
 					confirm.setText("Finished");
+					confirm.disabled = false;
 					new Notice(`${done} rename decisions applied; ${failed} failed; ${rows.length - done - failed} skipped or not processed. Reviews remain open.`);
 				})();
 			});
