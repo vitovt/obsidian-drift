@@ -9,7 +9,8 @@ const {history, historyField, undo, redo, undoDepth} = rootRequire('@codemirror/
 const mock = `
 export class Component {}
 export class Plugin {}
-export class ItemView {}
+export class ItemView { app = {}; }
+export class Scope { register() {} }
 export class FileView {}
 export class FileSystemAdapter {}
 export class Modal {}

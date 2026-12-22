@@ -345,7 +345,7 @@ export class DiffView extends ItemView {
 			return;
 		}
 		const edited = diff.draftContent !== diff.newContent;
-		if (key === "a" && edited) { new Notice("Edited draft. Use Save result to apply it."); return; }
+		if (key === "a" && edited) { new Notice("Use the save button to apply your edited draft."); return; }
 		if (key === "a" || edited) void this.handleAccept(path);
 	}
 
