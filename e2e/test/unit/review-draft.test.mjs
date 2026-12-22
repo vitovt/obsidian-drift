@@ -2295,3 +2295,51 @@ test('keep as is follows shared destinations and rechecks drafts after async rea
   assert.equal(await applyKeep(host, groups, true), 0);
   assert.equal(host.reviews.size, 2);
 });
+
+test('folder rules narrow content tracking and advance checkpoints without dropping drafts', () => {
+  const {plugin} = setup();
+  plugin.pendingDiffs.clear();
+  plugin.getExistingDiffView = () => ({addFile() {}, updateReviewStatus() {}});
+  plugin.settings.folderRules = [
+    {folder: 'Bot', policy: 'edits'}, {folder: 'Bot/Private', policy: 'all'},
+    {folder: 'Bot/Archive', policy: 'lifecycle'}, {folder: 'Generated', policy: 'ignore'},
+    {folder: 'Text', policy: 'content'},
+  ];
+  plugin.settings.ignoreList = 'Bot/Private/ignored.md';
+  for (const [path, created, review] of [
+    ['Bot/a.md', false, false], ['Bot/new.md', true, true], ['Bot/Private/p.md', false, true],
+    ['Bot/Private/ignored.md', false, false], ['Bot/Archive/a.md', true, false],
+    ['Generated/a.md', false, false], ['Text/a.md', false, true], ['Bots/a.md', false, true],
+  ]) {
+    plugin.handleExternalChange(path, 'old', 'new', false, created);
+    assert.equal(plugin.pendingDiffs.has(path), review, path);
+    assert.equal(plugin.baselines.get(path), 'new');
+  }
+  const pending = plugin.pendingDiffs.get('Bot/new.md');
+  pending.onDraftChange('draft');
+  plugin.handleExternalChange('Bot/new.md', 'new', 'latest');
+  assert.equal(pending.draftContent, 'draft');
+  assert.equal(pending.conflicted, true);
+});
+
+test('folder rules distinguish lifecycle events and protect existing reviews', () => {
+  const settings = {...DEFAULT_SETTINGS, trackFileRenames: true, folderRules: [
+    {folder: 'Bot', policy: 'edits'}, {folder: 'Archive', policy: 'lifecycle'},
+    {folder: 'Generated', policy: 'ignore'}, {folder: 'Text', policy: 'content'},
+  ]};
+  const reviews = new Map(), baselines = new Map();
+  const lifecycle = new FileLifecycle({settings, baselines, reviews, vault: {getAbstractFileByPath: () => null},
+    make: (path, text) => ({path, oldContent: text, newContent: text, draftContent: text}), changed() {}});
+  for (const folder of ['Bot', 'Archive', 'Generated', 'Text']) {
+    const path = folder + '/a.md';
+    baselines.set(path, 'old');
+    lifecycle.deleted(new TFile(path));
+  }
+  lifecycle.flushDeletions();
+  assert.deepEqual([...reviews.keys()], ['Bot/a.md', 'Archive/a.md']);
+  assert.equal(baselines.size, 0);
+  baselines.set('Bot/b.md', 'b');
+  lifecycle.rename(new TFile('Bot/c.md'), 'Bot/b.md');
+  assert.equal(reviews.get('Bot/c.md').originalPath, 'Bot/b.md');
+  lifecycle.dispose();
+});

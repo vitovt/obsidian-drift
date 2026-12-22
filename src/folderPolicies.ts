@@ -1,0 +1,39 @@
+import {isIgnored} from "./ignoreList";
+
+export const policies = {
+	all: "Review all tracked changes",
+	edits: "Auto-keep edits only",
+	content: "Review edits and new files only",
+	lifecycle: "Review renames and deletions only",
+	ignore: "Ignore all changes",
+};
+export type Policy = keyof typeof policies;
+export interface FolderRule {folder: string; policy: Policy}
+interface Settings {folderRules?: FolderRule[]; ignoreList: string}
+
+export function validRules(value: unknown): FolderRule[] {
+	if (!Array.isArray(value)) return [];
+	return value.filter((rule): rule is FolderRule => typeof rule?.folder === "string" &&
+		rule.folder.split("/").every((part: string) => part && part !== "." && part !== "..") &&
+		typeof rule.policy === "string" && Object.prototype.hasOwnProperty.call(policies, rule.policy));
+}
+
+/** Rules only narrow globally enabled sources. A more specific folder wins. */
+export function folderPolicy(path: string, settings: Settings): Policy {
+	if (isIgnored(path, settings.ignoreList)) return "ignore";
+	let match: FolderRule | undefined;
+	for (const rule of settings.folderRules ?? []) {
+		if (path.startsWith(rule.folder + "/") && (!match || rule.folder.length > match.folder.length)) match = rule;
+	}
+	return match?.policy ?? "all";
+}
+
+export function reviewContent(path: string, settings: Settings, created: boolean): boolean {
+	const policy = folderPolicy(path, settings);
+	return policy === "all" || policy === "content" || (created && policy === "edits");
+}
+
+export function reviewLifecycle(path: string, settings: Settings): boolean {
+	const policy = folderPolicy(path, settings);
+	return policy !== "ignore" && policy !== "content";
+}

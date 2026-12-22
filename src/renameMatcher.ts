@@ -1,4 +1,4 @@
-import {isIgnored} from "./ignoreList";
+import {reviewLifecycle} from "./folderPolicies";
 import {TFile, type TAbstractFile, type Vault} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {ExternalDiffSettings} from "./settings";
@@ -42,7 +42,7 @@ export class RenameMatcher {
 
 	observe(path: string, text: string, created = false): void {
 		if (this.disposed || !this.host.settings.enabled || !this.host.settings.trackFileRenames) return;
-		if (isIgnored(path, this.host.settings.ignoreList)) return;
+		if (!reviewLifecycle(path, this.host.settings)) return;
 		if (!created && !this.created.has(path)) return;
 		const previous = this.created.get(path);
 		if (text.length > MAX_MATCH_TEXT) { this.limited = true; this.created.delete(path); this.schedule(); return; }
@@ -74,7 +74,7 @@ export class RenameMatcher {
 	async refresh(): Promise<void> {
 		const generation = ++this.generation;
 		const {reviews, vault, settings} = this.host;
-		const pending = [...reviews].filter(([, diff]) => (diff.missing || diff.deleted) && !diff.renameDismissed && !isIgnored(diff.path ?? "", settings.ignoreList));
+		const pending = [...reviews].filter(([, diff]) => (diff.missing || diff.deleted) && !diff.renameDismissed && reviewLifecycle(diff.path ?? "", settings));
 		const start = this.nextSource % Math.max(1, pending.length);
 		const sources = [...pending.slice(start), ...pending.slice(0, start)];
 		for (const [path, candidate] of this.created) {
@@ -118,7 +118,7 @@ export class RenameMatcher {
 				const candidates: {path: string; score: number}[] = [];
 				let comparisons = 0;
 				for (const [target, candidate] of this.created) {
-					if (!isIgnored(target, settings.ignoreList) && candidate.print && target !== path && !diff.renameExcluded?.includes(target) && vault.getAbstractFileByPath(target) instanceof TFile) {
+					if (reviewLifecycle(target, settings) && candidate.print && target !== path && !diff.renameExcluded?.includes(target) && vault.getAbstractFileByPath(target) instanceof TFile) {
 						const score = similarity(source, candidate.print);
 						if (score >= 0.8) candidates.push({path: target, score});
 					}
@@ -141,8 +141,8 @@ export class RenameMatcher {
 			const previous = diff.renameCandidates ?? [];
 			const suggested = [...(results.get(path) ?? []), ...previous.filter(candidate => !settings.enabled || !settings.trackFileRenames || !this.created.has(candidate.path))]
 				.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path)).slice(0, 8);
-			diff.renameCandidates = (diff.missing || diff.deleted) && !diff.renameDismissed && !isIgnored(path, settings.ignoreList)
-				? suggested.filter(candidate => candidate.path !== path && !isIgnored(candidate.path, settings.ignoreList) && !diff.renameExcluded?.includes(candidate.path) && vault.getAbstractFileByPath(candidate.path) instanceof TFile) : [];
+			diff.renameCandidates = (diff.missing || diff.deleted) && !diff.renameDismissed && reviewLifecycle(path, settings)
+				? suggested.filter(candidate => candidate.path !== path && reviewLifecycle(candidate.path, settings) && !diff.renameExcluded?.includes(candidate.path) && vault.getAbstractFileByPath(candidate.path) instanceof TFile) : [];
 			for (const candidate of diff.renameCandidates) {
 				const target = reviews.get(candidate.path);
 				if (target) (target.renameSources ??= []).push(path);

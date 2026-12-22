@@ -1,3 +1,4 @@
+import type {FolderRule} from "./folderPolicies";
 import {reviewKeys} from "./reviewKeys";
 import {App, Notice, PluginSettingTab, Setting} from "obsidian";
 import type {ViewMode} from "./viewModes";
@@ -26,6 +27,7 @@ export interface ExternalDiffSettings {
 	trackFileRenames: boolean;
 	trackFileDeletions: boolean;
 	ignoreEmptyFileChanges: boolean;
+	folderRules: FolderRule[];
 	ignoreList: string;
 	focusDiffOnChange: boolean;
 	reviewShortcuts: boolean;
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: ExternalDiffSettings = {
 	trackFileRenames: false,
 	trackFileDeletions: false,
 	ignoreEmptyFileChanges: false,
+	folderRules: [],
 	ignoreList: "",
 	focusDiffOnChange: false,
 	reviewShortcuts: true,

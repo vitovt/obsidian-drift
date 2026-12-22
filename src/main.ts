@@ -1,5 +1,5 @@
 import {installKeepUndo, type RecordKeep} from "./undoKeep";
-import {isIgnored} from "./ignoreList";
+import {reviewLifecycle, reviewContent, validRules} from "./folderPolicies";
 import {App, MarkdownView, Modal, Notice, Plugin, Setting, TAbstractFile, TFile} from "obsidian";
 import {EditorView, ViewUpdate} from "@codemirror/view";
 import {EditorState, Transaction, Extension} from "@codemirror/state";
@@ -210,6 +210,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		const data = await this.persistence.load(((await this.loadData()) as PersistedData | null) ?? {});
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings ?? {});
 		if (!["Overview", "Review", "Continuous", "Automatic"].includes(this.settings.defaultView)) this.settings.defaultView = "Automatic";
+		this.settings.folderRules = validRules(this.settings.folderRules);
 		if (typeof this.settings.manualEditorEvents !== "string") this.settings.manualEditorEvents = DEFAULT_SETTINGS.manualEditorEvents;
 		this.manualEvents = manualEditorEvents(this.settings.manualEditorEvents);
 		this.settings.trackFileRenames = this.settings.trackFileDeletions = !!(this.settings.trackFileRenames || this.settings.trackFileDeletions);
@@ -256,7 +257,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			for (const [path, text] of previous) {
 				if (contents.has(path) || unavailable.has(path)) continue;
 				const existing = this.pendingDiffs.get(path);
-				if (!existing && (!this.settings.trackFileRenames || isIgnored(path, this.settings.ignoreList))) continue;
+				if (!existing && (!this.settings.trackFileRenames || !reviewLifecycle(path, this.settings))) continue;
 				const diff = existing ?? this.makeDiffCallbacks(path, text, text);
 				markDeleted(diff, existing ? !!existing.deletionOnly : true);
 				this.pendingDiffs.set(path, diff);
@@ -796,7 +797,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		this.renameMatcher?.observe(path, newContent);
 		this.baselines.set(path, newContent);
 		const previous = this.pendingDiffs.get(path);
-		if (!previous && isIgnored(path, this.settings.ignoreList)) { this.persistState(); return; }
+		if (!previous && !reviewContent(path, this.settings, created)) { this.persistState(); return; }
 		if (previous) previous.matchContent = newContent;
 		if (!created && !previous && this.settings.ignoreEmptyFileChanges && oldContent === "") {
 			this.baselines.set(path, newContent);
