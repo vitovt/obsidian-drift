@@ -83,8 +83,12 @@ export class KeepAsIsModal extends Modal {
 			void applyKeep({...this.host, active: () => !this.closed && this.host.active()}, this.groups, include).then(closed => {
 				if (this.closed) return;
 				this.close();
-				new Notice(`Closed ${closed} reviews. ${this.host.reviews.size} remain open.` +
-					(closed < expected ? " Changed, busy or unreadable groups stayed open." : ""));
+				// A success notice can cover the toolbar during rapid folder review.
+				if (closed < expected) {
+					new Notice(`Closed ${closed} of ${expected} reviews. Changed, busy or unreadable groups stayed open.`);
+				} else if (!this.host.reviews.size) {
+					new Notice("No pending reviews.");
+				}
 			}).catch(() => {
 				this.close();
 				new Notice("Could not complete the review update. Check the remaining reviews.");
