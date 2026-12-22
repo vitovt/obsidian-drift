@@ -3,7 +3,7 @@ import type {PendingDiff} from "./DiffView";
 import {snapshotReview} from "./reviewDraft";
 import {rebuildRenameSources} from "./renameAssociation";
 
-export type RecordKeep = (reviews: PendingDiff[]) => void;
+export type RecordKeep = (reviews: PendingDiff[], destination?: string) => void;
 
 /** A single short-lived batch, independent of the lifetime of the review tab. */
 export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff>, baselines: Map<string, string>,
@@ -30,7 +30,7 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 			return true;
 		},
 	});
-	return reviews => {
+	return (reviews, destination) => {
 		if (!reviews.length) return;
 		clear();
 		const snapshots = reviews.map(diff => ({...snapshotReview(diff), missing: diff.missing}));
@@ -41,7 +41,7 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 		for (const review of snapshots) {
 			if (review.originalPath && !expected.has(review.originalPath)) expected.set(review.originalPath, undefined);
 			for (const {path} of review.renameCandidates ?? []) {
-				if (!expected.has(path)) expected.set(path, baselines.get(path));
+				if ((!destination || destination === path) && !expected.has(path)) expected.set(path, baselines.get(path));
 			}
 		}
 		const checks = [...expected].map(([path, text]) => {

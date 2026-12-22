@@ -3,7 +3,8 @@ import {TFile, type TAbstractFile, type Vault} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {ExternalDiffSettings} from "./settings";
 import {associationPreview, AssociationChoiceError, planAssociation, rebuildRenameSources} from "./renameAssociation";
-import {RenameAssociationOperations, RenameContentChangedError, type AssociationOptions} from "./renameAssociationOperations";
+import type {RecordKeep} from "./undoKeep";
+import {type MovePreview, RenameAssociationOperations, RenameContentChangedError, type AssociationOptions} from "./renameAssociationOperations";
 import {fingerprint, similarity, MAX_MATCH_TEXT, type Fingerprint} from "./renameSimilarity";
 import {moveRenameCandidates} from "./renameCandidateMoves";
 
@@ -36,6 +37,11 @@ export class RenameMatcher {
 		this.associations = new RenameAssociationOperations(host,
 			path => { this.created.delete(path); this.schedule(); },
 			(path, current) => { this.observe(path, current, true); this.schedule(); });
+	}
+
+	previewMove(source: PendingDiff, path: string) { return this.associations.previewMove(source, path); }
+	keepMove(move: MovePreview, record: RecordKeep, current: () => boolean) {
+		return this.associations.keepMove(move, record, current);
 	}
 
 	preview(diff: PendingDiff, path: string) { return associationPreview(diff, this.host.reviews.get(path)); }

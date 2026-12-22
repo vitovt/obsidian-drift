@@ -2406,3 +2406,40 @@ test('conflicted deletions stay in the remaining queue', async () => {
   view.keepHost = () => assert.fail('conflicted deletion');
   await view.handleAcceptAll();
 });
+
+test('keep move verifies the selected pair and records both histories without writes', async () => {
+  const {matcher, plugin, deleted, created, io} = matcherSetup();
+  try {
+    const source = deleted('old.md');
+    created('a.md'); created('b.md');
+    const target = plugin.makeDiffCallbacks('b.md', '', matchText);
+    target.created = true;
+    plugin.pendingDiffs.set('b.md', target);
+    await matcher.refresh();
+    const move = await matcher.previewMove(source, 'b.md');
+    assert.equal(move.reason, undefined);
+    let kept;
+    await matcher.keepMove(move, (reviews, path) => { kept = [reviews, path]; }, () => true);
+    assert.deepEqual(kept, [[source, target], 'b.md']);
+    assert.equal(plugin.pendingDiffs.size, 0);
+    assert.equal(plugin.baselines.get('b.md'), matchText);
+    assert.equal(io.writes, 0);
+  } finally { matcher.dispose(); }
+});
+
+test('inline move rejects stale previews, ambiguous sources and saved drafts', async () => {
+  for (const change of ['disk', 'candidate', 'draft', 'other', 'selection', 'source']) {
+    const {matcher, deleted, created, plugin, contents} = matcherSetup();
+    try {
+      const source = deleted('old.md'); created('new.md'); await matcher.refresh();
+      const move = await matcher.previewMove(source, 'new.md');
+      if (change === 'disk') contents.set('new.md', 'changed');
+      if (change === 'candidate') source.renameCandidates.push({path:'later.md',score:1});
+      if (change === 'draft') source.savedDrafts = [{label:'alternative',content:'draft'}];
+      if (change === 'other') deleted('other.md').renameCandidates = [{path:'new.md',score:1}];
+      if (change === 'source') created('old.md');
+      await assert.rejects(matcher.keepMove(move, () => assert.fail('unexpected keep'), () => change !== 'selection'));
+      assert.equal(plugin.pendingDiffs.get('old.md'), source);
+    } finally { matcher.dispose(); }
+  }
+});
