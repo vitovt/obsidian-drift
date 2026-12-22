@@ -19,6 +19,7 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 	position: () => KeepPosition | undefined, refresh: (path: string, previous?: KeepPosition) => Promise<void>): RecordKeep {
 	const status = plugin.addStatusBarItem();
 	const button = status.createEl("button", {cls: "drift-undo-keep"});
+	button.title = "Reopen the last kept reviews and return to the first restored file.";
 	const vault = plugin.app.vault;
 	let undo: (() => Promise<void>) | undefined;
 	let timer: number | undefined;

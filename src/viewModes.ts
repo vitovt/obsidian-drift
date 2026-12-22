@@ -1,6 +1,12 @@
 import {setIcon, setTooltip} from "obsidian";
 import type {DiffDisplaySetting} from "./diffToolbar";
 
+const modeHints = {
+	Overview: "Group, filter and select pending files.",
+	Review: "Compare one file at a time.",
+	Continuous: "Load all comparisons in one scrollable list.",
+};
+
 const modes = ["Overview", "Review", "Continuous"] as const;
 export type ViewMode = typeof modes[number];
 
@@ -16,8 +22,8 @@ export function reviewBar(container: HTMLElement, current: ViewMode, parent: Vie
 			attr: {"aria-label": mode, "aria-pressed": String(mode === current)}});
 		if (current === "Review" && mode === parent) {
 			button.addClass("drift-back");
-			setTooltip(button, "Return to " + mode.toLowerCase() + " (Esc)");
-		}
+			button.title = "Return to " + mode.toLowerCase() + " (Esc)";
+		} else button.title = modeHints[mode];
 		button.addEventListener("click", () => {
 			if (mode === current || links.hasAttribute("aria-busy")) return;
 			if (mode !== "Continuous") { choose(mode); return; }

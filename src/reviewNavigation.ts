@@ -44,6 +44,7 @@ export class ReviewNavigation extends Component {
 		this.nextFile = button("Next file", "chevron-right", () => this.move(1));
 		{
 			const skip = bar.createEl("button", {cls: "diff-view-btn", text: "Skip"});
+			skip.title = "Leave this review open and go to the next file.";
 			skip.disabled = (focus?.count ?? sections.size) < 2;
 			this.registerDomEvent(skip, "click", () => this.skip());
 		}

@@ -9,6 +9,14 @@ export function reviewLabels(diff: Review): {keep: string; restore: string} {
 	};
 }
 
+export function keepHint(diff: Review): string {
+	if (noContentChanges(diff)) return "Close this unchanged review.";
+	if (diff.deleted) return "Keep this file deleted and close its review.";
+	if (diff.missing) return "Recreate the missing file with the result shown.";
+	if (hasDraft(diff)) return "Write your edited result to disk and close this review.";
+	return "Accept the current path and contents without writing to disk.";
+}
+
 export function readyToKeep(diff: Review): boolean {
 	return !unresolvedRename(diff) && !diff.conflicted && (!diff.missing || !!diff.deleted) && !hasDraft(diff);
 }

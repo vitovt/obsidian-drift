@@ -45,6 +45,7 @@ export function renderRenameSuggestions(container: HTMLElement, diff: PendingDif
 			container.createDiv({text: "No automatic match yet. Large, empty, short, or older files may need manual selection."});
 		}
 		const choose = container.createEl("button", {text: best ? "Review match…" : "Link to existing file…"});
+		choose.title = "Compare possible destinations or select another file.";
 		choose.addEventListener("click", () => diff.onFindRename?.());
 		if (best) {
 			const confirm = container.createEl("button", {text: "Confirm rename"});
@@ -59,9 +60,11 @@ export function renderRenameSuggestions(container: HTMLElement, diff: PendingDif
 		}
 		if (best || diff.renameDecisionPending) {
 			const separate = container.createEl("button", {text: "Treat as separate files"});
+			separate.title = "Dismiss this suggestion and keep files on disk unchanged.";
 			separate.addEventListener("click", () => diff.onKeepSeparate?.());
 		} else if (diff.renameDismissed || diff.renameExcluded?.length) {
 			const resume = container.createEl("button", {text: "Look for matches again"});
+			resume.title = "Search again for possible destinations.";
 			resume.addEventListener("click", () => diff.onResumeMatching?.());
 		}
 	} else if (diff.renameSources?.length) {
@@ -69,8 +72,10 @@ export function renderRenameSuggestions(container: HTMLElement, diff: PendingDif
 		for (const source of diff.renameSources) {
 			const row = container.createDiv({text: source});
 			const review = row.createEl("button", {text: "Review link…"});
+			review.title = "Preview this suggested destination before linking it.";
 			review.addEventListener("click", () => diff.onReviewRenameSource?.(source));
 			const separate = row.createEl("button", {text: "Treat this pair as separate"});
+			separate.title = "Dismiss this suggestion and keep files on disk unchanged.";
 			separate.addEventListener("click", () => diff.onSeparateRenamePair?.(source));
 		}
 		const independent = container.createEl("button", {text: "Review this file separately"});

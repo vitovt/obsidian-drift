@@ -7,7 +7,7 @@ import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/c
 import {Compartment, EditorState} from "@codemirror/state";
 import type {ExternalDiffSettings} from "./settings";
 import {applyKeep, planKeep, type KeepHost} from "./keepAsIs";
-import {readyToKeep, reviewLabels, summarizeReviews, reviewDecision} from "./reviewActions";
+import {keepHint, readyToKeep, reviewLabels, summarizeReviews, reviewDecision} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
 import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
 import {InlineMove} from "./inlineMove";
@@ -321,7 +321,7 @@ export class DiffView extends ItemView {
 		section.rejectButton?.setText(labels.restore);
 		if (section.acceptButton) section.acceptButton.title = review ? "Expand comparison" : linked
 			? "Check connected reviews and keep the current files and paths without confirming a rename."
-			: diff.deleted ? `Leave ${path} deleted and close its review. Other files are not changed.` : labels.keep;
+			: diff.deleted ? `Leave ${path} deleted and close its review. Other files are not changed.` : keepHint(diff);
 		if (section.rejectButton) section.rejectButton.title = unresolvedRename(diff)
 			? "Expand this file to keep linked reviews as is, confirm a rename or separate the files."
 			: diff.deleted ? `Restore the saved original at ${path}. Other files are not changed.` : labels.restore;

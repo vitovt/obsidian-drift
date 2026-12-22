@@ -45,6 +45,7 @@ export class DiffToolbar extends Component {
 		this.registerDomEvent(folder, "click", selectFolder);
 		const actions = toolbar.createDiv({cls: "diff-view-toolbar-actions"});
 		this.closeButton = actions.createEl("button", {cls: "diff-view-btn drift-close-unchanged"});
+		this.closeButton.title = "Close reviews that match the saved original.";
 		this.registerDomEvent(this.closeButton, "click", closeUnchanged);
 		if (multiple) {
 			const acceptButton = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-accept", text: "Keep all current"});
@@ -53,11 +54,13 @@ export class DiffToolbar extends Component {
 			this.registerDomEvent(acceptButton, "click", accept);
 		}
 		this.remaining = actions.createEl("button", {cls: "diff-view-btn drift-review-remaining"});
+		this.remaining.title = "Review files that need individual decisions.";
 		this.registerDomEvent(this.remaining, "click", reviewRemaining);
 		this.keepAsIs = actions.createEl("button", {cls: "diff-view-btn diff-keep-as-is"});
 		setTooltip(this.keepAsIs, "Close reviews including unresolved renames. Check the scope first. Drafts and conflicts stay open.");
 		this.registerDomEvent(this.keepAsIs, "click", keepAsIs);
 		const more = actions.createEl("button", {cls: "diff-view-btn", attr: {"aria-label": "More bulk actions"}});
+		more.title = "Show restore and export options for this selection.";
 		setIcon(more, "ellipsis");
 		this.registerDomEvent(more, "click", () => {
 			const menu = new Menu();
@@ -70,7 +73,9 @@ export class DiffToolbar extends Component {
 		if (batch) {
 			this.renameActions = toolbar.createDiv({cls: "diff-view-toolbar-renames"});
 			this.renameButton = this.renameActions.createEl("button", {text: "Confirm selected renames…", cls: "diff-view-batch-renames"});
+			this.renameButton.title = "Preview suggested links before confirming them. Content changes stay open.";
 			this.separateButton = this.renameActions.createEl("button", {text: "Treat selected as separate…", cls: "diff-view-batch-separate"});
+			this.separateButton.title = "Dismiss suggested links and review each file independently.";
 			this.registerDomEvent(this.renameButton, "click", batch.confirm);
 			this.registerDomEvent(this.separateButton, "click", batch.separate);
 			this.setRenameCount(0);

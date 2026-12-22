@@ -47,8 +47,10 @@ export class KeepAsIsModal extends Modal {
 		}
 		const actions = this.contentEl.createDiv({cls: "diff-keep-actions"});
 		const cancel = actions.createEl("button", {text: "Cancel"});
+		cancel.title = "Leave these reviews open.";
 		cancel.addEventListener("click", () => this.close());
 		const confirm = actions.createEl("button", {cls: "mod-cta diff-keep-confirm"});
+		confirm.title = "Close the listed eligible reviews without changing files on disk.";
 		const render = () => {
 			const ready = eligible.filter(group => include || !group.extra.length);
 			const rows = ready.flatMap(group => group.reviews);

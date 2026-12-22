@@ -53,6 +53,11 @@ export class InlineMove {
 
 	private action(text: string, busy = false): void {
 		this.button.setText(text);
+		this.button.title = busy ? "Checking the destination on disk."
+			: !this.preview ? "Read the destination again before keeping this move."
+			: !this.selected ? "Select which destination belongs to this file."
+			: this.preview.reason ? "Inspect the link and resolve the issue before keeping the move."
+			: "Accept this path and its current contents without writing to disk.";
 		this.button.disabled = busy;
 		if (this.picker) this.picker.disabled = busy;
 	}

@@ -2,7 +2,7 @@ import {setIcon} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {RequestKeep} from "./keepAsIsModal";
 import {hasDraft, noContentChanges, unresolvedRename} from "./reviewDraft";
-import {keepLabel, readyToKeep} from "./reviewActions";
+import {keepHint, keepLabel, readyToKeep} from "./reviewActions";
 import {candidateLabel} from "./renameSimilarity";
 import {patienceDiff} from "./patienceDiff";
 
@@ -109,6 +109,7 @@ export class Overview {
 		}
 		filter.value = this.filter;
 		const reset = tools.createEl("button", {text: "Clear filters", cls: "diff-view-btn"});
+		reset.title = "Show all pending reviews without clearing selections.";
 		const bulk = container.createDiv({cls: "drift-bulk"});
 		const list = container.createDiv({cls: "drift-overview-list"});
 		list.addEventListener("scroll", () => { this.scroll = list.scrollTop; });
@@ -128,6 +129,7 @@ export class Overview {
 			const unchanged = scope.filter(([, row]) => noContentChanges(row.diff)).map(([path]) => path);
 			if (unchanged.length && (!hidden || selected.length)) {
 				const close = bulk.createEl("button", {cls: "drift-close-unchanged", text: `Close ${unchanged.length} unchanged`});
+				close.title = "Close reviews where the current text matches the saved original.";
 				close.addEventListener("click", () => actions.batch(unchanged, true));
 			}
 			const blocked = !!hidden && !selected.length;
@@ -136,17 +138,21 @@ export class Overview {
 			const remaining = scope.filter(([, row]) => !readyToKeep(row.diff)).map(([path]) => path);
 			if (!blocked && ready.length > unchanged.length) {
 				const fast = bulk.createEl("button", {cls: "mod-cta drift-keep-ready", text: keepLabel(label, scope.length, ready.length)});
+				fast.title = "Keep current files and deletions. Leave drafts, conflicts and unresolved links open.";
 				fast.addEventListener("click", () => actions.batch(ready, false));
 			}
 			if (!blocked && remaining.length) {
 				const review = bulk.createEl("button", {cls: "drift-review-remaining", text: `Review ${remaining.length} remaining`});
+				review.title = "Review files that need individual decisions.";
 				review.addEventListener("click", () => actions.open(remaining[0]!, remaining));
 			}
 			const keep = bulk.createEl("button", {cls: "diff-keep-as-is", text: `Keep ${label} as is (${scope.length})…`});
+			keep.title = "Preview which reviews and linked files will close without changing files on disk.";
 			keep.disabled = !scope.length || blocked;
 			keep.addEventListener("click", () => actions.keep(scope.map(([path]) => path), selected.length ? "Selected matches" : "All matching reviews"));
 			if (hidden || selected.length) {
 				const clear = bulk.createEl("button", {text: "Clear selection"});
+				clear.title = "Deselect all files, including hidden selections.";
 				clear.addEventListener("click", () => { for (const [, row] of entries) row.selected = false; draw(); });
 			}
 			if (!matches.length) list.createDiv({cls: "diff-view-empty", text: "No matching reviews."});
@@ -173,6 +179,7 @@ export class Overview {
 					draw();
 				});
 				const folderKeep = head.createEl("button", {cls: "diff-view-btn", text: `Keep folder (${files.length})…`});
+				folderKeep.title = "Preview the files and linked reviews in this folder before closing them.";
 				folderKeep.addEventListener("click", () => actions.keep(files.map(([path]) => path), `Matching files directly in ${label}`));
 				if (folded) continue;
 				for (const [path, row] of files) {
@@ -189,8 +196,10 @@ export class Overview {
 					if (target) item.createSpan({cls: "drift-stats", text: target.score === 1 ? "Exact · last version" : `${Math.floor(target.score * 100)}%`, attr: {title: candidateLabel(target.score)}});
 					else this.summary(item, diff);
 					const review = item.createEl("button", {cls: "diff-view-btn", text: "Review"});
+					review.title = "Compare this file and step through the filtered list.";
 					review.addEventListener("click", () => actions.open(path, this.paths));
 					const single = item.createEl("button", {cls: "diff-view-btn", text: unresolvedRename(diff) ? "Linked…" : noContentChanges(diff) ? "Close" : "Keep"});
+					single.title = unresolvedRename(diff) ? "Check linked files together before closing their reviews." : !readyToKeep(diff) ? "Review this file to resolve it first." : keepHint(diff);
 					single.disabled = unresolvedRename(diff) ? !diff.onKeepGroup : !readyToKeep(diff);
 					single.addEventListener("click", () => {
 						if (!this.current(diff) || sections.get(path) !== row) return;

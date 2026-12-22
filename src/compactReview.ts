@@ -34,6 +34,7 @@ export function compactReview(left: HTMLElement, actions: HTMLElement, path: str
 	if (slash >= 0) name.createEl("small", {text: path.slice(0, slash)});
 	const info = title.createDiv({cls: "drift-compact-info"});
 	const more = actions.createEl("button", {cls: "diff-view-btn drift-more", attr: {"aria-label": `More actions for ${path}`, "aria-haspopup": "menu"}});
+	more.title = "Show file actions and restore options.";
 	setIcon(more, "ellipsis");
 	more.addEventListener("click", () => {
 		const menu = new Menu();

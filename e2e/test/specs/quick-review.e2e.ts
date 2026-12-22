@@ -31,6 +31,7 @@ describe("Quick review", () => {
     await $("button=Overview").click();
     expect(await browser.execute(() => {
       const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="Continuous"]')!;
+      if (!button.title) return false;
       button.click();
       return button.getAttribute("aria-busy") === "true" && !!button.querySelector(".drift-loading");
     })).toBe(true);
@@ -45,6 +46,7 @@ describe("Quick review", () => {
     await $("button=Review 1 remaining").click();
     expect(await browser.execute(() => {
       const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="Continuous"]')!;
+      if (!button.title) return false;
       button.click();
       return button.getAttribute("aria-busy") === "true" && !!button.querySelector(".drift-loading");
     })).toBe(true);

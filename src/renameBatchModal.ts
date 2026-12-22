@@ -21,8 +21,10 @@ export class RenameBatchModal extends Modal {
 		const list = this.contentEl.createDiv({cls: "diff-rename-batch-list"});
 		const controls = this.contentEl.createDiv({cls: "diff-rename-batch-controls"});
 		const cancel = controls.createEl("button", {text: "Cancel"});
+		cancel.title = "Close this window.";
 		cancel.addEventListener("click", () => this.close());
 		const confirm = controls.createEl("button", {text: "Checking…", cls: "mod-cta diff-rename-batch-confirm"});
+		confirm.title = this.action === "confirm" ? "Link eligible pairs and leave content edits open." : "Dismiss the eligible links and leave files unchanged.";
 		confirm.disabled = true;
 		void prepareRenameBatch(this.vault, this.reviews, this.paths, this.action, () => !this.closed).then(rows => {
 			if (this.closed) return;

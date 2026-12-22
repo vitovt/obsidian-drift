@@ -53,16 +53,16 @@ export class RenameReviewModal extends Modal {
 			renamePath(setting.nameEl, "To", candidate.path, true, this.path);
 			setting
 				.setDesc(candidateLabel(candidate.score))
-				.addButton(button => button.setButtonText("Preview").onClick(() => { void this.select(candidate.path); }));
+				.addButton(button => button.setButtonText("Preview").setTooltip("Compare this destination with the last observed file.").onClick(() => { void this.select(candidate.path); }));
 		}
 		this.searchResults = this.contentEl.createDiv();
 		new Setting(this.contentEl)
-			.addButton(button => button.setButtonText("Find matches in vault").onClick(() => { void this.search(); }))
-			.addButton(button => button.setButtonText("Cancel search").onClick(() => { this.searchGeneration++; this.searchResults.setText("Search cancelled."); }))
-			.addButton(button => button.setButtonText("Select another file…").onClick(() => {
+			.addButton(button => button.setButtonText("Find matches in vault").setTooltip("Search the vault for files with similar text.").onClick(() => { void this.search(); }))
+			.addButton(button => button.setButtonText("Cancel search").setTooltip("Stop looking for additional matches.").onClick(() => { this.searchGeneration++; this.searchResults.setText("Search cancelled."); }))
+			.addButton(button => button.setButtonText("Select another file…").setTooltip("Pick a destination manually and preview it.").onClick(() => {
 				new RenameFilePicker(this.app, this.path, file => { void this.select(file.path); }).open();
 			}))
-			.addButton(button => button.setButtonText("Treat as separate files").onClick(() => { this.matcher.keepSeparate(this.diff); this.close(); }));
+			.addButton(button => button.setButtonText("Treat as separate files").setTooltip("Dismiss suggested links without changing any files.").onClick(() => { this.matcher.keepSeparate(this.diff); this.close(); }));
 		if (this.diff.draftContent !== this.diff.newContent) this.contentEl.createEl("p", {text: "Your edited result and undo history will be preserved. The preview compares the last known contents with the selected file."});
 		this.paths = this.contentEl.createDiv();
 		this.previewEl = this.contentEl.createDiv({cls: "diff-rename-preview"});
@@ -72,12 +72,12 @@ export class RenameReviewModal extends Modal {
 		this.status.setText("Preview a candidate before confirming the rename.");
 		this.options = footer.createDiv({cls: "diff-rename-options"});
 		new Setting(footer)
-			.addButton(button => button.setButtonText("Cancel").onClick(() => this.close()))
-			.addButton(button => button.setButtonText("Refresh preview").onClick(() => {
+			.addButton(button => button.setButtonText("Cancel").setTooltip("Close this preview without confirming a rename.").onClick(() => this.close()))
+			.addButton(button => button.setButtonText("Refresh preview").setTooltip("Read the selected file again and recheck the link.").onClick(() => {
 				if (this.requestedPath) void this.select(this.requestedPath);
 			}))
 			.addButton(button => {
-				button.setButtonText("Confirm rename").setCta().onClick(() => { void this.confirm(); });
+				button.setButtonText("Confirm rename").setTooltip("Link these paths and keep any content changes open for review.").setCta().onClick(() => { void this.confirm(); });
 				this.confirmButton = button.buttonEl;
 				this.confirmButton.disabled = true;
 			});
@@ -99,7 +99,7 @@ export class RenameReviewModal extends Modal {
 			for (const match of matches) {
 				new Setting(this.searchResults).setName(match.path)
 					.setDesc(candidateLabel(match.score))
-					.addButton(button => button.setButtonText("Preview").onClick(() => { void this.select(match.path); }));
+					.addButton(button => button.setButtonText("Preview").setTooltip("Compare this destination with the last observed file.").onClick(() => { void this.select(match.path); }));
 			}
 		} catch (error) {
 			if (!cancelled()) this.showError(error, "Could not search the vault.");
@@ -155,6 +155,7 @@ export class RenameReviewModal extends Modal {
 				};
 				if (this.diff.onKeepGroup) {
 					const keep = actions.createEl("button", {cls: "mod-cta diff-keep-group", text: "Keep linked reviews as is…"});
+					keep.title = "Check the linked group before keeping the current files and paths.";
 					keep.addEventListener("click", () => {
 						if (!current()) return;
 						this.close();
@@ -162,6 +163,7 @@ export class RenameReviewModal extends Modal {
 					});
 				}
 				const separate = actions.createEl("button", {text: "Treat this pair as separate"});
+				separate.title = "Dismiss only this link and keep both files unchanged.";
 				separate.addEventListener("click", () => {
 					if (!current()) return;
 					this.matcher.separatePair(this.path, path);
