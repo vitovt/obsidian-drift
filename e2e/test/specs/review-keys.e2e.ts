@@ -35,6 +35,12 @@ describe("Review shortcuts", () => {
     expect(await ObsidianApp.readFileFromVault("one.md")).toBe("current");
     await browser.keys("a");
     await browser.waitUntil(async () => (await $(".diff-view-filepath").getText()) === "two.md");
+    await $(".drift-undo-keep").click();
+    await $(".drift-undo-keep").waitForDisplayed({reverse: true});
+    expect(await browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      return app.plugins.plugins.drift.pendingDiffs.get("one.md")?.oldContent;
+    })).toBe("original");
     await $$(".cm-content")[1]!.click();
     await browser.keys("ajrs");
     const draft = (await ObsidianApp.getMergeViewContent())!.b;
