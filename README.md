@@ -224,3 +224,5 @@ Choose **Settings → Drift → Review display → Default view** to start in a 
 ### Review shortcuts
 
 With Drift active in Review or Continuous, use **J / K** for next / previous file, **N / P** for next / previous change, and **S** to skip without accepting and wrap at the end. **Esc** returns from Review to the view you came from. Click the navigation bar to leave the editor before using letter shortcuts. Disable these keys in **Settings → Drift → Review display → Review shortcuts**.
+
+On an expanded file, **A** keeps the current version and advances. **Ctrl+Enter** (or **Cmd+Enter**) saves an edited result, including from the editor. **R** asks before restoring the original or trashing a new file. Linked reviews open a preview with **A**. For deletions, missing files, conflicts and saved drafts, use the explicit file actions.

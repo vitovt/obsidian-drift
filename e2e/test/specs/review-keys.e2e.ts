@@ -27,4 +27,23 @@ describe("Review shortcuts", () => {
     await $(".drift-overview-list").waitForDisplayed();
     expect((await $$(".drift-overview-row")).length).toBe(2);
   });
+
+  it("confirms restore, protects typing and distinguishes keeping from saving", async () => {
+    await $(".drift-overview-row .drift-name").click();
+    await browser.keys("r");
+    await $(".modal").$("button=Cancel").click();
+    expect(await ObsidianApp.readFileFromVault("one.md")).toBe("current");
+    await browser.keys("a");
+    await browser.waitUntil(async () => (await $(".diff-view-filepath").getText()) === "two.md");
+    await $$(".cm-content")[1]!.click();
+    await browser.keys("ajrs");
+    const draft = (await ObsidianApp.getMergeViewContent())!.b;
+    expect(draft).toContain("ajrs");
+    await $(".diff-view-filepath").click();
+    await browser.keys("a");
+    expect(await ObsidianApp.readFileFromVault("two.md")).toBe("current");
+    await $$(".cm-content")[1]!.click();
+    await browser.action("key").down("\uE009").down("\uE007").up("\uE007").up("\uE009").perform();
+    await browser.waitUntil(async () => (await ObsidianApp.readFileFromVault("two.md")) === draft);
+  });
 });

@@ -1,4 +1,4 @@
-import {App, Modal, Setting, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
+import {App, Scope, Modal, Setting, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
 import {Change, MergeView} from "@codemirror/merge";
 import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
 import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/commands";
@@ -134,6 +134,15 @@ export class DiffView extends ItemView {
 		private requestKeep?: RequestKeep) {
 		super(leaf);
 		this.wordLevelHighlighting = settings.wordLevelHighlighting;
+		this.scope = new Scope(this.app.scope);
+		this.scope.register(["Mod"], "Enter", event => {
+			const navigation = this.reviewNavigation;
+			if (!this.settings.reviewShortcuts || !navigation || reviewKey(event) !== "ctrl/cmd+enter") return;
+			const target = event.target as HTMLElement;
+			if (target !== this.containerEl.ownerDocument.body && !this.contentEl.contains(target)) return;
+			if (!event.repeat) this.keyboardDecision(navigation, "ctrl/cmd+enter", target);
+			return false;
+		});
 	}
 
 	/** Rebuild diffs only when the algorithm changes; preserve current content. */
@@ -290,7 +299,7 @@ export class DiffView extends ItemView {
 			if (event.target !== doc.body && !this.contentEl.contains(event.target as Node)) return;
 			if (doc.querySelector(".modal-container, .menu, .suggestion-container")) return;
 			const key = reviewKey(event);
-			if (!key || (key === "escape" && this.mode !== "Review")) return;
+			if (!key || key === "ctrl/cmd+enter" || (key === "escape" && this.mode !== "Review")) return;
 			event.preventDefault();
 			if (event.repeat) return;
 			switch (key) {
@@ -300,9 +309,44 @@ export class DiffView extends ItemView {
 				case "p": navigation.jump(-1); break;
 				case "s": navigation.skip(); break;
 				case "escape": this.switchMode(this.reviewParent); break;
+				default: this.keyboardDecision(navigation, key, event.target as HTMLElement);
 			}
-		});
+		}, true);
 		return Promise.resolve();
+	}
+
+	private keyboardDecision(navigation: ReviewNavigation, key: "a" | "r" | "ctrl/cmd+enter", target: HTMLElement): void {
+		const path = navigation.currentPath();
+		if (!path || this.applying.size) return;
+		const section = this.sections.get(path);
+		if (!section?.expanded || (target.closest(".cm-editor") && !section.mergeView?.b.dom.contains(target))) return;
+		const {diff} = section;
+		if (unresolvedRename(diff)) {
+			if (key === "a") diff.onKeepGroup?.();
+			return;
+		}
+		if (diff.conflicted || diff.savedDrafts?.length || diff.missing || diff.deleted || diff.renameUndo) {
+			new Notice("Use the file actions to review this decision.");
+			return;
+		}
+		if (key === "r") {
+			if (noContentChanges(diff)) return;
+			const action = reviewLabels(diff).restore;
+			const decision = reviewDecision(diff);
+			new ConfirmActionModal(this.app, action + "?", path + (diff.originalPath ? " → " + diff.originalPath : "") +
+				" — This will change the file and discard any draft.", action, () => {
+				const current = reviewDecision(diff);
+				if (this.sections.get(path)?.diff !== diff || decision.some((v, i) => v !== current[i]) || diff.savedDrafts?.length) {
+					new Notice("Review changed. Check it again before restoring.");
+					return;
+				}
+				void this.handleReject(path);
+			}).open();
+			return;
+		}
+		const edited = diff.draftContent !== diff.newContent;
+		if (key === "a" && edited) { new Notice("Edited draft. Use Save result to apply it."); return; }
+		if (key === "a" || edited) void this.handleAccept(path);
 	}
 
 	onClose(): Promise<void> {

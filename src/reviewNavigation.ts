@@ -83,6 +83,10 @@ export class ReviewNavigation extends Component {
 		this.refresh();
 	}
 
+	currentPath(): string | undefined {
+		return [...this.sections.keys()][this.state().file];
+	}
+
 	skip(): void {
 		if (this.focus) {
 			if (this.focus.count > 1) this.focus.go((this.focus.index + 1) % this.focus.count);
