@@ -122,7 +122,7 @@ export class ReviewNavigation extends Component {
 		alignSection(this.area, block);
 		// Keep any unresolved rename choices visible before the comparison.
 		const suggestions = block.querySelector<HTMLElement>(".diff-view-rename-suggestions");
-		if (firstChange && !section.diff.conflicted && !suggestions?.childElementCount && section.mergeView?.chunks.length) {
+		if (firstChange && !section.diff.conflicted && !suggestions?.childElementCount && section.mergeView?.chunks.length && this.state().change < 0) {
 			this.jump(1);
 		}
 		this.refresh();

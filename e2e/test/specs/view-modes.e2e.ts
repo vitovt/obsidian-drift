@@ -27,17 +27,25 @@ describe("Review modes", () => {
     await $("button=Review").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect((await $$(".cm-mergeView")).length).toBe(1);
+    expect(await $(".diff-view-section-header .diff-view-review-labels").isDisplayed()).toBe(true);
     await browser.execute(() => {
       // @ts-expect-error Obsidian global
       const editor = app.workspace.getLeavesOfType("external-diff-view")[0].view.sections.get("first.md").mergeView.b;
-      editor.dispatch({changes: {from: 0, insert: "draft "}});
+      editor.dispatch({changes: {from: 0, insert: "draft\n".repeat(150)}});
     });
+    await $('[aria-label="Bottom of file"]').click();
+    await browser.waitUntil(async () => browser.execute(() => {
+      const area = document.querySelector(".diff-view-scroll")!;
+      const undo = document.querySelector(".diff-view-history-actions")!.getBoundingClientRect();
+      return area.scrollTop > 100 && undo.top >= area.getBoundingClientRect().top && undo.bottom < area.getBoundingClientRect().bottom;
+    }));
+    await browser.saveScreenshot("/tmp/drift-review-stage3.png");
     await $("button=Skip").click();
     expect(await $(".diff-view-filepath").getText()).toBe("second.md");
     await $(".diff-view-btn-accept").click();
     await browser.waitUntil(async () => (await $(".diff-view-filepath").getText()) === "third.md");
     await $('[aria-label="Previous file"]').click();
-    expect((await ObsidianApp.getMergeViewContent())?.b).toBe("draft current");
+    expect((await ObsidianApp.getMergeViewContent())?.b).toBe("draft\n".repeat(150) + "current");
     await $("button=Continuous").click();
     await ObsidianApp.waitForDiffSectionCount(2);
     expect((await $$(".diff-view-section-header.is-expanded")).length).toBe(0);

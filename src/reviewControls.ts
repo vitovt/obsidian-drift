@@ -4,6 +4,7 @@ import type {EditorView} from "@codemirror/view";
 
 /** Labels and draft actions, kept outside the scrolling editor content. */
 export class ReviewControls extends Component {
+	readonly labels: HTMLElement;
 	private original: HTMLElement;
 	private resultLabel: HTMLElement;
 	private undoButton: HTMLButtonElement;
@@ -17,6 +18,8 @@ export class ReviewControls extends Component {
 		reviewLatest: () => Promise<void>) {
 		super();
 		const labels = container.createDiv({cls: "diff-view-review-labels"});
+		this.labels = labels;
+		this.register(() => labels.remove());
 		const original = labels.createDiv({cls: "diff-view-original-label"});
 		this.original = original;
 		original.createSpan({text: "Original"});

@@ -211,7 +211,7 @@ If **Review match…** finds incompatible histories, the same action appears abo
 
 ## Review modes
 
-Choose **Review** to work on a single file with the file actions pinned above the diff. **Skip** leaves the review pending and wraps at the end. **Previous file** and **Next file** move without accepting changes. Resolving a file advances to the next pending review.
+Choose **Review** to work on a single file with the file actions, pane labels, Undo and Redo pinned above the diff. **Skip** leaves the review pending and wraps at the end. **Previous file** and **Next file** move without accepting changes. Resolving a file advances to the next pending review.
 
 **Continuous** shows the original expandable list with the existing bulk actions, export, and sticky headers. Switching views preserves drafts and session undo history.
 

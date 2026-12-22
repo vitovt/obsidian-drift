@@ -431,6 +431,10 @@ export class DiffView extends ItemView {
 				section.mergeContainer = block.createDiv({cls: "diff-view-merge cm-s-obsidian mod-cm6"});
 			}
 			section.layoutKey = key;
+			if (section.reviewControls) {
+				if (focusedMode) header.appendChild(section.reviewControls.labels);
+				else section.mergeContainer.prepend(section.reviewControls.labels);
+			}
 			this.setExpanded(path, section, focusedMode || section.expanded);
 		}
 		const active = this.activePath;
@@ -560,6 +564,7 @@ export class DiffView extends ItemView {
 		section.displaysDeletion = !!(section.diff.deleted && section.diff.deletionOnly);
 		section.reviewControls = this.addChild(new ReviewControls(section.mergeContainer,
 			() => section.mergeView?.b, section.diff.onReviewLatest));
+		if (this.mode === "Review") section.header?.appendChild(section.reviewControls.labels);
 		if (section.diff.originalPath) section.reviewControls.setRename(section.diff.originalPath);
 		if (renameOnly(section.diff)) {
 			section.mergeContainer.createDiv({text: "No content changes.", cls: "diff-view-review-status"});

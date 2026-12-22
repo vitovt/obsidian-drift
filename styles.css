@@ -793,3 +793,16 @@ body:has(.diff-view-filepath:hover) .tooltip {
 		margin-inline: 24px auto;
 	}
 }
+
+.drift-focused .diff-view-section-header .diff-view-review-labels {
+	flex: 0 0 100%;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	color: var(--text-muted);
+	margin-top: 4px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Both paths are already shown in the pinned filename. */
+.drift-focused .diff-view-original-label :is(.diff-view-rename-icon, .diff-view-renamed) {
+	display: none;
+}
