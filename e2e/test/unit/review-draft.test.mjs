@@ -2387,9 +2387,22 @@ test('fast Keep protects alternative drafts and invalidates stale confirmations'
   const renamed = {...diff, savedDrafts: undefined, renameUndo: {source: diff}};
   const view = Object.create(DiffView.prototype);
   view.sections = new Map([['one', {diff}], ['two', {diff: renamed}]]);
-  view.handleAccept = () => assert.fail('protected draft');
+  view.keepHost = () => assert.fail('protected draft');
   await view.handleAcceptAll();
   const counts = summarizeReviews([diff, renamed]);
   assert.equal(counts.drafts, 2);
   assert.equal(counts.keep, 0);
+});
+
+test('conflicted deletions stay in the remaining queue', async () => {
+  const {diff} = setup();
+  Object.assign(diff, {deleted: true, missing: true, conflicted: true});
+  const counts = summarizeReviews([diff]);
+  assert.equal(counts.keep, 0);
+  assert.equal(counts.unavailable, 1);
+  assert.equal(counts.restore, 1);
+  const view = Object.create(DiffView.prototype);
+  view.sections = new Map([['note.md', {diff}]]);
+  view.keepHost = () => assert.fail('conflicted deletion');
+  await view.handleAcceptAll();
 });

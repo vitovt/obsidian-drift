@@ -24,8 +24,8 @@ export function summarizeReviews(reviews: Iterable<Review>) {
 		if (diff.originalPath) summary.renamed++;
 		if (diff.deleted) summary.deleted++;
 		if (hasDraft(diff)) summary.drafts++;
-		else if (diff.missing && !diff.deleted) summary.unavailable++;
-		else summary.keep++;
+		else if (readyToKeep(diff)) summary.keep++;
+		else summary.unavailable++;
 	}
 	return summary;
 }

@@ -362,7 +362,7 @@ export class DiffView extends ItemView {
 		const diff = this.sections.get(path)?.diff;
 		if (!diff) return;
 		if (unresolvedRename(diff)) { diff.onKeepGroup?.(); return; }
-		if (saveResult || (diff.deleted && hasDraft(diff)) || (diff.missing && !diff.deleted) || diff.savedDrafts?.length ||
+		if (saveResult || (diff.deleted && (hasDraft(diff) || diff.conflicted)) || (diff.missing && !diff.deleted) || diff.savedDrafts?.length ||
 			(diff.renameUndo && hasDraft({...diff, draftContent: diff.newContent}))) {
 			this.confirmFile(path, "accept", saveResult);
 		} else void this.handleAccept(path);
@@ -378,7 +378,7 @@ export class DiffView extends ItemView {
 		const destination = restore && diff.originalPath ? path + " → " + diff.originalPath : path;
 		const message = restore ? "This changes the file and discards any drafts."
 			: saveResult || (diff.missing && !diff.deleted) ? "This recreates the file and closes the review."
-			: diff.deleted ? "Keeping the deletion discards your drafts. The file remains deleted."
+			: diff.deleted ? "Keeping the deletion discards the saved comparison and any drafts. The file remains deleted."
 			: "Closing this review discards saved alternatives.";
 		new ConfirmActionModal(this.app, action + "?", destination + " — " + message, action, () => {
 			const current = reviewDecision(diff);
@@ -884,7 +884,8 @@ export class DiffView extends ItemView {
 		for (const [path, section] of [...this.sections]) {
 			if (approved && !approved.has(path)) continue;
 			const expected = approved?.get(path);
-			if (approved && (!expected || expected.diff !== section.diff || expected.decision.some((value, index) => value !== reviewDecision(section.diff)[index]))) { skipped++; continue; }
+			const current = approved && reviewDecision(section.diff);
+			if (current && (!expected || expected.diff !== section.diff || expected.decision.some((value, index) => value !== current[index]))) { skipped++; continue; }
 			if (unresolvedRename(section.diff) || section.diff.conflicted && !section.diff.missing) { skipped++; continue; }
 			if (noContentChanges(section.diff)) continue;
 			await this.handleReject(path, false);
