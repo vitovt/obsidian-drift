@@ -375,6 +375,9 @@ test('bulk acceptance skips edited drafts and acknowledges deletions and renames
   deleted.deleted = true;
   plugin.pendingDiffs.set('deleted.md', deleted);
   const view = new DiffView({}, {});
+  view.keepHost = () => ({...plugin.keepHost(), active: () => true, changed: () => {
+    for (const path of ['renamed.md', 'deleted.md']) if (!plugin.pendingDiffs.has(path)) view.sections.delete(path);
+  }});
   view.sections.set('renamed.md', {diff, mergeView: null});
   view.sections.set('draft.md', {diff: edited, mergeView: null});
   view.sections.set('deleted.md', {diff: deleted, mergeView: null});

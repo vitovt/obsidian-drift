@@ -5,6 +5,7 @@ export type DiffDisplaySetting = "wordWrap" | "wordLevelHighlighting";
 type DisplaySettings = Pick<ExternalDiffSettings, DiffDisplaySetting>;
 
 export class DiffToolbar extends Component {
+	private closeButton: HTMLButtonElement;
 	private keepAsIs: HTMLButtonElement;
 	private keepButton?: HTMLButtonElement;
 	private restoreButton?: HTMLButtonElement;
@@ -17,7 +18,7 @@ export class DiffToolbar extends Component {
 	private separateButton?: HTMLButtonElement;
 	private displayButtons = new Map<DiffDisplaySetting, HTMLButtonElement>();
 	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean) => void,
-		accept: () => void, reject: () => void, exportDiff: () => void, toggleSelection: () => void,
+		closeUnchanged: () => void, accept: () => void, reject: () => void, exportDiff: () => void, toggleSelection: () => void,
 		display: {settings: DisplaySettings; toggle: (key: DiffDisplaySetting) => void}, batch: {confirm: () => void; separate: () => void} | undefined,
 		selectFolder: () => void, keepAsIs: () => void) {
 		super();
@@ -52,6 +53,8 @@ export class DiffToolbar extends Component {
 		}
 		this.setDisplaySettings(display.settings);
 		const actions = toolbar.createDiv({cls: "diff-view-toolbar-actions"});
+		this.closeButton = actions.createEl("button", {cls: "diff-view-btn drift-close-unchanged"});
+		this.registerDomEvent(this.closeButton, "click", closeUnchanged);
 		if (multiple) {
 			const rejectButton = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-reject", text: "Restore originals…"});
 			const acceptButton = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-accept", text: "Keep all current"});
@@ -81,6 +84,8 @@ export class DiffToolbar extends Component {
 		for (const [key, button] of this.displayButtons) button.setAttribute("aria-pressed", String(settings[key]));
 	}
 	setCounts(counts: {keep: number; restore: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0, total = 0): void {
+		this.closeButton.toggle(!!counts.unchanged);
+		this.closeButton.setText(`Close ${counts.unchanged ?? 0} unchanged`);
 		this.keepAsIs.setText(selected ? "Keep selected as is…" : "Keep as is…");
 		const allSelected = total > 0 && selected === total;
 		this.selectionButton.disabled = total === 0;

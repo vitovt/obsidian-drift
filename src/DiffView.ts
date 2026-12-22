@@ -6,6 +6,7 @@ import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
 import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/commands";
 import {Compartment, EditorState} from "@codemirror/state";
 import type {ExternalDiffSettings} from "./settings";
+import {applyKeep, planKeep, type KeepHost} from "./keepAsIs";
 import {hasDraft} from "./reviewDraft";
 import {readyToKeep, reviewLabels, summarizeReviews, reviewDecision} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
@@ -136,7 +137,7 @@ export class DiffView extends ItemView {
 	constructor(leaf: WorkspaceLeaf, private settings: ExternalDiffSettings, private matchingStatus: () => string = () => "",
 		private saveDisplaySettings: () => Promise<void> = () => Promise.resolve(),
 		private batchRename?: (paths: string[], action: BatchRenameAction) => void,
-		private requestKeep?: RequestKeep, private recordKeep?: RecordKeep) {
+		private requestKeep?: RequestKeep, private recordKeep?: RecordKeep, private keepHost?: () => KeepHost) {
 		super(leaf);
 		this.context = settings.reviewContextLines;
 		this.wordLevelHighlighting = settings.wordLevelHighlighting;
@@ -426,6 +427,7 @@ export class DiffView extends ItemView {
 				open: (path, queue) => { this.queue = queue; this.focusFile(path); },
 				continuous: () => this.switchMode("Continuous"),
 				keep: (paths, scope) => this.requestKeep?.(paths, scope),
+				closeUnchanged: paths => { void this.handleAcceptAll(paths, true); },
 				accept: path => { void this.handleAccept(path, false, false); },
 			});
 			if (focused?.matches(".drift-overview-tools input")) {
@@ -590,7 +592,7 @@ export class DiffView extends ItemView {
 				const restorePosition = rememberPosition(area, this.sections);
 				for (const [path, section] of this.sections) this.setExpanded(path, section, value);
 				if (area) restorePosition?.(area);
-			}, () => { void this.handleAcceptAll(); }, () => this.confirmRestoreAll(), () => {
+			}, () => { void this.handleAcceptAll(undefined, true); }, () => { void this.handleAcceptAll(); }, () => this.confirmRestoreAll(), () => {
 				const {entries, omitted} = selectExportEntries([...this.sections].map(([path, section]) => [path, section.diff] as const));
 				new ExportModal(this.app, entries, this.settings.exportFilenameTemplate, this.settings.exportContextLines, this.settings.exportUnicodePaths, omitted).open();
 			}, () => {
@@ -839,17 +841,18 @@ export class DiffView extends ItemView {
 			"Restore originals", () => { void this.handleRejectAll(approved); }).open();
 	}
 
-	/** Accept all files and close the diff view. */
-	private async handleAcceptAll(): Promise<void> {
-		let skipped = 0;
-		const kept: PendingDiff[] = [];
-		for (const [path, section] of this.bulkEntries()) {
-			if (this.sections.get(path) !== section) { skipped++; continue; }
-			if (!readyToKeep(section.diff)) { skipped++; continue; }
-			await this.handleAccept(path, false, false, reviews => kept.push(...reviews));
-		}
-		this.recordKeep?.(kept);
-		new Notice(`Keep current finished. ${skipped} drafts, missing files, or unresolved reviews skipped; ${this.sections.size} reviews remain open.`);
+	/** Verify the scoped batch against disk, then refresh once and record a single Undo. */
+	private async handleAcceptAll(paths = this.bulkEntries().map(([path]) => path), unchangedOnly = false): Promise<void> {
+		const eligible = paths.filter(path => {
+			const diff = this.sections.get(path)?.diff;
+			return diff && (unchangedOnly ? noContentChanges(diff) : readyToKeep(diff));
+		});
+		if (!eligible.length || !this.keepHost) return;
+		const host = this.keepHost();
+		const groups = planKeep(host, eligible).filter(group => group.files.length === 1 &&
+			group.reviews.every(({path, review}) => this.sections.get(path)?.diff === review));
+		const closed = await applyKeep(host, groups);
+		if (closed < eligible.length) new Notice(`Closed ${closed} of ${eligible.length}. Check the remaining reviews for changes.`);
 	}
 
 	/** Reject all files and close the diff view. */

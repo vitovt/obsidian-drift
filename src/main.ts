@@ -11,6 +11,7 @@ import {SavedDraftModal, restoreSavedDraft} from "./savedDraftModal";
 import {EXPORT_TEXT_VIEW, ExportTextView} from "./export/ExportTextView";
 import {formatExportFilename} from "./export/filename";
 import {validContextLines} from "./export/unifiedDiff";
+import type {KeepHost} from "./keepAsIs";
 import {KeepAsIsModal} from "./keepAsIsModal";
 import {RenameBatchModal} from "./renameBatchModal";
 import {RenameMatcher} from "./renameMatcher";
@@ -121,7 +122,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
 			() => this.renameMatcher?.status ?? "", () => this.saveSettings(),
 			(paths, action) => new RenameBatchModal(this.app, this.app.vault, this.pendingDiffs, this.renameMatcher, paths, action).open(),
-			(paths, scope) => this.keepAsIs(paths, scope), this.recordKeep));
+			(paths, scope) => this.keepAsIs(paths, scope), this.recordKeep, () => this.keepHost()));
 		this.registerView(EXPORT_TEXT_VIEW, leaf => new ExportTextView(leaf));
 
 		const syncEditors = () => this.programmaticEdits.sync(
@@ -727,7 +728,11 @@ export default class ExternalDiffPlugin extends Plugin {
 	}
 
 	private keepAsIs(paths: string[], scope: string, linked = false): void {
-		new KeepAsIsModal(this.app, {
+		new KeepAsIsModal(this.app, this.keepHost(), paths, scope, linked).open();
+	}
+
+	private keepHost(): KeepHost {
+		return {
 			vault: this.app.vault, reviews: this.pendingDiffs, baselines: this.baselines,
 			active: () => !this.disposed && this.baselineReady,
 			busy: path => this.applying.has(path), recordKeep: this.recordKeep,
@@ -738,7 +743,7 @@ export default class ExternalDiffPlugin extends Plugin {
 				if (this.pendingDiffs.size) view?.syncFiles(this.pendingDiffs);
 				else view?.leaf.detach();
 			},
-		}, paths, scope, linked).open();
+		};
 	}
 
 	/** Create callbacks for a pending diff and store them. */

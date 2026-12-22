@@ -14,6 +14,7 @@ interface Actions {
 	continuous(): void;
 	open(path: string, queue: string[]): void;
 	keep: RequestKeep;
+	closeUnchanged(paths: string[]): void;
 	accept(path: string): void;
 }
 
@@ -127,6 +128,11 @@ export class Overview {
 			check(bulk, "Select matching files", matches.map(([, row]) => row), draw);
 			bulk.createSpan({text: `${matches.length} of ${entries.length} ${entries.length === 1 ? "file" : "files"}${selected.length ? ` · ${selected.length} selected` : ""}${hidden ? ` · ${hidden} hidden excluded` : ""}`});
 			const scope = selected.length ? selected : matches;
+			const unchanged = scope.filter(([, row]) => noContentChanges(row.diff)).map(([path]) => path);
+			if (unchanged.length && (!hidden || selected.length)) {
+				const close = bulk.createEl("button", {cls: "drift-close-unchanged", text: `Close ${unchanged.length} unchanged`});
+				close.addEventListener("click", () => actions.closeUnchanged(unchanged));
+			}
 			const keep = bulk.createEl("button", {cls: "mod-cta diff-keep-as-is", text: selected.length ? "Keep selected as is…" : "Keep matching as is…"});
 			keep.disabled = !scope.length || (!!hidden && !selected.length);
 			keep.addEventListener("click", () => actions.keep(scope.map(([path]) => path), selected.length ? "Selected matches" : "All matching reviews"));

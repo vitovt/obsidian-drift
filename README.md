@@ -83,6 +83,8 @@ Keeping a deletion asks before discarding an edited draft. Restoring a missing f
 
 Restore and Trash ask for confirmation whether invoked by mouse or keyboard. Keep and Close acknowledge the current state. Saving an edited result requires an explicit save. Bulk Keep protects edited and saved alternative drafts, including drafts in rename history.
 
+**Close N unchanged** dismisses only unchanged reviews in the current selection or matching list. Drift checks disk again and offers one Undo for the batch.
+
 **Keep all current** never writes files. It skips edited drafts, missing files requiring recovery, conflicts, and unresolved rename associations. **Restore originals…** shows a confirmation with counts for affected files, renames, deletions, new files to trash, and drafts to discard. It restores original contents **and paths** consistently. Unresolved associations and content conflicts remain open. Completion messages report skipped and remaining reviews, including failures. The toolbar displays ready, draft, rename-decision, and unavailable counts.
 
 If the file changes while you have an edited draft, Drift keeps the draft and shows **Review latest changes**. This starts a comparison with the latest disk text on the left and your saved draft on the right. It does not write the file. The new left side becomes the baseline for **Restore original**. Undo history resets when starting that new comparison or reloading the plugin; otherwise it survives collapsing and reopening comparisons. Draft text survives restarts, including when its file has disappeared.
