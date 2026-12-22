@@ -1,14 +1,22 @@
 import {Notice, Plugin, TFile} from "obsidian";
+import type {ViewMode} from "./viewModes";
 import type {PendingDiff} from "./DiffView";
 import {snapshotReview} from "./reviewDraft";
 import {rebuildRenameSources} from "./renameAssociation";
 
 export type RecordKeep = (reviews: PendingDiff[], destination?: string) => void;
 
+export interface KeepPosition {
+	order: string[];
+	mode: ViewMode;
+	parent: "Continuous" | "Overview";
+	queue?: string[];
+}
+
 /** A single short-lived batch, independent of the lifetime of the review tab. */
 export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff>, baselines: Map<string, string>,
 	busy: (path: string) => boolean, make: (path: string, before: string, after: string) => PendingDiff,
-	refresh: () => Promise<void>): RecordKeep {
+	position: () => KeepPosition | undefined, refresh: (path: string, previous?: KeepPosition) => Promise<void>): RecordKeep {
 	const status = plugin.addStatusBarItem();
 	const button = status.createEl("button", {cls: "drift-undo-keep"});
 	const vault = plugin.app.vault;
@@ -33,6 +41,7 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 	return (reviews, destination) => {
 		if (!reviews.length) return;
 		clear();
+		const previous = position();
 		const snapshots = reviews.map(diff => ({...snapshotReview(diff), missing: diff.missing}));
 		const expected = new Map<string, string | undefined>();
 		for (const review of snapshots) {
@@ -76,8 +85,16 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 				const path = snapshot.path!;
 				pending.set(path, Object.assign(make(path, snapshot.oldContent, snapshot.newContent), snapshot));
 			}
+			if (previous) {
+				// Keep the original iteration order, including any reviews received since Keep.
+				const order = new Set([...previous.order, ...pending.keys()]);
+				for (const path of order) {
+					const review = pending.get(path);
+					if (review) { pending.delete(path); pending.set(path, review); }
+				}
+			}
 			rebuildRenameSources(pending);
-			await refresh();
+			await refresh(snapshots[0]!.path!, previous);
 		};
 		undo = reopen;
 		button.disabled = false;

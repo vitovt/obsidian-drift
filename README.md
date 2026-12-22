@@ -14,7 +14,7 @@ The **… → Open file in new tab** action opens the current file on disk in a 
 
 Possible renames compare the saved original with the proposed destination on disk directly in Review and Continuous. The destination is read-only. Identical contents show only the path change. For multiple matches, select one explicitly, even if you prefer the first suggestion.
 
-**Keep move** or **Keep move & edits** rechecks the exact comparison and closes the selected pair without writing notes. **Undo keep** restores the pending decision. A stale comparison offers **Refresh comparison**. Drafts, conflicts, competing sources or incompatible histories require further review. The inline preview has a 1 MB limit.
+**Keep move** or **Keep move & edits** rechecks the exact comparison and closes the selected pair without writing notes. **Undo keep** restores the pending decision in its original list position and returns to it in Review or Continuous. A stale comparison offers **Refresh comparison**. Drafts, conflicts, competing sources or incompatible histories require further review. The inline preview has a 1 MB limit.
 
 Use **… → Link and continue editing** to associate a compatible move while keeping its comparison open. **Advanced comparison…** opens the detailed dialog. **Treat as separate files** dismisses the suggestions for that source. Changed folder and filename segments are bold with a dashed underline for the old path and a solid underline for the new path. Both paths are selectable. Copy-path icons still copy the full paths. Confirmed renames also show the old and current paths in the file header.
 

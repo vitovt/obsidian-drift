@@ -43,6 +43,8 @@ describe("Inline move review", () => {
     await $(".drift-undo-keep").waitForDisplayed();
     expect(await $(".diff-view-filepath").getText()).toBe("next.md");
     await $(".drift-undo-keep").click();
+    await $("button=Keep move & edits").waitForDisplayed();
+    expect(await $(".diff-review-navigation .drift-counter").getText()).toBe("File 1 / 2");
     await $("button=Continuous").click();
     await ObsidianApp.waitForDiffSectionCount(2);
     await browser.execute(() => {
@@ -73,5 +75,13 @@ describe("Inline move review", () => {
     await $("button=Keep move").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await ObsidianApp.readFileFromVault("Projects/history/Report.md")).toContain("Approved");
+    await $(".drift-undo-keep").click();
+    await ObsidianApp.waitForDiffSectionCount(2);
+    await browser.waitUntil(async () => browser.execute(() => {
+      const area = document.querySelector(".diff-view-scroll")!;
+      const section = document.querySelector(".diff-view-section-header")!;
+      return section.classList.contains("drift-has-move") && section.classList.contains("is-expanded") &&
+        Math.abs(section.getBoundingClientRect().top - area.getBoundingClientRect().top) < 2;
+    }));
   });
 });

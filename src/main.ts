@@ -113,11 +113,13 @@ export default class ExternalDiffPlugin extends Plugin {
 		this.debugLog.write("plugin.loaded");
 
 		this.recordKeep = installKeepUndo(this, this.pendingDiffs, this.baselines, path => this.applying.has(path),
-			(path, before, after) => this.makeDiffCallbacks(path, before, after), async () => {
+			(path, before, after) => this.makeDiffCallbacks(path, before, after),
+			() => this.getExistingDiffView()?.keepPosition(), async (path, previous) => {
 				this.renameMatcher.schedule();
 				this.persistState();
 				const view = await this.openDiffTab();
 				view.syncFiles(this.pendingDiffs);
+				view.revealUndo(path, previous);
 			});
 
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,

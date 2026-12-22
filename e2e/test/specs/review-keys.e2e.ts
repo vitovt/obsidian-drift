@@ -41,15 +41,16 @@ describe("Review shortcuts", () => {
       // @ts-expect-error Obsidian global
       return app.plugins.plugins.drift.pendingDiffs.get("one.md")?.oldContent;
     })).toBe("original");
+    await browser.waitUntil(async () => (await $(".diff-view-filepath").getText()) === "one.md");
     await $$(".cm-content")[1]!.click();
     await browser.keys("ajrs");
     const draft = (await ObsidianApp.getMergeViewContent())!.b;
     expect(draft).toContain("ajrs");
     await $(".diff-view-filepath").click();
     await browser.keys("a");
-    expect(await ObsidianApp.readFileFromVault("two.md")).toBe("current");
+    expect(await ObsidianApp.readFileFromVault("one.md")).toBe("current");
     await $$(".cm-content")[1]!.click();
     await browser.action("key").down("\uE009").down("\uE007").up("\uE007").up("\uE009").perform();
-    await browser.waitUntil(async () => (await ObsidianApp.readFileFromVault("two.md")) === draft);
+    await browser.waitUntil(async () => (await ObsidianApp.readFileFromVault("one.md")) === draft);
   });
 });

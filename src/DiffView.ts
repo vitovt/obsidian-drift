@@ -1,5 +1,5 @@
 import {contextSelect, updateContextSelect, type ReviewContext} from "./reviewContext";
-import type {RecordKeep} from "./undoKeep";
+import type {KeepPosition, RecordKeep} from "./undoKeep";
 import {Scope, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
 import {Change, MergeView} from "@codemirror/merge";
 import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
@@ -901,6 +901,26 @@ export class DiffView extends ItemView {
 		if (this.mode === "Review" && this.activePath === path) this.activePath = next;
 		else if (this.mode === "Continuous" && this.reviewNavigation?.currentPath() === path && next) {
 			queueMicrotask(() => { if (this.mode === "Continuous") this.showReview(next); });
+		}
+	}
+
+	keepPosition(): KeepPosition {
+		return {order: [...this.sections.keys()], mode: this.mode, parent: this.reviewParent, queue: this.queue?.slice()};
+	}
+
+	revealUndo(path: string, previous?: KeepPosition): void {
+		if (!this.sections.has(path)) return;
+		const mode = previous?.mode ?? this.mode;
+		if (mode === "Overview") return;
+		if (mode === "Review") {
+			this.reviewPosition = undefined;
+			this.queue = previous?.queue?.includes(path) ? previous.queue : undefined;
+			this.reviewParent = previous?.parent ?? this.reviewParent;
+			this.mode = "Review";
+			this.focusFile(path);
+		} else {
+			if (this.mode !== "Continuous") this.switchMode("Continuous");
+			this.showReview(path);
 		}
 	}
 
