@@ -77,7 +77,7 @@ export class DiffToolbar extends Component {
 		}
 		this.summary = toolbar.createDiv({cls: "drift-review-summary"});
 		this.counts = this.summary.createDiv({cls: "diff-view-bulk-counts", attr: {"aria-live": "polite"}});
-		this.counts.title = "Linked reviews are excluded from standard Keep/Restore and export. Use Keep as is to preview them together.";
+		this.counts.title = "Linked reviews are excluded from bulk keep, restore and export. Preview linked groups together before closing them.";
 	}
 	setCounts(counts: {keep: number; restore: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0, total = 0): void {
 		this.closeButton.toggle(!!counts.unchanged);
@@ -93,7 +93,7 @@ export class DiffToolbar extends Component {
 		this.selectionButton.setAttribute("aria-pressed", allSelected ? "true" : selected ? "mixed" : "false");
 		setIcon(this.selectionButton, allSelected ? "list-x" : "list-checks");
 		setTooltip(this.selectionButton, allSelected ? "Clear selection" : "Select all files");
-		if (this.keepButton) { this.keepButton.setText(keepLabel(scope, count, counts.keep)); this.keepButton.toggle(!counts.unchanged || counts.unchanged !== counts.keep); this.keepButton.disabled = counts.keep === 0; }
+		if (this.keepButton) { this.keepButton.setText(keepLabel(scope, count, counts.keep)); this.keepButton.toggle(counts.keep > (counts.unchanged ?? 0)); this.keepButton.disabled = counts.keep === 0; }
 		this.restoreCount = counts.restore;
 		this.selected = !!selected;
 		this.counts.setText([`${total} pending`, selected && `${selected} selected`, counts.unchanged && `${counts.unchanged} unchanged`,

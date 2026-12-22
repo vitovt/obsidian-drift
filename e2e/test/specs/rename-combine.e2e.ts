@@ -22,7 +22,9 @@ describe('Combining rename reviews', () => {
     }, a, b);
     await ObsidianApp.focusDiffTab();
     await ObsidianApp.waitForDiffSectionCount(2);
-    await $('button=Confirm rename').click();
+    await browser.waitUntil(async () => await $('.drift-move-action').isEnabled());
+    await $('.drift-has-move .drift-more').click();
+    await $('.menu-item-title*=Link and continue editing').click();
     await ObsidianApp.waitForDiffSectionCount(1);
     const read = () => browser.execute(() => {
       // @ts-expect-error Obsidian application global
@@ -56,7 +58,9 @@ describe('Combining rename reviews', () => {
       plugin.pendingDiffs.get('old.md').onDraftChange('source draft');
       plugin.pendingDiffs.get('moved.md').onDraftChange('target draft');
     });
-    await $('button=Confirm rename').click();
+    await browser.waitUntil(async () => await $('.drift-move-action').isEnabled());
+    await $('.drift-has-move .drift-more').click();
+    await $('.menu-item-title*=Link and continue editing').click();
     const modal = $('.diff-rename-modal'); await modal.waitForDisplayed();
     const confirm = modal.$('button=Confirm rename');
     await browser.waitUntil(async () => (await modal.$('button=Use target draft').isExisting()));

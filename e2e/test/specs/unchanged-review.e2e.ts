@@ -40,7 +40,7 @@ describe('Reviews whose changes were reverted', () => {
     await ObsidianApp.modifyFileExternally('returned.md', original + '\nNew external update');
     await browser.waitUntil(async () => (await ObsidianApp.getMergeViewContent())?.b === original + '\nNew external update');
     expect(await $('.diff-view-unchanged-note').isDisplayed()).toBe(false);
-    expect(await $('.diff-view-btn-reject').isDisplayed()).toBe(true);
+    expect(await $('.drift-more').isDisplayed()).toBe(true);
     expect(await $('button=Keep current').isDisplayed()).toBe(true);
     await ObsidianApp.modifyFileExternally('returned.md', original);
     await $('button=Close review').waitForExist();

@@ -82,7 +82,7 @@
 
 .diff-rename-paths > .diff-rename-path {
 	display: grid;
-	grid-template-columns: 4ch minmax(0, 1fr) auto;
+	grid-template-columns: 3.2em minmax(0, 1fr) auto;
 	gap: 10px;
 	align-items: baseline;
 }
@@ -106,6 +106,7 @@
 }
 
 .drift-path-label {
+	white-space: nowrap;
 	color: var(--text-muted);
 	font-weight: 600;
 }
@@ -391,6 +392,9 @@
 	margin-inline-start: 12px;
 	border-inline-start: 2px solid var(--background-modifier-border);
 }
+.diff-view-merge > .diff-view-review-labels > span {
+	padding: 4px 10px;
+}
 .diff-view-merge > .diff-view-review-labels {
 	background: var(--background-primary-alt);
 	color: var(--text-muted);
@@ -674,6 +678,12 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	display: flex;
 	gap: 5px;
 	margin-inline-end: auto;
+}
+
+.drift-modes button[aria-pressed="true"]::before {
+	content: "✓";
+	margin-inline-end: 4px;
+	font-weight: 800;
 }
 
 .drift-modes button[aria-pressed="true"] {
@@ -981,7 +991,7 @@ body:has(.diff-view-filepath:hover) .tooltip {
 }
 
 /* Structural cues stay visible even when a theme replaces button colors. */
-.diff-view-section-header.is-expanded :is(.drift-compact-title, .drift-more),
+.diff-view-section-header.is-expanded .drift-compact-title,
 .diff-view-section-header:not(.is-expanded) > .diff-keep-folder,
 .diff-view-section-header:not(.is-expanded) .diff-view-filepath,
 .diff-view-section-header:not(.is-expanded) .diff-view-actions > button:not(.diff-view-btn-accept, .drift-more),
@@ -1035,4 +1045,61 @@ body:has(.diff-view-filepath:hover) .tooltip {
 .diff-view-actions .drift-more {
 	padding-inline: 6px;
 	border: 1px solid var(--text-muted);
+}
+
+/* The decision stays on the right in either comparison mode. */
+.diff-view-section-header .diff-view-actions > :is(.diff-view-btn-open, .diff-view-btn-reject, .drift-secondary),
+.diff-view-section-header > .diff-keep-folder,
+.diff-view-section-header.drift-has-move.is-expanded .diff-view-btn-accept,
+.diff-view-section-header:not(.is-expanded) .drift-move-action {
+	display: none;
+}
+
+.diff-view-section-header.is-expanded .diff-view-actions {
+	margin-inline-start: auto;
+}
+
+.diff-view-section-header.is-expanded .diff-view-filepath {
+	flex: 1;
+}
+
+.diff-view-section-header.drift-has-move.is-expanded .diff-view-filepath {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.drift-has-move:not(.is-expanded) .diff-view-filepath {
+	display: none;
+}
+
+.drift-move-badge, .drift-move-score:not(:empty) {
+	border: 1px solid currentColor;
+	border-radius: 4px;
+	padding: 1px 5px;
+	color: var(--text-normal);
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+}
+
+.drift-move-line {
+	margin-top: 6px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+}
+
+.drift-move-line select {
+	min-width: 0;
+	max-width: 100%;
+	flex: 1 1 15em;
+}
+
+.diff-view-section .drift-move-action {
+	font-weight: 700;
+	border: 1px solid currentColor;
 }

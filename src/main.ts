@@ -14,6 +14,7 @@ import {validContextLines} from "./export/unifiedDiff";
 import type {KeepHost} from "./keepAsIs";
 import {KeepAsIsModal} from "./keepAsIsModal";
 import {RenameBatchModal} from "./renameBatchModal";
+import {previewCurrent} from "./renameAssociation";
 import {RenameMatcher} from "./renameMatcher";
 import {RenameReviewModal} from "./renameReviewModal";
 import {InternalOperations} from "./internalOperations";
@@ -763,7 +764,15 @@ export default class ExternalDiffPlugin extends Plugin {
 				this.keepAsIs(target ? [diff.path!, target] : [diff.path!], "Linked reviews", true);
 			},
 			onShowReview: target => this.getExistingDiffView()?.showReview(target),
-			onFindRename: () => new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher).open(),
+			onFindRename: target => new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher, target).open(),
+			onPreviewMove: target => this.renameMatcher.previewMove(diff, target),
+			onKeepMove: async (move, current) => {
+				await this.renameMatcher.keepMove(move, (reviews, destination) => {
+					this.recordKeep(reviews, destination);
+					this.getExistingDiffView()?.advanceMove(move.sourcePath, this.pendingDiffs);
+				}, () => !this.disposed && this.baselineReady && current());
+				if (!this.pendingDiffs.size) this.getExistingDiffView()?.leaf.detach();
+			},
 			onUndoRename: () => this.renameMatcher.undo(diff),
 			onReviewRenameSource: sourcePath => {
 				const source = this.pendingDiffs.get(sourcePath);
@@ -780,7 +789,22 @@ export default class ExternalDiffPlugin extends Plugin {
 					return true;
 				}).open();
 			},
-			onConfirmRename: async target => {
+			onConfirmRename: async (target, move) => {
+				if (move) {
+					if (move.reason || move.versions.target?.created || !previewCurrent(move.versions, diff, this.pendingDiffs.get(target))) {
+						diff.onFindRename?.(target);
+						return;
+					}
+					await this.renameMatcher.confirm(move.sourcePath, diff, target, move.content, {
+						preview: move.versions,
+						validate: () => {
+							if (move.candidates !== JSON.stringify(diff.renameCandidates) || this.app.vault.getAbstractFileByPath(target) !== move.file) {
+								throw new Error("The candidates changed. Review the destination again.");
+							}
+						},
+					});
+					return;
+				}
 				if (!await this.renameMatcher.confirmCandidate(diff.path!, diff, target)) {
 					new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher, target).open();
 				}

@@ -26,7 +26,7 @@ describe("Lifecycle review inbox", () => {
       return !!app.plugins.plugins.drift.pendingDiffs.get("copied.md")?.renameCandidates?.length;
     }));
     await browser.saveScreenshot("/tmp/drift-before-rename.png");
-    await $("button=Review match…").click();
+    await $("button=Review options…").click();
     await $(".diff-rename-modal").$("button=Confirm rename").waitForEnabled();
     await browser.saveScreenshot("/tmp/drift-rename-preview.png");
     await $(".diff-rename-modal").$("button=Confirm rename").click();
@@ -34,9 +34,10 @@ describe("Lifecycle review inbox", () => {
     expect((await ObsidianApp.getMergeViewContent())?.b).toContain("My review draft");
     expect(await ObsidianApp.readFileFromVault("moved.md")).not.toContain("My review draft");
     await $("button=Undo association").click();
-    await $("button=Treat as separate files").waitForExist();
-    expect((await ObsidianApp.getMergeViewContent())?.b).toContain("My review draft");
-    await $("button=Treat as separate files").click();
+    await $("button=Review options…").waitForDisplayed();
+    expect((await ObsidianApp.getMergeViewContent())?.b).not.toContain("My review draft");
+    await $(".drift-more").click();
+    await $(".menu-item-title*=Treat as separate files").click();
     await browser.waitUntil(async () => (await $("button=Look for matches again").isExisting()));
     expect((await ObsidianApp.getMergeViewContent())?.b).toContain("My review draft");
   });

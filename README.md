@@ -10,9 +10,13 @@ Use the checkbox beside a file to limit **Keep selected** and **Restore selected
 
 The **Word wrap** and **Word-level highlighting** icons beside these controls toggle the same saved options as Settings. Active buttons show which options are enabled, and changes apply to all open diff panels.
 
-The compact **Open file in new tab** icon to the left of **Restore original** opens the current file on disk in a new tab without applying or closing its review. It opens the current path of a confirmed rename, and is disabled for missing files. Edited review drafts remain in the comparison until explicitly saved.
+The **… → Open file in new tab** action opens the current file on disk in a new tab without applying or closing its review. It opens the current path of a confirmed rename, and is hidden for missing files. Edited review drafts remain in the comparison until explicitly saved.
 
-Possible renames show **From → To** paths. **Confirm rename** associates the displayed candidate after validating its contents, including identical matches whose temporary cache has expired. If the contents changed or an approximate match is no longer cached, it opens that candidate's preview for confirmation. **Review match…** always opens the content comparison first. Both actions protect unfinished drafts. Changed folder and filename segments are bold with a dashed underline for the old path and a solid underline for the new path. Both paths are selectable. Copy-path icons still copy the full paths. Confirmed renames also show the old and current paths in the file header.
+Possible renames compare the saved original with the proposed destination on disk directly in Review and Continuous. The destination is read-only. Identical contents show only the path change. For multiple matches, select one explicitly, even if you prefer the first suggestion.
+
+**Keep move** or **Keep move & edits** rechecks the exact comparison and closes the selected pair without writing notes. **Undo keep** restores the pending decision. A stale comparison offers **Refresh comparison**. Drafts, conflicts, competing sources or incompatible histories require further review. The inline preview has a 1 MB limit.
+
+Use **… → Link and continue editing** to associate a compatible move while keeping its comparison open. **Advanced comparison…** opens the detailed dialog. **Treat as separate files** dismisses the suggestions for that source. Changed folder and filename segments are bold with a dashed underline for the old path and a solid underline for the new path. Both paths are selectable. Copy-path icons still copy the full paths. Confirmed renames also show the old and current paths in the file header.
 
 **Undo association** reopens the rename decision; it does not move files. New confirmations save the pre-association review snapshots, so undo remains available after restart and later content updates. Edited drafts are preserved; editor undo/redo history remains session-only. Older renames without saved association history show a disabled Undo button with an explanation. Undo is blocked if the associated file is missing, the paths have changed, or another file/review occupies the source path. Deletion actions remain disabled until you confirm a rename again or choose **Treat as separate files**, including after a restart. Once treated separately, **Restore file** restores the old path and **Keep deletion** leaves that path deleted; neither changes the other file.
 
@@ -100,7 +104,7 @@ Confirmed Obsidian rename events move existing reviews to the new path, preservi
 External tools can deliver a rename as deletion plus creation, in either order. Drift compares a missing file's **last known contents** with recent creations. It checks identical contents and then overlap of word-sequence fingerprints. Original and edited Result are preserved separately.
 
 - A review shows its best candidate and either **Identical contents** or a **content similarity** percentage. This is evidence, not certainty.
-- Select **Review match…** to preview **Last known contents → Candidate**. A sole candidate is previewed automatically. Alternatives are ordered by similarity.
+- Select **Advanced comparison…** to preview **Last known contents → Candidate**. A sole candidate is previewed automatically. Alternatives are ordered by similarity.
 - **Confirm rename** links the review to the already-existing destination. It does not move or modify files. A destination content review can be combined when its Original equals the source's last reviewed version and both histories are current. The combined review keeps the source Original and the destination Result; content changes remain pending. Independent destination histories and lifecycle reviews are protected.
 - If a source draft needs rebasing or both reviews have edited drafts, the preview requires an explicit choice: source draft, target draft, current file, or an edited combined result. Both draft bases and originals can be inspected. A changed preview must be refreshed before retrying confirmation.
 - **Undo association** restores both pre-association reviews, including their drafts, after restart as well as in the current session. Starting a latest-version comparison preserves association history and its initial Original. Editor undo/redo history is session-only. It does not move files.
@@ -205,7 +209,7 @@ Drift handles connected rename suggestions together, including multiple missing 
 
 Collapsed Continuous rows show the filename, folder and change status. **Keep** or **Close review** acts immediately. **Review** expands a file that needs a decision. Select **…** for file actions, including opening the note, restoring and reviewing linked renames.
 
-Use **Keep folder** in the **…** menu or the folder icon beside an expanded file checkbox to preview and close reviews in that file’s folder and its subfolders. This shortcut ignores checkbox selection. Scope follows the current review path, or the last path for a missing file. The vault root option covers only files directly in the root.
+Use **Keep folder** in the **…** menu to preview and close reviews in that file’s folder and its subfolders. This shortcut ignores checkbox selection. Scope follows the current review path, or the last path for a missing file. The vault root option covers only files directly in the root.
 
 For a parent folder, select **Select folder** in the toolbar and search by path. Choosing a folder replaces the checkbox selection with its pending reviews. Adjust the checkboxes if needed, then select **Keep selected as is…**. These actions apply once and do not change future detection.
 
@@ -213,11 +217,11 @@ For a parent folder, select **Select folder** in the toolbar and search by path.
 
 From either side of a possible rename, select **Keep linked reviews as is…** to see the whole connected group, even across folders. One confirmation closes the group together if all its reviews are eligible. This action is independent of the checkbox selection.
 
-If **Review match…** finds incompatible histories, the same action appears above the comparison. To preserve both histories instead, select **Treat this pair as separate**. Drift dismisses only that match and opens the destination review. Other possible links can still be reviewed. Use **Confirm rename** for compatible histories when you want to associate the paths and continue reviewing the content.
+If **Advanced comparison…** finds incompatible histories, the same action appears above the comparison. To preserve both histories instead, select **Treat this pair as separate**. Drift dismisses only that match and opens the destination review. Other possible links can still be reviewed. Use **Confirm rename** for compatible histories when you want to associate the paths and continue reviewing the content.
 
 ## Review modes
 
-Open a file from **Overview** or select **Review** in the Continuous navigation row to work on a single file with the file actions, pane labels, Undo and Redo pinned above the diff. Select **Back to overview** or **Back to continuous** to return to the list you opened it from. **Skip** leaves the review pending and wraps at the end. **Previous file** and **Next file** move without accepting changes. Resolving a file advances to the next pending review.
+Open a file from **Overview** or select **Review** in the top bar to work on a single file with the file actions, pane labels, Undo and Redo pinned above the diff. Select **Overview** or **Continuous** to return to the list you opened it from. **Skip** leaves the review pending and wraps at the end. **Previous file** and **Next file** move without accepting changes. Resolving a file advances to the next pending review.
 
 **Continuous** shows the original expandable list with the existing bulk actions, export, and sticky headers. Switching views preserves drafts and session undo history.
 
@@ -231,7 +235,7 @@ Choose **Settings → Drift → Review display → Default view** to start in a 
 
 With Drift active in Review or Continuous, use **J / K** for next / previous file, **N / P** for next / previous change, and **S** to skip without accepting and wrap at the end. **Esc** returns from Review to the view you came from. Click the navigation bar to leave the editor before using letter shortcuts. Disable these keys in **Settings → Drift → Review display → Review shortcuts**.
 
-On an expanded file, **A** keeps the current version and advances. **Ctrl+Enter** (or **Cmd+Enter**) saves an edited result, including from the editor. **R** asks before restoring the original or trashing a new file. Linked reviews open a preview with **A**. **A** also acknowledges a clean deletion. For missing files requiring recovery, conflicts and saved drafts, use the explicit file actions.
+On an expanded file, **A** keeps the current version and advances. **Ctrl+Enter** (or **Cmd+Enter**) saves an edited result, including from the editor. **R** asks before restoring the original or trashing a new file. On an inline move, **A** invokes the displayed primary action. Other linked reviews open the group preview. **A** also acknowledges a clean deletion. For missing files requiring recovery, conflicts and saved drafts, use the explicit file actions.
 
 ### Undo a keep
 

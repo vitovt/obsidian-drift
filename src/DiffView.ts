@@ -10,8 +10,10 @@ import {applyKeep, planKeep, type KeepHost} from "./keepAsIs";
 import {readyToKeep, reviewLabels, summarizeReviews, reviewDecision} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
 import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
+import {InlineMove} from "./inlineMove";
+import type {MovePreview} from "./renameAssociationOperations";
 import {renderRenameSuggestions} from "./renameSuggestions";
-import {renderFilename} from "./renamePaths";
+import {renamePaths, renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
@@ -79,8 +81,10 @@ export interface PendingDiff extends ReviewSnapshot {
 	onKeepDeletion: () => Promise<boolean>;
 	onKeepGroup?: (target?: string) => void;
 	onShowReview?: (target: string) => void;
-	onFindRename?: () => void;
-	onConfirmRename?: (target: string) => Promise<void>;
+	onFindRename?: (target?: string) => void;
+	onPreviewMove?: (target: string) => Promise<MovePreview>;
+	onKeepMove?: (move: MovePreview, current: () => boolean) => Promise<void>;
+	onConfirmRename?: (target: string, move?: MovePreview) => Promise<void>;
 	onKeepSeparate?: () => void;
 	onResumeMatching?: () => void;
 	onUndoRename?: () => Promise<void>;
@@ -109,6 +113,7 @@ interface FileSection {
 	scrollbar?: DiffScrollbar;
 	reviewControls?: ReviewControls;
 	suggestions?: HTMLElement;
+	inline?: InlineMove;
 	layoutKey?: string;
 	unchanged?: boolean;
 	unchangedBadge?: HTMLElement;
@@ -245,7 +250,7 @@ export class DiffView extends ItemView {
 			if (this.mode === "Overview") return;
 			for (const [path, section] of this.sections) {
 				this.updateReviewStatus(path);
-				if (section.suggestions) renderRenameSuggestions(section.suggestions, section.diff, this.settings.trackFileRenames);
+				if (section.suggestions && !section.inline) renderRenameSuggestions(section.suggestions, section.diff, this.settings.trackFileRenames);
 			}
 			this.updateOmissions();
 			this.updateExportAvailability();
@@ -351,7 +356,7 @@ export class DiffView extends ItemView {
 		if (!section?.expanded || (target.closest(".cm-editor") && !section.mergeView?.b.dom.contains(target))) return;
 		const {diff} = section;
 		if (unresolvedRename(diff)) {
-			if (key === "a") diff.onKeepGroup?.();
+			if (key === "a") { if (section.inline) section.inline.decide(); else diff.onKeepGroup?.(); }
 			return;
 		}
 		if (key === "r") { this.confirmFile(path); return; }
@@ -497,15 +502,17 @@ export class DiffView extends ItemView {
 			const left = header.createDiv({cls: "diff-view-section-left"});
 			section.chevron = left.createSpan({cls: `diff-view-chevron ${section.expanded ? "is-expanded" : ""}`, text: "›"});
 			const filename = left.createSpan({cls: "diff-view-filepath"});
-			if (section.diff.originalPath) {
-				renderFilename(filename, section.diff.originalPath, path);
-				filename.appendText(" → ");
-			}
-			if (section.diff.originalPath) renderFilename(filename, path, section.diff.originalPath);
-			else filename.createSpan({text: path});
+			const candidate = !!section.diff.renameCandidates?.length && !!section.diff.onPreviewMove;
+			header.classList.toggle("drift-has-move", candidate);
+			if (candidate) {
+				filename.createEl("strong", {text: path.split("/").pop()});
+				filename.createSpan({cls: "drift-move-badge", text: "Possible rename"});
+			} else if (section.diff.originalPath) {
+				renamePaths(filename, section.diff.originalPath, path);
+			} else renderFilename(filename, path);
 			setTooltip(filename, section.diff.originalPath ? `${section.diff.originalPath} → ${path}` : path, {placement: "bottom"});
 			left.addEventListener("click", () => {
-				if (focusedMode) return;
+				if (focusedMode || !left.doc.getSelection()?.isCollapsed) return;
 				const pinned = block.getBoundingClientRect().top < scrollArea.getBoundingClientRect().top;
 				this.setExpanded(path, section, !section.expanded);
 				if (section.expanded || pinned) alignSection(scrollArea, block);
@@ -521,15 +528,15 @@ export class DiffView extends ItemView {
 
 			section.acceptButton = acceptBtn;
 			section.rejectButton = rejectBtn;
-			section.compact = focusedMode ? undefined : compactReview(left, actions, path, section.diff,
-				parent => this.overview.summary(parent, section.diff), () => left.click(), folder, section.openButton, rejectBtn);
+			section.compact = compactReview(left, actions, path, section.diff,
+				parent => this.overview.summary(parent, section.diff), () => left.click(), folder, section.openButton, rejectBtn, () => section.expanded, () => section.inline);
 			if (section.diff.deleted && !section.diff.deletionOnly) {
-				const save = actions.createEl("button", {text: "Restore result"});
+				const save = actions.createEl("button", {cls: "drift-secondary", text: "Restore result"});
 				save.disabled = unresolvedRename(section.diff);
 				save.addEventListener("click", () => { this.acceptFile(path, true); });
 			}
 			if (section.diff.missing && !section.diff.deleted) {
-				const discard = actions.createEl("button", {text: "Discard review"});
+				const discard = actions.createEl("button", {cls: "drift-secondary", text: "Discard review"});
 				discard.addEventListener("click", () => new ConfirmActionModal(this.app, "Discard missing-file review?", "This removes the saved comparison and draft. It does not change files.", "Discard review", () => { void this.keepDeletion(path, section); }).open());
 			}
 			section.unchangedNote = block.createDiv({cls: "diff-view-unchanged-note", attr: {role: "status", "aria-live": "polite"}});
@@ -542,13 +549,27 @@ export class DiffView extends ItemView {
 			rejectBtn.addEventListener("click", (e) => { e.stopPropagation(); this.confirmFile(path); });
 
 			section.suggestions = block.createDiv({cls: "diff-view-rename-suggestions"});
-			renderRenameSuggestions(section.suggestions, section.diff, this.settings.trackFileRenames);
 			const key = this.layoutKey(path, section.diff);
-			if (section.mergeContainer && section.layoutKey === key) block.appendChild(section.mergeContainer);
+			const wasInline = !!section.inline;
+			section.inline = undefined;
+			if (!candidate && !wasInline && section.mergeContainer && section.layoutKey === key) block.appendChild(section.mergeContainer);
 			else {
 				this.destroyMergeView(section);
 				section.mergeContainer = block.createDiv({cls: "diff-view-merge cm-s-obsidian mod-cm6"});
 			}
+			if (candidate) {
+				const inline: InlineMove = new InlineMove(section.diff, section.suggestions, actions, move => {
+					this.destroyMergeView(section);
+					section.mergeContainer?.empty();
+					if (move && move.content !== section.diff.oldContent) this.createMergeView(path, section);
+					this.reviewNavigation?.refresh();
+				}, () => section.inline === inline && header.isConnected && this.sections.get(path) === section);
+				section.inline = inline;
+				if (section.diff.savedDrafts?.length) {
+					const saved = section.suggestions.createEl("button", {text: `Saved drafts… (${section.diff.savedDrafts.length})`});
+					saved.addEventListener("click", () => section.diff.onSavedDrafts?.());
+				}
+			} else renderRenameSuggestions(section.suggestions, section.diff, this.settings.trackFileRenames);
 			section.layoutKey = key;
 			if (section.reviewControls) {
 				if (focusedMode) header.appendChild(section.reviewControls.labels);
@@ -577,6 +598,7 @@ export class DiffView extends ItemView {
 		section.header = section.checkbox = section.chevron = section.suggestions = undefined;
 		section.acceptButton = section.openButton = section.rejectButton = undefined;
 		section.compact = undefined;
+		section.inline = undefined;
 		section.unchangedBadge = section.unchangedNote = undefined;
 	}
 
@@ -654,7 +676,7 @@ export class DiffView extends ItemView {
 	}
 
 	private layoutKey(path: string, diff: PendingDiff): string {
-		return JSON.stringify([path, diff.originalPath, diff.deleted, diff.deletionOnly, diff.created, renameOnly(diff), noContentChanges(diff)]);
+		return JSON.stringify([path, diff.originalPath, diff.deleted, diff.deletionOnly, diff.created, renameOnly(diff), noContentChanges(diff), diff.renameCandidates, diff.savedDrafts?.length]);
 	}
 
 	private updateOmissions(): void {
@@ -671,7 +693,8 @@ export class DiffView extends ItemView {
 		section.chevron?.classList.toggle("is-expanded", expanded);
 		section.mergeContainer?.toggle(expanded);
 		if (!expanded) return;
-		if (!section.mergeView) this.createMergeView(path, section);
+		if (section.inline) section.inline.start();
+		else if (!section.mergeView) this.createMergeView(path, section);
 		section.mergeView?.a.requestMeasure();
 		section.mergeView?.b.requestMeasure();
 		section.scrollbar?.refresh();
@@ -692,15 +715,22 @@ export class DiffView extends ItemView {
 		this.destroyMergeView(section);
 		if (!section.mergeContainer) return;
 		section.mergeContainer.empty();
-		section.displaysDeletion = !!(section.diff.deleted && section.diff.deletionOnly);
-		section.reviewControls = this.addChild(new ReviewControls(section.mergeContainer,
-			() => section.mergeView?.b, section.diff.onReviewLatest));
-		if (this.mode === "Review") section.header?.appendChild(section.reviewControls.labels);
-		if (section.diff.originalPath) section.reviewControls.setRename(section.diff.originalPath);
-		if (renameOnly(section.diff)) {
-			section.mergeContainer.createDiv({text: "No content changes.", cls: "diff-view-review-status"});
-			this.updateReviewStatus(path);
-			return;
+		const move = section.inline?.preview;
+		const readOnly = !!move || !!(section.diff.deleted && section.diff.deletionOnly);
+		section.displaysDeletion = readOnly;
+		if (move) {
+			const labels = section.mergeContainer.createDiv({cls: "diff-view-review-labels"});
+			labels.createSpan({text: "Original"});
+			labels.createSpan({text: "Destination on disk"});
+		} else {
+			section.reviewControls = this.addChild(new ReviewControls(section.mergeContainer,
+				() => section.mergeView?.b, section.diff.onReviewLatest));
+			if (this.mode === "Review") section.header?.appendChild(section.reviewControls.labels);
+			if (renameOnly(section.diff)) {
+				section.mergeContainer.createDiv({text: "No content changes.", cls: "diff-view-review-status"});
+				this.updateReviewStatus(path);
+				return;
+			}
 		}
 		const syncScroll = createHorizontalScrollSync();
 		const syncScrollEnabled = () => !this.settings.wordWrap;
@@ -726,18 +756,19 @@ export class DiffView extends ItemView {
 				],
 			},
 			b: {
-				doc: section.diff.deletionOnly && section.diff.deleted ? "" : section.diff.draftContent,
-				selection: section.diff.deletionOnly && section.diff.deleted ? undefined : section.diff.editorState?.selection,
+				doc: move?.content ?? (readOnly ? "" : section.diff.draftContent),
+				selection: readOnly ? undefined : section.diff.editorState?.selection,
 				extensions: [
 					history(),
-					EditorView.editable.of(!(section.diff.deleted && section.diff.deletionOnly)),
-					EditorState.readOnly.of(!!(section.diff.deleted && section.diff.deletionOnly)),
-					EditorState.transactionFilter.of(tr => this.applying.has(path) && tr.docChanged ? [] : tr),
-					...(section.diff.editorState && !(section.diff.deleted && section.diff.deletionOnly) ? [historyField.init(() => section.diff.editorState!.field(historyField))] : []),
+					EditorView.editable.of(!readOnly),
+					EditorState.readOnly.of(readOnly),
+					EditorState.transactionFilter.of(tr => (readOnly || this.applying.has(path)) && tr.docChanged ? [] : tr),
+					...(section.diff.editorState && !readOnly ? [historyField.init(() => section.diff.editorState!.field(historyField))] : []),
 					keymap.of([...historyKeymap, ...defaultKeymap]),
 					drawSelection(),
-					EditorView.contentAttributes.of({"aria-label": "Result, editable draft"}),
+					EditorView.contentAttributes.of({"aria-label": move ? "Destination on disk" : "Result, editable draft"}),
 					EditorView.updateListener.of(update => {
+						if (move) { if (update.geometryChanged) this.reviewNavigation?.refresh(); return; }
 						if (!section.displaysDeletion) section.diff.editorState = update.state;
 						if (update.docChanged || update.geometryChanged) this.reviewNavigation?.refresh();
 						if (update.docChanged) {
@@ -764,7 +795,7 @@ export class DiffView extends ItemView {
 				],
 			},
 			parent: section.mergeContainer,
-			revertControls: section.diff.deleted && section.diff.deletionOnly ? undefined : "a-to-b",
+			revertControls: readOnly ? undefined : "a-to-b",
 			renderRevertControl: () => {
 				const btn = createEl("button");
 				btn.className = "diff-view-revert-btn";
@@ -836,6 +867,17 @@ export class DiffView extends ItemView {
 			if (await section.diff.onReject() && this.sections.get(path) === section) this.removeFile(path, advance);
 		} finally {
 			this.applying.delete(path);
+		}
+	}
+
+	/** Select the successor before the matcher publishes the updated review map. */
+	advanceMove(path: string, remaining: Map<string, PendingDiff>): void {
+		const order = this.queue ?? [...this.sections.keys()];
+		const index = order.indexOf(path);
+		const next = [...order.slice(index + 1), ...order.slice(0, index)].find(name => remaining.has(name));
+		if (this.mode === "Review" && this.activePath === path) this.activePath = next;
+		else if (this.mode === "Continuous" && this.reviewNavigation?.currentPath() === path && next) {
+			queueMicrotask(() => { if (this.mode === "Continuous") this.showReview(next); });
 		}
 	}
 

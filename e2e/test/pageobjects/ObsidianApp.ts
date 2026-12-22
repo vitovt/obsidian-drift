@@ -299,9 +299,10 @@ class ObsidianApp {
     await this.focusDiffTab();
     await this.waitForSectionIndex(sectionIndex);
     const sections = await this.getDiffSections();
-    const btn = await sections[sectionIndex]!.$(".diff-view-btn-reject");
+    const btn = await sections[sectionIndex]!.$(".drift-more");
     await btn.scrollIntoView();
     await btn.click();
+    await $(".menu-item-title*=Restore original").click();
   }
 
   /** Reads a file's content from the test vault via Node fs. */

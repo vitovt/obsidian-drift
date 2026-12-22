@@ -1,0 +1,63 @@
+import ObsidianApp from "../pageobjects/ObsidianApp";
+
+describe("Inline move review", () => {
+  it("compares the destination, protects stale reads, advances and restores the decision", async () => {
+    await browser.execute(async () => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      plugin.settings.defaultView = "Review";
+      const before = "Report\nStatus: Draft\nOwner: Alex";
+      const current = "Report\nStatus: Approved\nOwner: Sam";
+      const vault = plugin.app.vault;
+      await vault.createFolder("Projects/history");
+      for (const [path, content] of [["Projects/history/Report.md", current], ["other.md", before], ["next.md", before]]) {
+        await vault.create(path, content);
+        plugin.baselines.set(path, content);
+      }
+      const path = "Projects/runs/Report.md";
+      const source = plugin.makeDiffCallbacks(path, before, before);
+      Object.assign(source, {missing:true, deleted:true, deletionOnly:true, renameCandidates:[{path:"Projects/history/Report.md",score:0.99}]});
+      plugin.pendingDiffs.set(path, source);
+      plugin.pendingDiffs.set("next.md", plugin.makeDiffCallbacks("next.md", "old", before));
+      (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
+    });
+    await ObsidianApp.focusDiffTab();
+    await $("button=Keep move & edits").waitForDisplayed();
+    expect((await ObsidianApp.getMergeViewContent())?.b).toContain("Approved");
+    expect(await $(".diff-rename-paths strong").getText()).toBe("runs");
+    expect(await $(".diff-rename-path:last-child strong").getText()).toBe("history");
+    expect(await $(".diff-view-revert-btn").isExisting()).toBe(false);
+    await browser.saveScreenshot("/tmp/drift-stage8-review.png");
+    await browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      const vault = app.vault;
+      const read = vault.read.bind(vault);
+      vault.read = async (file: any) => {
+        if (file.path === "Projects/history/Report.md") { vault.read = read; return "later version"; }
+        return read(file);
+      };
+    });
+    await $(".drift-move-action").click();
+    await $("button=Refresh comparison").click();
+    await $("button=Keep move & edits").click();
+    await $(".drift-undo-keep").waitForDisplayed();
+    expect(await $(".diff-view-filepath").getText()).toBe("next.md");
+    await $(".drift-undo-keep").click();
+    await $("button=Continuous").click();
+    await ObsidianApp.waitForDiffSectionCount(2);
+    await browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      plugin.pendingDiffs.get("Projects/runs/Report.md").renameCandidates.push({path:"other.md",score:1});
+      plugin.getExistingDiffView().syncFiles(plugin.pendingDiffs);
+    });
+    await $("button=Choose match").waitForDisplayed();
+    await $('[aria-label="Choose destination"]').selectByAttribute("value", "other.md");
+    await $("button=Keep move").waitForDisplayed();
+    expect(await $(".drift-move-line").getText()).toContain("Only the path changed");
+    await browser.saveScreenshot("/tmp/drift-stage8-continuous.png");
+    await $("button=Keep move").click();
+    await ObsidianApp.waitForDiffSectionCount(1);
+    expect(await ObsidianApp.readFileFromVault("Projects/history/Report.md")).toContain("Approved");
+  });
+});

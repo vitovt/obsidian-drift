@@ -73,7 +73,8 @@ describe('Review header actions', () => {
     });
     const before = await tabCount();
     expect(before).toBe(1);
-    await sections[0].$('.diff-view-btn-open').click();
+    await sections[0].$('.drift-more').click();
+    await $('.menu-item-title*=Open file in new tab').click();
     await browser.waitUntil(async () => (await tabCount()) === before + 1);
     const state = await browser.execute(() => {
       // @ts-expect-error Obsidian global
@@ -114,7 +115,7 @@ describe('Review header actions', () => {
     await sections[19].$('.diff-view-section-left').click();
     await browser.waitUntil(async () => (await alignment()) < 2);
     expect(await sections[19].$('.diff-view-btn-accept').isDisplayed()).toBe(true);
-    expect(await sections[19].$('.diff-view-btn-reject').isDisplayed()).toBe(true);
+    expect(await sections[19].$('.drift-more').isDisplayed()).toBe(true);
   });
 
 });

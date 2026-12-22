@@ -56,7 +56,7 @@ describe("Keep as is", () => {
     expect(await $(".diff-keep-confirm").getText()).toContain("(2)");
     await $(".diff-keep-modal").$("button=Cancel").click();
     await $(".diff-view-section-left").click();
-    await $("button=Review match…").click();
+    await $("button=Review options…").click();
     await $(".diff-rename-options .diff-keep-group").waitForDisplayed();
     expect(await $(".diff-rename-modal").getText()).toContain("different content history");
     await $(".diff-rename-options .diff-keep-group").click();
@@ -94,7 +94,8 @@ describe("Folder acceptance", () => {
     await browser.execute(el => (el as unknown as HTMLButtonElement).click(), folders[3]!);
     expect(await $(".diff-keep-confirm").getText()).toContain("(1)");
     await $(".diff-keep-modal").$("button=Cancel").click();
-    await $(".diff-keep-folder").click();
+    await $(".drift-more").click();
+    await $(".menu-item-title*=Keep folder").click();
     await $(".diff-keep-confirm").click();
     await ObsidianApp.waitForDiffSectionCount(2);
     expect(await $(".diff-view-filepath").getText()).toBe("Workshop/c.md");
