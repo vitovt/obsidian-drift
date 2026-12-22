@@ -199,6 +199,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			data => this.saveData(data), (event, details) => this.debugLog.write(event, details));
 		const data = await this.persistence.load(((await this.loadData()) as PersistedData | null) ?? {});
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings ?? {});
+		if (!["Overview", "Review", "Continuous", "Automatic"].includes(this.settings.defaultView)) this.settings.defaultView = "Automatic";
 		if (typeof this.settings.manualEditorEvents !== "string") this.settings.manualEditorEvents = DEFAULT_SETTINGS.manualEditorEvents;
 		this.manualEvents = manualEditorEvents(this.settings.manualEditorEvents);
 		this.settings.trackFileRenames = this.settings.trackFileDeletions = !!(this.settings.trackFileRenames || this.settings.trackFileDeletions);
@@ -679,9 +680,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		const leaf = this.app.workspace.getLeaf("tab");
 		await leaf.setViewState({type: DIFF_VIEW_TYPE, active: true});
 		const view = leaf.view as DiffView;
-		for (const [path, diff] of this.pendingDiffs) {
-			view.addFile(path, diff);
-		}
+		view.syncFiles(this.pendingDiffs);
 		return view;
 	}
 
@@ -696,9 +695,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			this.app.workspace.setActiveLeaf(previousLeaf, {focus: true});
 		}
 		const view = leaf.view as DiffView;
-		for (const [path, diff] of this.pendingDiffs) {
-			view.addFile(path, diff);
-		}
+		view.syncFiles(this.pendingDiffs);
 		return view;
 	}
 

@@ -1,4 +1,5 @@
 import {App, Notice, PluginSettingTab, Setting} from "obsidian";
+import type {ViewMode} from "./viewModes";
 import type ExternalDiffPlugin from "./main";
 import {DEFAULT_EXPORT_TEMPLATE} from "./export/filename";
 import {addExportSettings} from "./export/settings";
@@ -26,6 +27,7 @@ export interface ExternalDiffSettings {
 	ignoreEmptyFileChanges: boolean;
 	ignoreList: string;
 	focusDiffOnChange: boolean;
+	defaultView: ViewMode | "Automatic";
 	wordWrap: boolean;
 	wordLevelHighlighting: boolean;
 	contrastChangedText: boolean;
@@ -51,6 +53,7 @@ export const DEFAULT_SETTINGS: ExternalDiffSettings = {
 	ignoreEmptyFileChanges: false,
 	ignoreList: "",
 	focusDiffOnChange: false,
+	defaultView: "Automatic",
 	wordWrap: false,
 	wordLevelHighlighting: false,
 	contrastChangedText: false,
@@ -193,6 +196,18 @@ export class ExternalDiffSettingTab extends PluginSettingTab {
 			}));
 
 		const display = section("Review display");
+		new Setting(display)
+			.setName("Default view")
+			.setDesc("Automatic opens the overview for five or more pending files and the continuous list for smaller queues. Changes apply when the tab opens.")
+			.addDropdown(dropdown => dropdown
+				.addOptions({Automatic: "Automatic", Overview: "Overview", Review: "Review", Continuous: "Continuous"})
+				.setValue(this.plugin.settings.defaultView)
+				.onChange(async value => {
+					if (value === "Overview" || value === "Review" || value === "Continuous" || value === "Automatic") {
+						this.plugin.settings.defaultView = value;
+						await this.plugin.saveSettings();
+					}
+				}));
 		new Setting(display)
 			.setName("Focus diff tab on external change")
 			.setDesc("Switch to the diff tab whenever an external change is detected")

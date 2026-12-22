@@ -4,6 +4,10 @@ import type {DiffDisplaySetting} from "./diffToolbar";
 const modes = ["Overview", "Review", "Continuous"] as const;
 export type ViewMode = typeof modes[number];
 
+export function initialMode(preference: string, count: number): ViewMode {
+	return modes.find(mode => mode === preference) ?? (count >= 5 ? "Overview" : "Continuous");
+}
+
 export function modeBar(container: HTMLElement, current: ViewMode, choose: (mode: ViewMode) => void) {
 	const bar = container.createDiv({cls: "drift-modes"});
 	const tabs = bar.createDiv({cls: "drift-tabs", attr: {role: "group", "aria-label": "View mode"}});

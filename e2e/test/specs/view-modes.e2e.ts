@@ -83,4 +83,28 @@ describe("Review modes", () => {
     expect(await $(".drift-overview-row .drift-name").getText()).toBe("d.md");
     expect(await $('[aria-label="Select Personal/d.md"]').isSelected()).toBe(true);
   });
+
+  it("opens a large queue in Overview and respects explicit mode preferences on reopen", async () => {
+    const reopen = async (preference: string) => {
+      await browser.execute(async mode => {
+        // @ts-expect-error Obsidian global
+        const plugin = app.plugins.plugins.drift;
+        plugin.settings.defaultView = mode;
+        await plugin.saveSettings();
+        plugin.getExistingDiffView()?.leaf.detach();
+      }, preference);
+      await ObsidianApp.openDiffViewer();
+      await ObsidianApp.focusDiffTab();
+    };
+    await seed(["a.md", "b.md", "c.md", "d.md", "e.md"]);
+    await reopen("Automatic");
+    await $(".drift-overview-row").waitForDisplayed();
+    expect((await $$(".drift-overview-row")).length).toBe(5);
+    expect((await $$(".cm-mergeView")).length).toBe(0);
+    await reopen("Review");
+    await ObsidianApp.waitForDiffSectionCount(1);
+    expect(await $(".drift-tabs [aria-pressed=true]").getText()).toBe("Review");
+    await reopen("Continuous");
+    await ObsidianApp.waitForDiffSectionCount(5);
+  });
 });

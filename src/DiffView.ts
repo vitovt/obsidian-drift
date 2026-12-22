@@ -16,7 +16,7 @@ import {folderAction, inFolder, ReviewFolderPicker} from "./reviewFolders";
 import type {RequestKeep} from "./keepAsIsModal";
 import {ReviewNavigation} from "./reviewNavigation";
 import {Overview} from "./overview";
-import {modeBar, reviewDisplay, type ViewMode} from "./viewModes";
+import {initialMode, modeBar, reviewDisplay, type ViewMode} from "./viewModes";
 import {alignSection, rememberPosition, visibleIndex} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
 import {ReviewControls} from "./reviewControls";
@@ -111,6 +111,7 @@ interface FileSection {
 
 export class DiffView extends ItemView {
 	private overview = new Overview();
+	private initializedMode = false;
 	private mode: ViewMode = "Continuous";
 	private activePath?: string;
 	private queue?: string[];
@@ -291,6 +292,10 @@ export class DiffView extends ItemView {
 		const container = this.containerEl.children[1] as HTMLElement;
 		container.empty();
 		container.addClass("diff-view-container");
+		if (!this.initializedMode && this.sections.size) {
+			this.mode = initialMode(this.settings.defaultView, this.sections.size);
+			this.initializedMode = true;
+		}
 		container.classList.toggle("drift-focused", this.mode === "Review");
 
 		if (this.sections.size === 0) {
