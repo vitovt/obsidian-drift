@@ -23,6 +23,10 @@ class RenameFilePicker extends FuzzySuggestModal<TFile> {
 export class RenameReviewModal extends Modal {
 	private preview?: MergeView;
 	private previewEl!: HTMLElement;
+	private footer!: HTMLElement;
+	private paths!: HTMLElement;
+	private options!: HTMLElement;
+	private requestedPath?: string;
 	private status!: HTMLElement;
 	private confirmButton!: HTMLButtonElement;
 	private selected?: {path: string; content: string; preview: AssociationPreview; result?: string; valid?: boolean};
@@ -59,15 +63,17 @@ export class RenameReviewModal extends Modal {
 			}))
 			.addButton(button => button.setButtonText("Treat as separate files").onClick(() => { this.matcher.keepSeparate(this.diff); this.close(); }));
 		if (this.diff.draftContent !== this.diff.newContent) this.contentEl.createEl("p", {text: "Your edited result and undo history will be preserved. The preview compares the last known contents with the selected file."});
+		this.paths = this.contentEl.createDiv();
 		this.previewEl = this.contentEl.createDiv({cls: "diff-rename-preview"});
 		this.resolutionEl = this.contentEl.createDiv();
-		const footer = this.contentEl.createDiv({cls: "diff-rename-footer"});
+		const footer = this.footer = this.modalEl.createDiv({cls: "diff-rename-footer"});
 		this.status = footer.createDiv({cls: "diff-rename-status", attr: {"aria-live": "polite"}});
 		this.status.setText("Preview a candidate before confirming the rename.");
+		this.options = footer.createDiv({cls: "diff-rename-options"});
 		new Setting(footer)
 			.addButton(button => button.setButtonText("Cancel").onClick(() => this.close()))
 			.addButton(button => button.setButtonText("Refresh preview").onClick(() => {
-				if (this.selected) void this.select(this.selected.path);
+				if (this.requestedPath) void this.select(this.requestedPath);
 			}))
 			.addButton(button => {
 				button.setButtonText("Confirm rename").setCta().onClick(() => { void this.confirm(); });
@@ -102,6 +108,9 @@ export class RenameReviewModal extends Modal {
 	private async select(path: string): Promise<void> {
 		if (this.confirming) return;
 		const generation = ++this.generation;
+		this.requestedPath = path;
+		this.paths.empty();
+		this.options.empty();
 		this.selected = undefined;
 		this.confirmButton.disabled = true;
 		this.preview?.destroy(); this.preview = undefined;
@@ -125,7 +134,7 @@ export class RenameReviewModal extends Modal {
 				a: {doc: this.diff.matchContent ?? this.diff.newContent, extensions}, b: {doc: content, extensions},
 				highlightChanges: true, diffConfig: {scanLimit: 500, timeout: 50}});
 			this.status.empty();
-			renamePaths(this.status, this.path, path, true);
+			renamePaths(this.paths, this.path, path, true);
 			const hint = this.status.createSpan({text: "Confirm rename links this review to the selected file without moving or modifying files."});
 			this.selected = {path, content, preview};
 			const kind = renderRenameResolution(this.resolutionEl, this.diff, preview, content, result => {
@@ -137,7 +146,7 @@ export class RenameReviewModal extends Modal {
 				this.previewEl.before(this.resolutionEl);
 				this.confirmButton.toggle(false);
 				hint.setText("Separating this pair opens the destination review and keeps both histories.");
-				const actions = this.resolutionEl.createDiv({cls: "diff-rename-options"});
+				const actions = this.options;
 				const current = () => {
 					if (previewCurrent(preview, this.diff, this.matcher.preview(this.diff, path).target)) return true;
 					this.showError("The reviews changed. Refresh the preview.", "Refresh the preview.");
@@ -200,6 +209,7 @@ export class RenameReviewModal extends Modal {
 		this.closed = true;
 		this.generation++;
 		this.preview?.destroy();
+		this.footer?.remove();
 		this.contentEl.empty();
 	}
 }

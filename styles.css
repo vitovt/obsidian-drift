@@ -510,7 +510,14 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	display: none;
 }
 
+.modal.diff-rename-modal {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
 .diff-rename-modal .modal-content {
+	flex: 1 1 auto;
 	display: block;
 	min-height: 0;
 	overflow-y: auto;
@@ -523,8 +530,38 @@ body:has(.diff-view-filepath:hover) .tooltip {
 }
 
 .diff-rename-footer {
+	flex: none;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 12px;
+	padding-top: 8px;
+	border-top: 1px solid var(--background-modifier-border);
 	background: var(--background-primary);
 }
+
+.diff-rename-footer .diff-rename-status {
+	flex-basis: 100%;
+	max-height: 12vh;
+	overflow-y: auto;
+	font-size: var(--font-ui-small);
+	margin: 0;
+}
+
+.diff-rename-footer .diff-rename-options {
+	margin: 0;
+}
+
+.diff-rename-footer .setting-item {
+	margin-inline-start: auto;
+	padding: 0;
+	border: 0;
+}
+
+.diff-rename-footer .setting-item-control {
+	flex-wrap: wrap;
+}
+
 
 
 /* Separate settings groups without changing Obsidian's native control layout. */

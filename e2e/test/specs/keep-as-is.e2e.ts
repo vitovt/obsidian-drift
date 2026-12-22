@@ -59,6 +59,16 @@ describe("Keep as is", () => {
     await $("button=Review options…").click();
     await $(".diff-rename-options .diff-keep-group").waitForDisplayed();
     expect(await $(".diff-rename-modal").getText()).toContain("different content history");
+    expect(await browser.execute(() => {
+      const area = document.querySelector(".diff-rename-modal .modal-content")!;
+      const footer = document.querySelector(".diff-rename-footer")!;
+      area.scrollTop = 0;
+      const before = footer.getBoundingClientRect();
+      area.scrollTop = area.scrollHeight;
+      const after = footer.getBoundingClientRect();
+      return before.top >= area.getBoundingClientRect().bottom - 1 && before.top === after.top && after.bottom <= innerHeight;
+    })).toBe(true);
+    await browser.saveScreenshot("/tmp/drift-rename-footer.png");
     await $(".diff-rename-options .diff-keep-group").click();
     expect(await $(".diff-keep-confirm").getText()).toContain("(2)");
     await $(".diff-keep-confirm").click();
