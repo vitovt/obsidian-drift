@@ -12,6 +12,7 @@ import {renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
+import {ReviewNavigation} from "./reviewNavigation";
 import {alignSection, rememberPosition} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
 import {ReviewControls} from "./reviewControls";
@@ -106,6 +107,7 @@ export class DiffView extends ItemView {
 	private sections = new Map<string, FileSection>();
 	private lineWrapping = new Compartment();
 	private wordLevelHighlighting: boolean;
+	private reviewNavigation?: ReviewNavigation;
 	private toolbar: DiffToolbar | null = null;
 	private applying = new Set<string>();
 	private selectionAnchor?: FileSection;
@@ -260,6 +262,7 @@ export class DiffView extends ItemView {
 	private render(restore?: (area: HTMLElement) => void): void {
 		if (this.toolbar) this.removeChild(this.toolbar);
 		this.toolbar = null;
+		this.reviewNavigation = undefined;
 		this.updateContrast();
 		const focused = this.containerEl.ownerDocument.activeElement as HTMLElement | null;
 		const container = this.containerEl.children[1] as HTMLElement;
@@ -273,7 +276,10 @@ export class DiffView extends ItemView {
 
 		this.toolbar = this.addChild(new DiffToolbar(container, this.sections.size > 1,
 			value => {
+				const area = this.containerEl.querySelector<HTMLElement>(".diff-view-scroll");
+				const restorePosition = rememberPosition(area, this.sections);
 				for (const [path, section] of this.sections) this.setExpanded(path, section, value);
+				if (area) restorePosition?.(area);
 			}, () => { void this.handleAcceptAll(); }, () => this.confirmRestoreAll(), () => {
 				const {entries, omitted} = selectExportEntries([...this.sections].map(([path, section]) => [path, section.diff] as const));
 				new ExportModal(this.app, entries, this.settings.exportFilenameTemplate, this.settings.exportContextLines, this.settings.exportUnicodePaths, omitted).open();
@@ -369,6 +375,10 @@ export class DiffView extends ItemView {
 			section.layoutKey = key;
 			this.setExpanded(path, section, section.expanded);
 		}
+		this.reviewNavigation = this.toolbar.addChild(new ReviewNavigation(scrollArea, this.sections, path => {
+			const section = this.sections.get(path);
+			if (section) this.setExpanded(path, section, true);
+		}));
 		restore?.(scrollArea);
 		if (focused && container.contains(focused)) focused.focus({preventScroll: true});
 	}
@@ -386,6 +396,7 @@ export class DiffView extends ItemView {
 
 	private setExpanded(path: string, section: FileSection, expanded: boolean): void {
 		section.expanded = expanded;
+		this.reviewNavigation?.refresh();
 		section.header?.classList.toggle("is-expanded", expanded);
 		section.chevron?.classList.toggle("is-expanded", expanded);
 		section.mergeContainer?.toggle(expanded);
@@ -457,6 +468,7 @@ export class DiffView extends ItemView {
 					EditorView.contentAttributes.of({"aria-label": "Result, editable draft"}),
 					EditorView.updateListener.of(update => {
 						if (!section.displaysDeletion) section.diff.editorState = update.state;
+						if (update.docChanged || update.geometryChanged) this.reviewNavigation?.refresh();
 						if (update.docChanged) {
 							section.diff.onDraftChange(update.state.doc.toString());
 							this.updateExportAvailability();

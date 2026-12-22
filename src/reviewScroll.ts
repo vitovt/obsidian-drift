@@ -30,6 +30,6 @@ export function rememberPosition<T extends ScrollSection>(area: HTMLElement | nu
 		const fallback = entries.slice(index + 1).find(([path]) => sections.has(path));
 		const target = retained ?? (fallback ? sections.get(fallback[0]) : [...sections.values()].pop());
 		const element = target?.header?.parentElement;
-		if (element) alignSection(next, element, retained ? Math.min(offset, element.offsetHeight - 1) : 0);
+		if (element) alignSection(next, element, retained && offset < element.offsetHeight ? offset : 0);
 	};
 }

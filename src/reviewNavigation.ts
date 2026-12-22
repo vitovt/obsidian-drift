@@ -1,0 +1,119 @@
+import {Component, setIcon, setTooltip} from "obsidian";
+import type {MergeView} from "@codemirror/merge";
+import {alignSection, visibleIndex} from "./reviewScroll";
+
+interface Section {
+	header?: HTMLElement;
+	expanded: boolean;
+	mergeView: MergeView | null;
+}
+
+// Use document geometry, since CodeMirror only renders the visible lines.
+function changeTop(merge: MergeView, index: number): number {
+	const chunk = merge.chunks[index]!;
+	const deletion = chunk.fromB === chunk.toB;
+	const editor = deletion ? merge.a : merge.b;
+	const pos = deletion ? chunk.fromA : chunk.fromB;
+	return editor.documentTop + editor.lineBlockAt(pos).top;
+}
+
+function currentChange(merge: MergeView, edge: number): number {
+	let low = 0, high = merge.chunks.length;
+	while (low < high) {
+		const mid = Math.floor((low + high) / 2);
+		if (changeTop(merge, mid) <= edge + 2) low = mid + 1;
+		else high = mid;
+	}
+	return low - 1;
+}
+
+export class ReviewNavigation extends Component {
+	private frame?: number;
+	private fileCount: HTMLElement;
+	private changeCount: HTMLElement;
+	private previousFile: HTMLButtonElement;
+	private nextFile: HTMLButtonElement;
+	private previousChange: HTMLButtonElement;
+	private nextChange: HTMLButtonElement;
+
+	constructor(private area: HTMLElement, private sections: Map<string, Section>,
+		private expand: (path: string) => void) {
+		super();
+		const bar = area.parentElement!.createDiv({cls: "diff-review-navigation"});
+		area.before(bar);
+		const button = (label: string, icon: string, action: () => void) => {
+			const el = bar.createEl("button", {cls: "clickable-icon", attr: {"aria-label": label}});
+			setIcon(el, icon);
+			setTooltip(el, label);
+			this.registerDomEvent(el, "click", action);
+			return el;
+		};
+		this.previousFile = button("Previous file", "chevron-left", () => this.open(this.state().file - 1));
+		this.fileCount = bar.createSpan();
+		this.nextFile = button("Next file", "chevron-right", () => this.open(this.state().file + 1));
+		this.previousChange = button("Previous change", "arrow-up", () => this.jump(-1));
+		this.changeCount = bar.createSpan();
+		this.nextChange = button("Next change", "arrow-down", () => this.jump(1));
+		button("Top of file", "arrow-up-to-line", () => this.edge(false));
+		button("Bottom of file", "arrow-down-to-line", () => this.edge(true));
+		this.registerDomEvent(area, "scroll", () => this.refresh());
+		const observer = new ResizeObserver(() => this.refresh());
+		observer.observe(area);
+		this.register(() => {
+			observer.disconnect();
+			if (this.frame !== undefined) area.win.cancelAnimationFrame(this.frame);
+		});
+		this.refresh();
+	}
+
+	private state() {
+		const sections = [...this.sections.values()];
+		const file = visibleIndex(this.area, sections);
+		const section = sections[file];
+		const merge = section?.expanded ? section.mergeView : null;
+		const edge = this.area.getBoundingClientRect().top + (section?.header?.offsetHeight ?? 0) + 8;
+		const change = merge ? currentChange(merge, edge) : -1;
+		return {file, section, merge, change, edge};
+	}
+
+	refresh(): void {
+		if (this.frame !== undefined) return;
+		this.frame = this.area.win.requestAnimationFrame(() => {
+			this.frame = undefined;
+			const {file, merge, change} = this.state();
+			const count = merge?.chunks.length ?? 0;
+			this.fileCount.setText(`File ${file + 1} / ${this.sections.size}`);
+			this.changeCount.setText(count ? `Change ${change < 0 ? "–" : change + 1} / ${count}` : "Change —");
+			this.previousFile.disabled = file <= 0;
+			this.nextFile.disabled = file < 0 || file + 1 >= this.sections.size;
+			this.previousChange.disabled = change <= 0;
+			this.nextChange.disabled = change + 1 >= count;
+		});
+	}
+
+	open(index: number): void {
+		const entry = [...this.sections][index];
+		if (!entry) return;
+		const [path, section] = entry;
+		if (!section.expanded) this.expand(path);
+		const block = section.header?.parentElement;
+		if (!block) return;
+		alignSection(this.area, block);
+		this.refresh();
+	}
+
+	private jump(direction: number): void {
+		const {merge, section, change, edge} = this.state();
+		const block = section?.header?.parentElement;
+		const index = change + direction;
+		if (!merge || !block || !merge.chunks[index]) return;
+		const offset = changeTop(merge, index) - edge + this.area.getBoundingClientRect().top - block.getBoundingClientRect().top;
+		alignSection(this.area, block, offset);
+		this.refresh();
+	}
+
+	private edge(bottom: boolean): void {
+		const block = this.state().section?.header?.parentElement;
+		if (block) alignSection(this.area, block, bottom ? Math.max(0, block.offsetHeight - this.area.clientHeight) : 0);
+	}
+}

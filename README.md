@@ -182,3 +182,9 @@ Notes/day-?.md
 ```
 
 Ignored paths do not create new content, creation, rename or deletion reviews, including changes found at startup. Automatic rename matching skips them. Existing reviews and drafts remain available and continue tracking their current file; manual linking/search remains available. Checkpoints still follow observed contents, so removing an entry resumes detection from the latest observed version.
+
+## Navigate reviews
+
+Scroll through files and comparisons in one list. The expanded file's header keeps its actions visible. Use **Previous file** and **Next file** to open another review without resolving the current one. **Top of file** returns to the header and any rename decisions. **Bottom of file** jumps to the end of the comparison.
+
+**Previous change** and **Next change** move between changed blocks in the current expanded file without editing the draft or moving the caret. A dash before the total means you are above the first change. The counters follow the top of the visible list as you scroll.
