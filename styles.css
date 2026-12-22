@@ -1118,3 +1118,28 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	font-weight: 700;
 	border: 1px solid currentColor;
 }
+
+.drift-modes button[aria-busy="true"] {
+	position: relative;
+	cursor: progress;
+}
+
+.drift-loading {
+	position: absolute;
+	left: 5px;
+	width: 12px;
+	height: 12px;
+	box-sizing: border-box;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: drift-loading-turn 700ms linear infinite;
+}
+
+@keyframes drift-loading-turn {
+	to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.drift-loading { animation: none; }
+}

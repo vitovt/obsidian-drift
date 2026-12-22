@@ -18,7 +18,22 @@ export function reviewBar(container: HTMLElement, current: ViewMode, parent: Vie
 			button.addClass("drift-back");
 			setTooltip(button, "Return to " + mode.toLowerCase() + " (Esc)");
 		}
-		button.addEventListener("click", () => { if (mode !== current) choose(mode); });
+		button.addEventListener("click", () => {
+			if (mode === current || links.hasAttribute("aria-busy")) return;
+			if (mode !== "Continuous") { choose(mode); return; }
+			links.setAttribute("aria-busy", "true");
+			button.setAttribute("aria-busy", "true");
+			const spinner = button.createSpan({cls: "drift-loading", attr: {role: "status", "aria-label": "Loading comparisons"}});
+			// Give the compositor a frame to paint the spinner before constructing the editors.
+			bar.win.requestAnimationFrame(() => bar.win.requestAnimationFrame(() => {
+				try { if (bar.isConnected) choose(mode); }
+				finally {
+					spinner.remove();
+					button.removeAttribute("aria-busy");
+					links.removeAttribute("aria-busy");
+				}
+			}));
+		});
 	}
 	return bar;
 }

@@ -29,7 +29,13 @@ describe("Quick review", () => {
     await $("button=Review 1 remaining").click();
     expect(await $(".diff-view-filepath").getText()).toBe("draft.md");
     await $("button=Overview").click();
-    await $("button=Continuous").click();
+    expect(await browser.execute(() => {
+      const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="Continuous"]')!;
+      button.click();
+      return button.getAttribute("aria-busy") === "true" && !!button.querySelector(".drift-loading");
+    })).toBe(true);
+    await $(".diff-view-toolbar").waitForDisplayed();
+    expect(await $(".drift-loading").isExisting()).toBe(false);
     await $('[aria-label="Collapse all files"]').click();
     await browser.saveScreenshot("/tmp/drift-compact.png");
     await $('[aria-label="More actions for changed.md"]').click();
@@ -37,7 +43,13 @@ describe("Quick review", () => {
     await $(".modal").$("button=Cancel").click();
     expect(await ObsidianApp.readFileFromVault("changed.md")).toBe("current");
     await $("button=Review 1 remaining").click();
-    await $("button=Continuous").click();
+    expect(await browser.execute(() => {
+      const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="Continuous"]')!;
+      button.click();
+      return button.getAttribute("aria-busy") === "true" && !!button.querySelector(".drift-loading");
+    })).toBe(true);
+    await $(".diff-view-toolbar").waitForDisplayed();
+    expect(await $(".drift-loading").isExisting()).toBe(false);
     expect((await $$(".diff-view-section-header.is-expanded")).length).toBe(0);
     await $("button=Keep 4 ready").click();
     await ObsidianApp.waitForDiffSectionCount(1);

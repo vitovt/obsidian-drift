@@ -301,7 +301,8 @@ export class DiffView extends ItemView {
 		section.rejectButton?.toggle(!unchanged);
 		this.updateFileActions(path, section);
 		section.reviewControls?.update(diff.conflicted, diff.missing, diff.deleted);
-		this.updateBulkCounts();
+		// During initial layout, count the whole queue once after all headers exist.
+		if (this.reviewNavigation) this.updateBulkCounts();
 	}
 
 	private updateFileActions(path: string, section: FileSection): void {
@@ -583,6 +584,7 @@ export class DiffView extends ItemView {
 			}
 			this.setExpanded(path, section, focusedMode || section.expanded);
 		}
+		this.updateBulkCounts();
 		const active = this.activePath;
 		const displayed = focusedMode && active ? new Map([[active, this.sections.get(active)!]]) : this.sections;
 		this.reviewNavigation = this.addChild(new ReviewNavigation(scrollArea, displayed, path => {
