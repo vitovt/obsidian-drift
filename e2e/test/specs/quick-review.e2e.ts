@@ -28,7 +28,7 @@ describe("Quick review", () => {
     await browser.saveScreenshot("/tmp/drift-overview7.png");
     await $("button=Review 1 remaining").click();
     expect(await $(".diff-view-filepath").getText()).toBe("draft.md");
-    await $("button=Back to overview").click();
+    await $("button=Overview").click();
     await $("button=Continuous").click();
     await $('[aria-label="Collapse all files"]').click();
     await browser.saveScreenshot("/tmp/drift-compact.png");
@@ -37,7 +37,7 @@ describe("Quick review", () => {
     await $(".modal").$("button=Cancel").click();
     expect(await ObsidianApp.readFileFromVault("changed.md")).toBe("current");
     await $("button=Review 1 remaining").click();
-    await $("button=Back to continuous").click();
+    await $("button=Continuous").click();
     expect((await $$(".diff-view-section-header.is-expanded")).length).toBe(0);
     await $("button=Keep 4 ready").click();
     await ObsidianApp.waitForDiffSectionCount(1);

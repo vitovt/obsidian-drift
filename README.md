@@ -270,3 +270,5 @@ Use the context selector in the Continuous summary row or beside the display con
 Select an unchanged-line count in either pane to expand that gap on both sides. Select it again to fold it. The display choice and last custom count persist across reloads. Changing the context leaves the draft, undo history, and export context untouched.
 
 Restoring a block refolds the unchanged text. Undo makes the changed block visible again. Gaps you opened manually stay open while editing. If no differences remain, the full comparison stays readable.
+
+The mode buttons stay at the top in all views. Review opens the current filtered list. File navigation stays on the left and change navigation on the right. Continuous places bulk restore and export in **More bulk actions** (…).

@@ -26,12 +26,11 @@ export class ReviewNavigation extends Component {
 
 	constructor(private area: HTMLElement, private sections: Map<string, Section>,
 		private expand: (path: string) => void,
-		choose: (mode: "Overview" | "Review") => void,
 		private focus?: {index: number; count: number; go: (index: number) => void}) {
 		super();
 		const frame = area.parentElement!;
 		const bar = frame.parentElement!.createDiv({cls: "diff-review-navigation"});
-		frame.before(bar);
+		frame.parentElement!.querySelector(".drift-review-bar")?.after(bar);
 		this.scrollbar = this.addChild(new ChangeScrollbar(area, sections, () => this.refresh()));
 		const button = (label: string, icon: string, action: () => void) => {
 			const el = bar.createEl("button", {cls: "clickable-icon", attr: {"aria-label": label}});
@@ -40,24 +39,16 @@ export class ReviewNavigation extends Component {
 			this.registerDomEvent(el, "click", action);
 			return el;
 		};
-		if (!focus) {
-			for (const [mode, icon] of [["Overview", "list-tree"], ["Review", "scan-text"]] as const) {
-				const link = bar.createEl("button", {cls: "diff-view-btn drift-view-link", attr: {"aria-label": mode}});
-				setIcon(link.createSpan(), icon);
-				link.createSpan({text: mode, cls: "drift-link-text"});
-				setTooltip(link, mode);
-				this.registerDomEvent(link, "click", () => choose(mode));
-			}
-		}
 		this.previousFile = button("Previous file", "chevron-left", () => this.move(-1));
 		this.fileCount = bar.createSpan({cls: "drift-counter"});
 		this.nextFile = button("Next file", "chevron-right", () => this.move(1));
-		if (focus) {
+		{
 			const skip = bar.createEl("button", {cls: "diff-view-btn", text: "Skip"});
-			skip.disabled = focus.count < 2;
+			skip.disabled = (focus?.count ?? sections.size) < 2;
 			this.registerDomEvent(skip, "click", () => this.skip());
 		}
 		this.previousChange = button("Previous change", "arrow-up", () => this.jump(-1));
+		this.previousChange.addClass("drift-first-change");
 		this.changeCount = bar.createSpan({cls: "drift-counter"});
 		this.nextChange = button("Next change", "arrow-down", () => this.jump(1));
 		button("Top of file", "arrow-up-to-line", () => this.edge(false));

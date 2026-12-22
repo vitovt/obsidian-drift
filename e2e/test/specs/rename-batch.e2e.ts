@@ -42,7 +42,7 @@ describe('Batch rename decisions', () => {
     await ObsidianApp.createNoteViaApi('second.md', current);
     await seed();
     expect(await $('button=Keep selected (0)').isEnabled()).toBe(false);
-    expect(await $('.diff-view-review-status').getText()).toContain('Keep/Restore and export');
+    expect(await $('.diff-view-bulk-counts').getAttribute('title')).toContain('Keep/Restore and export');
     await $('.diff-view-batch-renames').click();
     let modal = $('.diff-rename-batch-modal');
     await modal.waitForDisplayed();

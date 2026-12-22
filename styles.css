@@ -650,34 +650,31 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.drift-review-bar .drift-back {
+.drift-modes {
+	display: flex;
+	gap: 5px;
 	margin-inline-end: auto;
 }
 
-.diff-view-container :is(.drift-back, .drift-view-link) {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
+.drift-modes button[aria-pressed="true"] {
+	border: 1px solid currentColor;
+	box-shadow: inset 0 -3px currentColor;
+	font-weight: 750;
+	color: var(--text-normal);
 }
 
-.diff-view-container :is(.drift-back, .drift-view-link) svg {
-	display: block;
-	width: 15px;
-	height: 15px;
+.diff-view-container .diff-review-navigation {
+	justify-content: flex-start;
+	padding-inline: 12px;
 }
 
-.diff-review-navigation {
-	container-type: inline-size;
+.diff-review-navigation .drift-first-change {
+	margin-inline-start: auto;
 }
 
-@container (max-width: 530px) {
-	.diff-review-navigation .drift-link-text {
-		display: none;
-	}
-
-	.diff-review-navigation .drift-view-link {
-		padding-inline: 5px;
-	}
+.diff-view-toolbar .drift-review-summary {
+	flex: 1 1 auto;
+	justify-content: flex-end;
 }
 
 .drift-review-bar .clickable-icon[aria-pressed="true"] {

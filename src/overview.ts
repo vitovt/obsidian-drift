@@ -11,7 +11,6 @@ interface Row {
 }
 
 interface Actions {
-	continuous(): void;
 	open(path: string, queue: string[]): void;
 	keep: RequestKeep;
 	batch(paths: string[], unchangedOnly: boolean): void;
@@ -60,7 +59,7 @@ export class Overview {
 	private collapsed = new Set<string>();
 	private scroll = 0;
 	private counts = new WeakMap<PendingDiff, Counts>();
-	private paths: string[] = [];
+	paths: string[] = [];
 	private versions = new WeakMap<PendingDiff, readonly unknown[]>();
 
 	private version(diff: PendingDiff): readonly unknown[] {
@@ -95,9 +94,8 @@ export class Overview {
 		if (counts.removed) stats.createSpan({cls: "drift-removed", text: `−${counts.removed}`});
 	}
 
-	render(container: HTMLElement, sections: Map<string, Row>, actions: Actions): void {
-		const tools = container.createDiv({cls: "drift-overview-tools"});
-		tools.createEl("strong", {text: "Overview"});
+	render(container: HTMLElement, tools: HTMLElement, sections: Map<string, Row>, actions: Actions): void {
+		tools.addClass("drift-overview-tools");
 		const search = tools.createEl("input", {type: "search", placeholder: "Find a file or folder", attr: {"aria-label": "Filter reviews"}});
 		search.value = this.query;
 		const filter = tools.createEl("select", {attr: {"aria-label": "Change type"}});
@@ -110,8 +108,6 @@ export class Overview {
 		}
 		filter.value = this.filter;
 		const reset = tools.createEl("button", {text: "Clear filters", cls: "diff-view-btn"});
-		const continuous = tools.createEl("button", {text: "Continuous", cls: "diff-view-btn"});
-		continuous.addEventListener("click", () => actions.continuous());
 		const bulk = container.createDiv({cls: "drift-bulk"});
 		const list = container.createDiv({cls: "drift-overview-list"});
 		list.addEventListener("scroll", () => { this.scroll = list.scrollTop; });

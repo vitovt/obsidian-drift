@@ -8,12 +8,18 @@ export function initialMode(preference: string, count: number): ViewMode {
 	return modes.find(mode => mode === preference) ?? (count >= 5 ? "Overview" : "Continuous");
 }
 
-export function reviewBar(container: HTMLElement, parent: "Overview" | "Continuous", back: () => void) {
+export function reviewBar(container: HTMLElement, current: ViewMode, parent: ViewMode, choose: (mode: ViewMode) => void) {
 	const bar = container.createDiv({cls: "drift-review-bar"});
-	const button = bar.createEl("button", {cls: "diff-view-btn drift-back"});
-	setIcon(button.createSpan(), "arrow-left");
-	button.createSpan({text: parent === "Overview" ? "Back to overview" : "Back to continuous"});
-	button.addEventListener("click", back);
+	const links = bar.createDiv({cls: "drift-modes", attr: {role: "group", "aria-label": "Review mode"}});
+	for (const mode of modes) {
+		const button = links.createEl("button", {cls: "diff-view-btn drift-view-link", text: mode,
+			attr: {"aria-label": mode, "aria-pressed": String(mode === current)}});
+		if (current === "Review" && mode === parent) {
+			button.addClass("drift-back");
+			setTooltip(button, "Return to " + mode.toLowerCase() + " (Esc)");
+		}
+		button.addEventListener("click", () => { if (mode !== current) choose(mode); });
+	}
 	return bar;
 }
 
@@ -24,6 +30,7 @@ export function reviewDisplay(bar: HTMLElement, settings: Record<DiffDisplaySett
 		["wordLevelHighlighting", "whole-word", "Word-level highlighting"],
 	] as const) {
 		const button = bar.createEl("button", {cls: "clickable-icon", attr: {"aria-label": label, "aria-pressed": String(settings[key])}});
+		button.dataset.driftSetting = key;
 		setIcon(button, icon);
 		setTooltip(button, label);
 		button.addEventListener("click", () => {

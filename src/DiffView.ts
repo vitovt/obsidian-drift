@@ -159,7 +159,9 @@ export class DiffView extends ItemView {
 		this.context = this.settings.reviewContextLines;
 		const restore = contextChanged ? this.reviewNavigation?.rememberChange() : undefined;
 		if (contextChanged && this.contextControl) updateContextSelect(this.contextControl, this.settings);
-		this.toolbar?.setDisplaySettings(this.settings);
+		this.contentEl?.querySelectorAll<HTMLElement>("[data-drift-setting]").forEach(button => {
+			button.setAttribute("aria-pressed", String(this.settings[button.dataset.driftSetting as DiffDisplaySetting]));
+		});
 		this.updateContrast();
 		const algorithmChanged = this.wordLevelHighlighting !== this.settings.wordLevelHighlighting;
 		this.wordLevelHighlighting = this.settings.wordLevelHighlighting;
@@ -427,14 +429,15 @@ export class DiffView extends ItemView {
 		}
 
 		if (this.mode === "Review" && this.queue && !this.queue.some(path => this.sections.has(path))) {
-			this.mode = "Overview";
+			this.mode = this.reviewParent;
+			this.queue = undefined;
 			container.removeClass("drift-focused");
 		}
+		const bar = reviewBar(container, this.mode, this.reviewParent, mode => this.switchMode(mode));
 		if (this.mode === "Overview") {
 			for (const section of this.sections.values()) this.releaseSection(section);
-			this.overview.render(container, this.sections, {
+			this.overview.render(container, bar, this.sections, {
 				open: (path, queue) => { this.queue = queue; this.focusFile(path); },
-				continuous: () => this.switchMode("Continuous"),
 				keep: (paths, scope) => this.requestKeep?.(paths, scope),
 				batch: (paths, unchangedOnly) => { void this.handleAcceptAll(paths, unchangedOnly); },
 				accept: path => { void this.handleAccept(path, false, false); },
@@ -448,10 +451,9 @@ export class DiffView extends ItemView {
 		}
 		const focusedMode = this.mode === "Review";
 		const paths = this.queue?.filter(path => this.sections.has(path)) ?? [...this.sections.keys()];
+		this.contextControl = contextSelect(bar, this.app, this.settings, () => this.saveDisplay());
+		reviewDisplay(bar, this.settings, key => this.toggleDisplaySetting(key));
 		if (focusedMode) {
-			const bar = reviewBar(container, this.reviewParent, () => this.switchMode(this.reviewParent));
-			this.contextControl = contextSelect(bar, this.app, this.settings, () => this.saveDisplay());
-			reviewDisplay(bar, this.settings, key => this.toggleDisplaySetting(key));
 			if (!this.activePath || !paths.includes(this.activePath)) this.activePath = paths[0];
 		} else this.renderToolbar(container);
 		const frame = container.createDiv({cls: "drift-scroll-frame"});
@@ -559,7 +561,7 @@ export class DiffView extends ItemView {
 		this.reviewNavigation = this.addChild(new ReviewNavigation(scrollArea, displayed, path => {
 			const section = this.sections.get(path);
 			if (section) this.setExpanded(path, section, true);
-		}, mode => this.switchMode(mode), focusedMode && active ? {
+		}, focusedMode && active ? {
 			index: paths.indexOf(active), count: paths.length,
 			go: index => { if (paths[index]) this.focusFile(paths[index]); },
 		} : undefined));
@@ -588,6 +590,14 @@ export class DiffView extends ItemView {
 	}
 
 	private switchMode(mode: ViewMode): void {
+		if (mode === "Review" && this.mode === "Overview") {
+			const paths = this.overview.paths;
+			const path = this.activePath && paths.includes(this.activePath) ? this.activePath : paths[0];
+			if (!path) { new Notice("No matching reviews."); return; }
+			this.queue = paths;
+			this.focusFile(path);
+			return;
+		}
 		this.rememberContinuous();
 		if (mode === "Continuous") for (const [path, section] of this.sections) section.expanded = !this.collapsed.has(path) && !noContentChanges(section.diff);
 		if (mode === "Review") this.reviewParent = "Continuous";
@@ -624,7 +634,7 @@ export class DiffView extends ItemView {
 					if (section.checkbox) section.checkbox.checked = selectAll;
 				}
 				this.updateBulkCounts();
-			}, {settings: this.settings, toggle: key => this.toggleDisplaySetting(key)}, this.batchRename && {
+			}, this.batchRename && {
 				confirm: () => this.openRenameBatch("confirm"), separate: () => this.openRenameBatch("separate"),
 			}, () => new ReviewFolderPicker(this.app, this.sections.keys(), folder => {
 				this.selectionAnchor = undefined;
@@ -637,7 +647,6 @@ export class DiffView extends ItemView {
 				const entries = this.bulkEntries();
 				this.requestKeep?.(entries.map(([path]) => path), entries.some(([, section]) => section.selected) ? "Selected reviews" : "All pending reviews");
 			}));
-		this.contextControl = contextSelect(this.toolbar.summary, this.app, this.settings, () => this.saveDisplay());
 		this.updateExportAvailability();
 
 		this.omissionStatus = container.createDiv({cls: "diff-view-review-status", attr: {"aria-live": "polite"}});
@@ -649,10 +658,9 @@ export class DiffView extends ItemView {
 	}
 
 	private updateOmissions(): void {
-		const uncertain = [...this.sections.values()].filter(({diff}) => unresolvedRename(diff)).length;
 		const matching = this.matchingStatus?.() ?? "";
-		this.omissionStatus?.setText([uncertain ? `${uncertain} files awaiting rename decisions are excluded from standard Keep/Restore and export. Use Keep as is to close them together.` : "", matching].filter(Boolean).join(" "));
-		this.omissionStatus?.toggle(uncertain > 0 || !!matching);
+		this.omissionStatus?.setText(matching);
+		this.omissionStatus?.toggle(!!matching);
 	}
 
 	private setExpanded(path: string, section: FileSection, expanded: boolean): void {

@@ -33,7 +33,7 @@ describe("Review context", () => {
     expect(await visible("b")).toContain("Line 0");
     await $(".cm-merge-a .diff-view-fold-expanded").click();
     expect(await visible("b")).toEqual(["Replaced", "Updated"]);
-    await $('.diff-review-navigation [aria-label="Review"]').click();
+    await $('.drift-modes [aria-label="Review"]').click();
     expect(await context().getValue()).toBe("0");
     await select("full");
     expect((await $$(".diff-view-fold-widget")).length).toBe(0);

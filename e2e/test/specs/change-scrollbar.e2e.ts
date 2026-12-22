@@ -39,7 +39,7 @@ describe("Diff overview scrollbar", () => {
   });
 
   it("tracks the focused file, scrolling, draft edits and mode changes", async () => {
-    await $('.diff-review-navigation [aria-label="Review"]').click();
+    await $('.drift-modes [aria-label="Review"]').click();
     await browser.waitUntil(async () => (await $$(".drift-change-mark")).length === 3);
     await $(".drift-change-mark.is-modified").click();
     await browser.waitUntil(async () => (await $(".diff-review-navigation").getText()).includes("Change 3 / 3"));
@@ -62,7 +62,7 @@ describe("Diff overview scrollbar", () => {
     await $(".drift-back").click();
     await $('[aria-label="Collapse all files"]').click();
     await $(".drift-change-track").waitForDisplayed({reverse: true});
-    await $('.diff-review-navigation [aria-label="Overview"]').click();
+    await $('.drift-modes [aria-label="Overview"]').click();
     expect(await $(".drift-change-track").isExisting()).toBe(false);
   });
 });
