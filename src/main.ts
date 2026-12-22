@@ -45,6 +45,11 @@ function getCmEditor(mdView: MarkdownView): EditorView | undefined {
 	return undefined;
 }
 
+// Obsidian does not await onunload. A replacement bundle shares this vault
+// object and must wait until the old index and its records are consistent.
+const finalSave = Symbol.for("drift.finalSave");
+type ReloadVault = App["vault"] & {[finalSave]?: Promise<void>};
+
 export default class ExternalDiffPlugin extends Plugin {
 	settings: ExternalDiffSettings;
 	private manualEvents = manualEditorEvents(DEFAULT_SETTINGS.manualEditorEvents);
@@ -202,10 +207,15 @@ export default class ExternalDiffPlugin extends Plugin {
 		this.disposed = true;
 		this.typingContents.clear();
 		this.creationQueue.dispose();
-		void this.saveState();
+		const vault = this.app.vault as ReloadVault;
+		const saving = vault[finalSave] = this.saveState();
+		void saving.finally(() => {
+			if (vault[finalSave] === saving) delete vault[finalSave];
+		});
 	}
 
 	async loadSettings() {
+		await (this.app.vault as ReloadVault)[finalSave];
 		this.persistence = new StatePersistence(this.app.vault.adapter,
 			`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/state`,
 			data => this.saveData(data), (event, details) => this.debugLog.write(event, details));

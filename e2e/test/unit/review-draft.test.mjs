@@ -1381,6 +1381,7 @@ test('continuous edits defer full-state persistence until five seconds idle', as
 
 test('unload flushes pending drafts and cancels the idle timer', async t => {
   const {plugin, writes, advance} = persistenceFixture(t);
+  plugin.app = {vault: {}};
   plugin.pendingDiffs.set('note.md', {oldContent: 'old', newContent: 'new', draftContent: 'draft'});
   plugin.persistState();
   plugin.onunload();
@@ -2343,4 +2344,22 @@ test('folder rules distinguish lifecycle events and protect existing reviews', (
   lifecycle.rename(new TFile('Bot/c.md'), 'Bot/b.md');
   assert.equal(reviews.get('Bot/c.md').originalPath, 'Bot/b.md');
   lifecycle.dispose();
+});
+
+test('a reload waits for the outgoing save before reading its state index', async () => {
+  const {plugin} = setup();
+  const next = new Plugin();
+  next.app = plugin.app;
+  let finish, read = false;
+  plugin.saveState = () => new Promise(resolve => { finish = resolve; });
+  next.loadData = async () => { read = true; return {}; };
+  next.manifest = {dir: 'drift'};
+  next.app.vault.adapter = {exists: async () => false};
+  plugin.onunload();
+  const loading = next.loadSettings();
+  await Promise.resolve();
+  assert.equal(read, false);
+  finish();
+  await loading;
+  assert.equal(read, true);
 });
