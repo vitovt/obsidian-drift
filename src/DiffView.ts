@@ -1,3 +1,4 @@
+import type {RecordKeep} from "./undoKeep";
 import {App, Scope, Modal, Setting, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
 import {Change, MergeView} from "@codemirror/merge";
 import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
@@ -131,7 +132,7 @@ export class DiffView extends ItemView {
 	constructor(leaf: WorkspaceLeaf, private settings: ExternalDiffSettings, private matchingStatus: () => string = () => "",
 		private saveDisplaySettings: () => Promise<void> = () => Promise.resolve(),
 		private batchRename?: (paths: string[], action: BatchRenameAction) => void,
-		private requestKeep?: RequestKeep) {
+		private requestKeep?: RequestKeep, private recordKeep?: RecordKeep) {
 		super(leaf);
 		this.wordLevelHighlighting = settings.wordLevelHighlighting;
 		this.scope = new Scope(this.app.scope);
@@ -725,7 +726,7 @@ export class DiffView extends ItemView {
 	}
 
 	/** Accept current state of editor B (includes any partial chunk reverts). */
-	private async handleAccept(path: string, saveResult = false, advance = true): Promise<void> {
+	private async handleAccept(path: string, saveResult = false, advance = true, record = this.recordKeep): Promise<void> {
 		const section = this.sections.get(path);
 		if (!section || this.applying.has(path) || unresolvedRename(section.diff)) return;
 		if (section.diff.deleted && !saveResult) {
@@ -733,7 +734,7 @@ export class DiffView extends ItemView {
 				new DiscardDraftModal(this.app, () => { void this.keepDeletion(path, section, advance); }).open();
 				return;
 			}
-			await this.keepDeletion(path, section, advance);
+			await this.keepDeletion(path, section, advance, record);
 			return;
 		}
 		const content = section.mergeView
@@ -741,15 +742,20 @@ export class DiffView extends ItemView {
 			: section.diff.draftContent;
 		this.applying.add(path);
 		try {
+			const kept = this.recordKeep && !section.diff.missing && !section.diff.deleted && content === section.diff.newContent &&
+				this.app.vault.getAbstractFileByPath(path) instanceof TFile;
 			const completed = noContentChanges(section.diff) ? await section.diff.onCloseUnchanged?.() : await section.diff.onAccept(content);
+			if (completed && kept) record?.([section.diff]);
 			if (completed && this.sections.get(path) === section) this.removeFile(path, advance);
 		} finally {
 			this.applying.delete(path);
 		}
 	}
 
-	private async keepDeletion(path: string, section: FileSection, advance = true): Promise<void> {
-		if (await section.diff.onKeepDeletion() && this.sections.get(path) === section) this.removeFile(path, advance);
+	private async keepDeletion(path: string, section: FileSection, advance = true, record = this.recordKeep): Promise<void> {
+		if (!await section.diff.onKeepDeletion()) return;
+		if (section.diff.deleted) record?.([section.diff]);
+		if (this.sections.get(path) === section) this.removeFile(path, advance);
 	}
 
 	/** Reject changes for a file. */
@@ -801,11 +807,13 @@ export class DiffView extends ItemView {
 	/** Accept all files and close the diff view. */
 	private async handleAcceptAll(): Promise<void> {
 		let skipped = 0;
+		const kept: PendingDiff[] = [];
 		for (const [path, section] of this.bulkEntries()) {
 			if (this.sections.get(path) !== section) { skipped++; continue; }
 			if (unresolvedRename(section.diff) || section.diff.draftContent !== section.diff.newContent || section.diff.missing && !section.diff.deleted || section.diff.conflicted) { skipped++; continue; }
-			await this.handleAccept(path, false, false);
+			await this.handleAccept(path, false, false, reviews => kept.push(...reviews));
 		}
+		this.recordKeep?.(kept);
 		new Notice(`Keep current finished. ${skipped} drafts, missing files, or unresolved reviews skipped; ${this.sections.size} reviews remain open.`);
 	}
 

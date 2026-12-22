@@ -1,3 +1,4 @@
+import {installKeepUndo, type RecordKeep} from "./undoKeep";
 import {isIgnored} from "./ignoreList";
 import {App, MarkdownView, Modal, Notice, Plugin, Setting, TAbstractFile, TFile} from "obsidian";
 import {EditorView, ViewUpdate} from "@codemirror/view";
@@ -78,6 +79,7 @@ export default class ExternalDiffPlugin extends Plugin {
 	private baselineReady = false;
 	private internalOperations: InternalOperations;
 	private restoringPath: string | null = null;
+	private recordKeep: RecordKeep;
 	private reviewOperations?: ReviewOperations;
 	private creationQueue = new CreationQueue((file, internal) => this.handleCreate(file, internal, true));
 
@@ -102,10 +104,18 @@ export default class ExternalDiffPlugin extends Plugin {
 		if (this.settings.debug) this.startDebugMonitoring();
 		this.debugLog.write("plugin.loaded");
 
+		this.recordKeep = installKeepUndo(this, this.pendingDiffs, this.baselines, path => this.applying.has(path),
+			(path, before, after) => this.makeDiffCallbacks(path, before, after), async () => {
+				this.renameMatcher.schedule();
+				this.persistState();
+				const view = await this.openDiffTab();
+				view.syncFiles(this.pendingDiffs);
+			});
+
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
 			() => this.renameMatcher?.status ?? "", () => this.saveSettings(),
 			(paths, action) => new RenameBatchModal(this.app, this.app.vault, this.pendingDiffs, this.renameMatcher, paths, action).open(),
-			(paths, scope) => this.keepAsIs(paths, scope)));
+			(paths, scope) => this.keepAsIs(paths, scope), this.recordKeep));
 		this.registerView(EXPORT_TEXT_VIEW, leaf => new ExportTextView(leaf));
 
 		const syncEditors = () => this.programmaticEdits.sync(
@@ -703,7 +713,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		new KeepAsIsModal(this.app, {
 			vault: this.app.vault, reviews: this.pendingDiffs, baselines: this.baselines,
 			active: () => !this.disposed && this.baselineReady,
-			busy: path => this.applying.has(path),
+			busy: path => this.applying.has(path), recordKeep: this.recordKeep,
 			changed: () => {
 				this.renameMatcher.schedule();
 				void this.saveState();

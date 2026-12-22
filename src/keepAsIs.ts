@@ -9,6 +9,7 @@ export interface KeepHost {
 	baselines: Map<string, string>;
 	busy(path: string): boolean;
 	active(): boolean;
+	recordKeep?(reviews: PendingDiff[]): void;
 	changed(): void;
 }
 
@@ -122,7 +123,7 @@ export async function applyKeep(host: KeepHost, groups: KeepGroup[], includeExtr
 	}
 	if (!host.active()) return 0;
 	const graph = connections(host.reviews);
-	let closed = 0;
+	const closed: PendingDiff[] = [];
 	for (const group of checked) {
 		const members = new Set(group.files.map(item => item.path));
 		if (group.files.some(item => !item.current() ||
@@ -131,12 +132,13 @@ export async function applyKeep(host: KeepHost, groups: KeepGroup[], includeExtr
 			if (absent) host.baselines.delete(path);
 			else host.baselines.set(path, review.newContent);
 			host.reviews.delete(path);
-			closed++;
+			closed.push(review);
 		}
 	}
-	if (closed) {
+	if (closed.length) {
+		host.recordKeep?.(closed);
 		rebuildRenameSources(host.reviews);
 		host.changed();
 	}
-	return closed;
+	return closed.length;
 }

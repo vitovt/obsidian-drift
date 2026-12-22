@@ -226,3 +226,7 @@ Choose **Settings → Drift → Review display → Default view** to start in a 
 With Drift active in Review or Continuous, use **J / K** for next / previous file, **N / P** for next / previous change, and **S** to skip without accepting and wrap at the end. **Esc** returns from Review to the view you came from. Click the navigation bar to leave the editor before using letter shortcuts. Disable these keys in **Settings → Drift → Review display → Review shortcuts**.
 
 On an expanded file, **A** keeps the current version and advances. **Ctrl+Enter** (or **Cmd+Enter**) saves an edited result, including from the editor. **R** asks before restoring the original or trashing a new file. Linked reviews open a preview with **A**. For deletions, missing files, conflicts and saved drafts, use the explicit file actions.
+
+### Undo a keep
+
+For 60 seconds after a manual keep, select **Undo keep** in the status bar or run **Drift: Undo last keep**. The latest single or bulk keep can be reopened even after the tab closes. Drift checks the entire batch and leaves it closed if a file has changed or a new review overlaps it. Undo reopens comparisons without writing notes. It expires on reload and does not reverse saves, restorations or trash operations.
