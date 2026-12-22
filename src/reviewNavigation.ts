@@ -72,6 +72,16 @@ export class ReviewNavigation extends Component {
 		this.refresh();
 	}
 
+	/** The same pixel offset may be in a different file after refolding. */
+	rememberChange(): (() => void) | undefined {
+		const {section, change} = this.state();
+		if (!section || !this.area.scrollTop) return;
+		return () => {
+			if (change >= 0) revealChange(this.area, section, change);
+			else if (section.header?.parentElement) alignSection(this.area, section.header.parentElement);
+		};
+	}
+
 	currentPath(): string | undefined {
 		return [...this.sections.keys()][this.state().file];
 	}

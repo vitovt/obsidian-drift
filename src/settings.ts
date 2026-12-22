@@ -1,3 +1,4 @@
+import {contextSelect, type ReviewContext} from "./reviewContext";
 import {policySettings} from "./folderPolicyUI";
 import type {FolderRule} from "./folderPolicies";
 import {reviewKeys} from "./reviewKeys";
@@ -33,6 +34,8 @@ export interface ExternalDiffSettings {
 	focusDiffOnChange: boolean;
 	reviewShortcuts: boolean;
 	defaultView: ViewMode | "Automatic";
+	reviewContextLines: ReviewContext;
+	customReviewContext?: number;
 	wordWrap: boolean;
 	wordLevelHighlighting: boolean;
 	contrastChangedText: boolean;
@@ -61,6 +64,7 @@ export const DEFAULT_SETTINGS: ExternalDiffSettings = {
 	focusDiffOnChange: false,
 	reviewShortcuts: true,
 	defaultView: "Automatic",
+	reviewContextLines: 2,
 	wordWrap: false,
 	wordLevelHighlighting: false,
 	contrastChangedText: false,
@@ -217,6 +221,9 @@ export class ExternalDiffSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					}
 				}));
+		const context = new Setting(display).setName("Review context lines")
+			.setDesc("Show only changed blocks, include unchanged lines on each side, or show the full file. Export settings are independent.");
+		contextSelect(context.controlEl, this.app, this.plugin.settings, () => { void this.plugin.saveSettings(); });
 		new Setting(display)
 			.setName("Review shortcuts")
 			.setDesc(Object.entries(reviewKeys).map(([key, action]) => `${key.toUpperCase()} — ${action}`).join(" · "))

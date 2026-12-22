@@ -1,3 +1,4 @@
+import {contextSelect, updateContextSelect, type ReviewContext} from "./reviewContext";
 import type {RecordKeep} from "./undoKeep";
 import {App, Scope, Modal, Setting, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
 import {Change, MergeView} from "@codemirror/merge";
@@ -124,6 +125,8 @@ export class DiffView extends ItemView {
 	private lineWrapping = new Compartment();
 	private wordLevelHighlighting: boolean;
 	private reviewNavigation?: ReviewNavigation;
+	private contextControl?: HTMLSelectElement;
+	private context: ReviewContext;
 	private toolbar: DiffToolbar | null = null;
 	private applying = new Set<string>();
 	private selectionAnchor?: FileSection;
@@ -134,6 +137,7 @@ export class DiffView extends ItemView {
 		private batchRename?: (paths: string[], action: BatchRenameAction) => void,
 		private requestKeep?: RequestKeep, private recordKeep?: RecordKeep) {
 		super(leaf);
+		this.context = settings.reviewContextLines;
 		this.wordLevelHighlighting = settings.wordLevelHighlighting;
 		this.scope = new Scope(this.app.scope);
 		this.scope.register(["Mod"], "Enter", event => {
@@ -148,6 +152,10 @@ export class DiffView extends ItemView {
 
 	/** Rebuild diffs only when the algorithm changes; preserve current content. */
 	updateSettings(): void {
+		const contextChanged = this.context !== this.settings.reviewContextLines;
+		this.context = this.settings.reviewContextLines;
+		const restore = contextChanged ? this.reviewNavigation?.rememberChange() : undefined;
+		if (contextChanged && this.contextControl) updateContextSelect(this.contextControl, this.settings);
 		this.toolbar?.setDisplaySettings(this.settings);
 		this.updateContrast();
 		const algorithmChanged = this.wordLevelHighlighting !== this.settings.wordLevelHighlighting;
@@ -158,6 +166,7 @@ export class DiffView extends ItemView {
 				this.createMergeView(path, section);
 				continue;
 			}
+			if (contextChanged) this.applyContext(section.mergeView);
 			for (const editor of [section.mergeView.a, section.mergeView.b]) {
 				if (editor.lineWrapping === this.settings.wordWrap) continue;
 				editor.dispatch({
@@ -166,10 +175,16 @@ export class DiffView extends ItemView {
 			}
 			section.scrollbar?.refresh();
 		}
+		restore?.();
+		this.reviewNavigation?.refresh();
 	}
 
 	private toggleDisplaySetting(key: DiffDisplaySetting): void {
 		this.settings[key] = !this.settings[key];
+		this.saveDisplay();
+	}
+
+	private saveDisplay(): void {
 		this.updateSettings();
 		void this.saveDisplaySettings().catch(error => {
 			new Notice(error instanceof Error ? error.message : "Could not save display settings.");
@@ -367,6 +382,7 @@ export class DiffView extends ItemView {
 		if (this.toolbar) this.removeChild(this.toolbar);
 		this.omissionStatus = undefined;
 		this.toolbar = null;
+		this.contextControl = undefined;
 		this.reviewNavigation = undefined;
 		this.updateContrast();
 		const focused = this.containerEl.ownerDocument.activeElement as HTMLElement | null;
@@ -407,6 +423,7 @@ export class DiffView extends ItemView {
 		const paths = this.queue?.filter(path => this.sections.has(path)) ?? [...this.sections.keys()];
 		if (focusedMode) {
 			const bar = reviewBar(container, this.reviewParent, () => this.switchMode(this.reviewParent));
+			this.contextControl = contextSelect(bar, this.app, this.settings, () => this.saveDisplay());
 			reviewDisplay(bar, this.settings, key => this.toggleDisplaySetting(key));
 			if (!this.activePath || !paths.includes(this.activePath)) this.activePath = paths[0];
 		} else this.renderToolbar(container);
@@ -581,6 +598,7 @@ export class DiffView extends ItemView {
 				const entries = this.bulkEntries();
 				this.requestKeep?.(entries.map(([path]) => path), entries.some(([, section]) => section.selected) ? "Selected reviews" : "All pending reviews");
 			}));
+		this.contextControl = contextSelect(this.toolbar.summary, this.app, this.settings, () => this.saveDisplay());
 		this.updateExportAvailability();
 
 		this.omissionStatus = container.createDiv({cls: "diff-view-review-status", attr: {"aria-live": "polite"}});
@@ -705,13 +723,17 @@ export class DiffView extends ItemView {
 		section.scrollbar = this.addChild(new DiffScrollbar(section.mergeContainer,
 			section.mergeView, syncScrollEnabled, syncScroll));
 
-		// Compute unchanged ranges and dispatch initial folds
-		const chunks = section.mergeView.chunks;
-		const rangesA = computeUnchangedRanges(section.mergeView.a.state.doc, chunks, "a", 2);
-		const rangesB = computeUnchangedRanges(section.mergeView.b.state.doc, chunks, "b", 2);
-		section.mergeView.a.dispatch({effects: setFoldRanges.of(rangesA)});
-		section.mergeView.b.dispatch({effects: setFoldRanges.of(rangesB)});
+		this.applyContext(section.mergeView);
 		this.updateReviewStatus(path);
+	}
+
+	private applyContext(merge: MergeView): void {
+		for (const side of ["a", "b"] as const) {
+			const editor = merge[side];
+			const ranges = this.context === "full" ? [] :
+				computeUnchangedRanges(editor.state.doc, merge.chunks, side, this.context);
+			editor.dispatch({effects: setFoldRanges.of(ranges)});
+		}
 	}
 
 	private async openReviewedFile(path: string, section: FileSection): Promise<void> {

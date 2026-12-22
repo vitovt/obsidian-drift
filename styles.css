@@ -447,7 +447,10 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	background: var(--background-secondary);
 }
 
-.diff-view-bulk-counts {
+.drift-review-summary {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	grid-column: 1 / -1;
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
@@ -920,4 +923,41 @@ body:has(.diff-view-filepath:hover) .tooltip {
 .drift-change-mark:hover {
 	outline: 2px solid var(--text-normal);
 	z-index: 1;
+}
+
+.drift-review-summary .diff-view-bulk-counts {
+	flex: 1;
+}
+
+.drift-context-control {
+	position: relative;
+	display: inline-flex;
+}
+
+/* Retroma can suppress the native dropdown indicator. */
+.drift-context-control::after {
+	content: "";
+	position: absolute;
+	inset-inline-end: 10px;
+	top: 40%;
+	width: 6px;
+	height: 6px;
+	transform: rotate(45deg);
+	border-right: 2px solid var(--text-normal);
+	border-bottom: 2px solid var(--text-normal);
+	pointer-events: none;
+}
+
+.drift-context-control select.drift-context {
+	appearance: none;
+	background-image: none;
+	padding-inline-end: 26px;
+	min-width: 0;
+	max-width: 13em;
+	font-size: var(--font-ui-small);
+	height: 26px;
+}
+
+.drift-review-bar {
+	flex-wrap: wrap;
 }

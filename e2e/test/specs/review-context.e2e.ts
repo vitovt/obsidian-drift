@@ -1,0 +1,65 @@
+import ObsidianApp from "../pageobjects/ObsidianApp";
+
+const context = () => $(".drift-context");
+const select = async (value: string) => context().selectByAttribute("value", value);
+const visible = (side: string) => browser.execute(pane =>
+  [...document.querySelectorAll(".cm-merge-" + pane + " .cm-line")].map(el => el.textContent), side);
+
+describe("Review context", () => {
+  it("switches between exact context, changes only and the full comparison", async () => {
+    await browser.execute(async () => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      const path = "Context.md";
+      const before = Array.from({length: 17}, (_, i) => "Line " + i);
+      const after = [...before];
+      after[4] = "Replaced";
+      after[12] = "Updated";
+      const result = after.join("\n");
+      await plugin.app.vault.create(path, result);
+      plugin.baselines.set(path, result);
+      plugin.pendingDiffs.set(path, plugin.makeDiffCallbacks(path, before.join("\n"), result));
+      (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
+    });
+    await ObsidianApp.focusDiffTab();
+    expect(await context().getValue()).toBe("2");
+    expect(await visible("a")).toEqual([2,3,4,5,6,10,11,12,13,14].map(i => "Line " + i));
+    await select("0");
+    expect(await visible("a")).toEqual(["Line 4", "Line 12"]);
+    expect(await visible("b")).toEqual(["Replaced", "Updated"]);
+    await browser.saveScreenshot("/tmp/drift-changes-only.png");
+    await $(".cm-merge-b .diff-view-fold-widget").click();
+    expect(await visible("a")).toContain("Line 0");
+    expect(await visible("b")).toContain("Line 0");
+    await $(".cm-merge-a .diff-view-fold-expanded").click();
+    expect(await visible("b")).toEqual(["Replaced", "Updated"]);
+    await $('.diff-review-navigation [aria-label="Review"]').click();
+    expect(await context().getValue()).toBe("0");
+    await select("full");
+    expect((await $$(".diff-view-fold-widget")).length).toBe(0);
+    expect((await ObsidianApp.getMergeViewContent())!.b.split("\n")).toHaveLength(17);
+    await select("1");
+    expect(await visible("b")).toEqual(["Line 3", "Replaced", "Line 5", "Line 11", "Updated", "Line 13"]);
+    await browser.saveScreenshot("/tmp/drift-one-line.png");
+  });
+
+  it("remembers custom context across reloads without changing export settings", async () => {
+    await select("custom");
+    const input = $('[aria-label="Lines on each side"]');
+    await input.setValue("4");
+    await $("button=Apply").click();
+    expect(await context().getValue()).toBe("4");
+    await select("0");
+    await select("4");
+    await ObsidianApp.reloadPlugin();
+    await ObsidianApp.openDiffViewer();
+    await ObsidianApp.focusDiffTab();
+    expect(await context().getValue()).toBe("4");
+    await select("0");
+    expect(await visible("a")).toEqual(["Line 4", "Line 12"]);
+    expect(await browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      return app.plugins.plugins.drift.settings.exportContextLines;
+    })).toBe(3);
+  });
+});

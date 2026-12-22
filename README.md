@@ -252,3 +252,13 @@ Both paths must allow rename tracking for a move to be linked. Existing pending 
 In **Review** and **Continuous**, the right edge of a scrollable diff shows the visible portion as an outlined handle. Green **+** marks additions, red **−** marks removals and amber **±** marks replacements. Continuous includes all expanded files. Hover over a marker to see its file and change number. Select it to jump below the pinned header. Nearby changes share a marker that opens the first change. Use **Next change** for the others.
 
 Drag the handle, click the track, or use the mouse wheel to scroll. With the scrollbar focused using Tab, use the arrow keys, Page Up, Page Down, Home or End. The track does not add a toolbar row.
+
+### Review context lines
+
+Use the context selector in the Continuous summary row or beside the display controls in Review. **Settings → Drift → Review display → Review context lines** offers the same choices.
+
+- **Changes only** folds all unchanged lines outside the changed blocks.
+- **±2 lines** (default) includes two unchanged lines before and after each block. Choose another preset or **Custom…** for any non-negative whole number. Overlapping context is shown once.
+- **Full file** shows the entire comparison without folds.
+
+Select an unchanged-line count in either pane to expand that gap on both sides. Select it again to fold it. The display choice and last custom count persist across reloads. Changing the context leaves the draft, undo history, and export context untouched.

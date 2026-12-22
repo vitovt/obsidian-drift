@@ -228,6 +228,10 @@ export default class ExternalDiffPlugin extends Plugin {
 		this.settings.trackFileRenames = this.settings.trackFileDeletions = !!(this.settings.trackFileRenames || this.settings.trackFileDeletions);
 		try { formatExportFilename(this.settings.exportFilenameTemplate); }
 		catch { this.settings.exportFilenameTemplate = DEFAULT_SETTINGS.exportFilenameTemplate; }
+		if (this.settings.reviewContextLines !== "full" && !validContextLines(this.settings.reviewContextLines)) {
+			this.settings.reviewContextLines = DEFAULT_SETTINGS.reviewContextLines;
+		}
+		if (!validContextLines(this.settings.customReviewContext)) delete this.settings.customReviewContext;
 		if (!validContextLines(this.settings.exportContextLines)) this.settings.exportContextLines = 3;
 		this.restoredDiffs = data.pendingDiffs ?? [];
 		this.savedBaselines = data.baselines;

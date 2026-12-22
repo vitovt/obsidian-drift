@@ -8,6 +8,7 @@ export class DiffToolbar extends Component {
 	private keepAsIs: HTMLButtonElement;
 	private keepButton?: HTMLButtonElement;
 	private restoreButton?: HTMLButtonElement;
+	readonly summary: HTMLElement;
 	private counts: HTMLElement;
 	private exportButton: HTMLButtonElement;
 	private selectionButton: HTMLButtonElement;
@@ -71,7 +72,8 @@ export class DiffToolbar extends Component {
 			this.registerDomEvent(this.separateButton, "click", batch.separate);
 			this.setRenameCount(0);
 		}
-		this.counts = toolbar.createDiv({cls: "diff-view-bulk-counts", attr: {"aria-live": "polite"}});
+		this.summary = toolbar.createDiv({cls: "drift-review-summary"});
+		this.counts = this.summary.createDiv({cls: "diff-view-bulk-counts", attr: {"aria-live": "polite"}});
 		this.exportButton = actions.createEl("button", {cls: "diff-view-btn", text: "Export diff"});
 		this.registerDomEvent(this.exportButton, "click", exportDiff);
 	}
