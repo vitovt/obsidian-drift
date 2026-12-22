@@ -16,7 +16,7 @@ import {folderAction, inFolder, ReviewFolderPicker} from "./reviewFolders";
 import type {RequestKeep} from "./keepAsIsModal";
 import {ReviewNavigation} from "./reviewNavigation";
 import {Overview} from "./overview";
-import {initialMode, modeBar, reviewDisplay, type ViewMode} from "./viewModes";
+import {initialMode, reviewBar, reviewDisplay, type ViewMode} from "./viewModes";
 import {alignSection, rememberPosition, visibleIndex} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
 import {ReviewControls} from "./reviewControls";
@@ -113,6 +113,7 @@ export class DiffView extends ItemView {
 	private overview = new Overview();
 	private initializedMode = false;
 	private mode: ViewMode = "Continuous";
+	private reviewParent: "Overview" | "Continuous" = "Overview";
 	private activePath?: string;
 	private queue?: string[];
 	private collapsed = new Set<string>();
@@ -320,11 +321,11 @@ export class DiffView extends ItemView {
 			this.mode = "Overview";
 			container.removeClass("drift-focused");
 		}
-		const bar = modeBar(container, this.mode, mode => this.switchMode(mode));
 		if (this.mode === "Overview") {
 			for (const section of this.sections.values()) this.releaseSection(section);
 			this.overview.render(container, this.sections, {
 				open: (path, queue) => { this.queue = queue; this.focusFile(path); },
+				continuous: () => this.switchMode("Continuous"),
 				keep: (paths, scope) => this.requestKeep?.(paths, scope),
 				accept: path => { void this.handleAccept(path, false, false); },
 			});
@@ -338,6 +339,7 @@ export class DiffView extends ItemView {
 		const focusedMode = this.mode === "Review";
 		const paths = this.queue?.filter(path => this.sections.has(path)) ?? [...this.sections.keys()];
 		if (focusedMode) {
+			const bar = reviewBar(container, this.reviewParent, () => this.switchMode(this.reviewParent));
 			reviewDisplay(bar, this.settings, key => this.toggleDisplaySetting(key));
 			if (!this.activePath || !paths.includes(this.activePath)) this.activePath = paths[0];
 		} else this.renderToolbar(container);
@@ -442,7 +444,7 @@ export class DiffView extends ItemView {
 		this.reviewNavigation = this.addChild(new ReviewNavigation(scrollArea, displayed, path => {
 			const section = this.sections.get(path);
 			if (section) this.setExpanded(path, section, true);
-		}, focusedMode && active ? {
+		}, mode => this.switchMode(mode), focusedMode && active ? {
 			index: paths.indexOf(active), count: paths.length,
 			go: index => { if (paths[index]) this.focusFile(paths[index]); },
 		} : undefined));
@@ -461,13 +463,6 @@ export class DiffView extends ItemView {
 	}
 
 	private switchMode(mode: ViewMode): void {
-		if (this.mode === "Overview" && mode === "Review") {
-			const queue = this.overview.paths;
-			if (!queue.length) { new Notice("Clear the filters to review files."); return; }
-			this.queue = queue;
-			this.focusFile(this.activePath && queue.includes(this.activePath) ? this.activePath : queue[0]!);
-			return;
-		}
 		if (this.mode === "Continuous") {
 			const area = this.scrollArea;
 			this.continuousPosition = rememberPosition(area, this.sections);
@@ -475,12 +470,14 @@ export class DiffView extends ItemView {
 			if (area) this.activePath = [...this.sections.keys()][visibleIndex(area, [...this.sections.values()])];
 		}
 		if (mode === "Continuous") for (const [path, section] of this.sections) section.expanded = !this.collapsed.has(path) && !noContentChanges(section.diff);
+		if (mode === "Review") this.reviewParent = "Continuous";
 		this.mode = mode;
 		this.queue = undefined;
 		this.render(mode === "Continuous" ? this.continuousPosition : undefined);
 	}
 
 	private focusFile(path: string): void {
+		if (this.mode !== "Review") this.reviewParent = this.mode;
 		this.activePath = path;
 		this.mode = "Review";
 		this.render();

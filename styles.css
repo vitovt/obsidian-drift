@@ -561,7 +561,7 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	font-variant-numeric: tabular-nums;
 }
 
-.diff-review-navigation span {
+.diff-review-navigation .drift-counter {
 	min-width: 9ch;
 	text-align: center;
 }
@@ -638,46 +638,46 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	display: none;
 }
 
-.drift-modes, .drift-tabs {
+.drift-review-bar {
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	flex-wrap: wrap;
-}
-
-.drift-modes {
-	padding: 6px 12px;
+	padding: 4px 12px;
 	border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.drift-tabs {
+.drift-review-bar .drift-back {
 	margin-inline-end: auto;
-	background: var(--background-secondary);
-	border-radius: var(--radius-m);
-	padding: 3px;
 }
 
-.drift-tabs button {
-	font-size: var(--font-ui-small);
-	height: 26px;
-	color: var(--text-muted);
-	box-shadow: none;
-	background: transparent;
+.diff-view-container :is(.drift-back, .drift-view-link) {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
 }
 
-.drift-tabs button:hover {
-	background: var(--background-modifier-hover);
+.diff-view-container :is(.drift-back, .drift-view-link) svg {
+	display: block;
+	width: 15px;
+	height: 15px;
 }
 
-.drift-tabs button[aria-pressed="true"] {
-	background: var(--background-primary);
-	box-shadow: var(--input-shadow);
-	color: var(--text-normal);
-	font-weight: var(--font-semibold);
+.diff-review-navigation {
+	container-type: inline-size;
 }
 
-.drift-modes .clickable-icon[aria-pressed="true"] {
-	color: var(--text-accent);
+@container (max-width: 530px) {
+	.diff-review-navigation .drift-link-text {
+		display: none;
+	}
+
+	.diff-review-navigation .drift-view-link {
+		padding-inline: 5px;
+	}
+}
+
+.drift-review-bar .clickable-icon[aria-pressed="true"] {
+	outline: 1px solid currentColor;
 	background-color: var(--background-modifier-active-hover);
 }
 

@@ -8,13 +8,12 @@ export function initialMode(preference: string, count: number): ViewMode {
 	return modes.find(mode => mode === preference) ?? (count >= 5 ? "Overview" : "Continuous");
 }
 
-export function modeBar(container: HTMLElement, current: ViewMode, choose: (mode: ViewMode) => void) {
-	const bar = container.createDiv({cls: "drift-modes"});
-	const tabs = bar.createDiv({cls: "drift-tabs", attr: {role: "group", "aria-label": "View mode"}});
-	for (const mode of modes) {
-		const button = tabs.createEl("button", {text: mode, attr: {"aria-pressed": String(current === mode)}});
-		button.addEventListener("click", () => { if (mode !== current) choose(mode); });
-	}
+export function reviewBar(container: HTMLElement, parent: "Overview" | "Continuous", back: () => void) {
+	const bar = container.createDiv({cls: "drift-review-bar"});
+	const button = bar.createEl("button", {cls: "diff-view-btn drift-back"});
+	setIcon(button.createSpan(), "arrow-left");
+	button.createSpan({text: parent === "Overview" ? "Back to overview" : "Back to continuous"});
+	button.addEventListener("click", back);
 	return bar;
 }
 

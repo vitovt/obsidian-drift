@@ -39,6 +39,7 @@ export class ReviewNavigation extends Component {
 
 	constructor(private area: HTMLElement, private sections: Map<string, Section>,
 		private expand: (path: string) => void,
+		choose: (mode: "Overview" | "Review") => void,
 		private focus?: {index: number; count: number; go: (index: number) => void}) {
 		super();
 		const bar = area.parentElement!.createDiv({cls: "diff-review-navigation"});
@@ -50,8 +51,17 @@ export class ReviewNavigation extends Component {
 			this.registerDomEvent(el, "click", action);
 			return el;
 		};
+		if (!focus) {
+			for (const [mode, icon] of [["Overview", "list-tree"], ["Review", "scan-text"]] as const) {
+				const link = bar.createEl("button", {cls: "diff-view-btn drift-view-link", attr: {"aria-label": mode}});
+				setIcon(link.createSpan(), icon);
+				link.createSpan({text: mode, cls: "drift-link-text"});
+				setTooltip(link, mode);
+				this.registerDomEvent(link, "click", () => choose(mode));
+			}
+		}
 		this.previousFile = button("Previous file", "chevron-left", () => this.move(-1));
-		this.fileCount = bar.createSpan();
+		this.fileCount = bar.createSpan({cls: "drift-counter"});
 		this.nextFile = button("Next file", "chevron-right", () => this.move(1));
 		if (focus) {
 			const skip = bar.createEl("button", {cls: "diff-view-btn", text: "Skip"});
@@ -59,7 +69,7 @@ export class ReviewNavigation extends Component {
 			this.registerDomEvent(skip, "click", () => focus.go((focus.index + 1) % focus.count));
 		}
 		this.previousChange = button("Previous change", "arrow-up", () => this.jump(-1));
-		this.changeCount = bar.createSpan();
+		this.changeCount = bar.createSpan({cls: "drift-counter"});
 		this.nextChange = button("Next change", "arrow-down", () => this.jump(1));
 		button("Top of file", "arrow-up-to-line", () => this.edge(false));
 		button("Bottom of file", "arrow-down-to-line", () => this.edge(true));
