@@ -12,6 +12,7 @@ import {renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
+import {alignSection, rememberPosition} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
 import {ReviewControls} from "./reviewControls";
 import {unresolvedRename, renameOnly, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
@@ -172,13 +173,15 @@ export class DiffView extends ItemView {
 
 	/** Add or update a file's diff. */
 	addFile(path: string, diff: PendingDiff): void {
+		const restore = rememberPosition(this.containerEl.querySelector<HTMLElement>(".diff-view-scroll"), this.sections);
 		const previous = this.sections.get(path);
 		if (previous) this.destroyMergeView(previous);
 		this.sections.set(path, {diff, selected: previous?.selected, expanded: previous?.expanded ?? true, unchanged: previous?.unchanged, mergeView: null, mergeContainer: null});
-		this.render();
+		this.render(restore);
 	}
 
 	syncFiles(diffs: Map<string, PendingDiff>): void {
+		const restore = rememberPosition(this.containerEl.querySelector<HTMLElement>(".diff-view-scroll"), this.sections);
 		const same = diffs.size === this.sections.size && [...diffs].every(([path, diff], index) => {
 			const section = this.sections.get(path);
 			return [...this.sections.keys()][index] === path && section?.diff === diff && section.layoutKey === this.layoutKey(path, diff);
@@ -190,6 +193,8 @@ export class DiffView extends ItemView {
 			}
 			this.updateOmissions();
 			this.updateExportAvailability();
+			const area = this.containerEl.querySelector<HTMLElement>(".diff-view-scroll");
+			if (area) restore?.(area);
 			return;
 		}
 		const oldByPath = new Map(this.sections);
@@ -200,7 +205,7 @@ export class DiffView extends ItemView {
 			this.sections.set(path, previous ?? {diff, selected: oldByPath.get(path)?.selected, expanded: oldByPath.get(path)?.expanded ?? true, unchanged: oldByPath.get(path)?.unchanged, mergeView: null, mergeContainer: null});
 		}
 		for (const section of old) if (![...this.sections.values()].includes(section)) this.destroyMergeView(section);
-		this.render();
+		this.render(restore);
 	}
 
 	updateReviewStatus(path: string): void {
@@ -252,12 +257,11 @@ export class DiffView extends ItemView {
 		this.toolbar?.setExportEnabled(Array.from(this.sections.values()).some(({diff}) => !unresolvedRename(diff) && (diff.oldContent !== diff.draftContent || !!diff.deleted || !!diff.originalPath || !!diff.created)));
 	}
 
-	private render(): void {
+	private render(restore?: (area: HTMLElement) => void): void {
 		if (this.toolbar) this.removeChild(this.toolbar);
 		this.toolbar = null;
 		this.updateContrast();
 		const focused = this.containerEl.ownerDocument.activeElement as HTMLElement | null;
-		const scrollTop = this.containerEl.querySelector(".diff-view-scroll")?.scrollTop ?? 0;
 		const container = this.containerEl.children[1] as HTMLElement;
 		container.empty();
 		container.addClass("diff-view-container");
@@ -325,12 +329,9 @@ export class DiffView extends ItemView {
 			else filename.createSpan({text: path});
 			setTooltip(filename, section.diff.originalPath ? `${section.diff.originalPath} → ${path}` : path, {placement: "bottom"});
 			left.addEventListener("click", () => {
+				const pinned = block.getBoundingClientRect().top < scrollArea.getBoundingClientRect().top;
 				this.setExpanded(path, section, !section.expanded);
-				if (section.expanded) {
-					// Leave enough room to align even the last, short review at the top.
-					scrollArea.setCssProps({"--diff-view-scroll-tail": `${Math.max(0, scrollArea.clientHeight - block.offsetHeight)}px`});
-					scrollArea.scrollTop += header.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top;
-				}
+				if (section.expanded || pinned) alignSection(scrollArea, block);
 			});
 			section.unchangedBadge = header.createSpan({text: "No changes", cls: "diff-view-unchanged-badge"});
 
@@ -368,7 +369,7 @@ export class DiffView extends ItemView {
 			section.layoutKey = key;
 			this.setExpanded(path, section, section.expanded);
 		}
-		scrollArea.scrollTop = scrollTop;
+		restore?.(scrollArea);
 		if (focused && container.contains(focused)) focused.focus({preventScroll: true});
 	}
 
@@ -601,13 +602,14 @@ export class DiffView extends ItemView {
 
 	/** Remove a resolved file and re-render or close if empty. */
 	removeFile(path: string): void {
+		const restore = rememberPosition(this.containerEl.querySelector<HTMLElement>(".diff-view-scroll"), this.sections);
 		const section = this.sections.get(path);
 		if (section) this.destroyMergeView(section);
 		this.sections.delete(path);
 		if (this.sections.size === 0) {
 			this.leaf.detach();
 		} else {
-			this.render();
+			this.render(restore);
 		}
 	}
 }

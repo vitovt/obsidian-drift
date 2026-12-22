@@ -212,8 +212,8 @@
 }
 
 .diff-view-merge .cm-mergeView {
-	max-height: 60vh;
-	overflow: auto;
+	/* Let the file list own vertical scrolling, including long diffs. */
+	overflow: visible;
 }
 
 .diff-view-horizontal-scroll {
@@ -350,11 +350,16 @@
 
 /* Expanded content is visibly nested beneath its file header. */
 .diff-view-section-header.is-expanded {
+	position: sticky;
+	top: 0;
+	z-index: 6;
+	flex-wrap: wrap;
 	align-items: flex-start;
 	border-bottom: 1px solid var(--background-modifier-border);
 }
 .diff-view-section-header.is-expanded .diff-view-section-left {
 	align-items: flex-start;
+	flex-basis: 140px;
 	padding-top: 4px;
 }
 .diff-view-section-header.is-expanded .diff-view-filepath {
