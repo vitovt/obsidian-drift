@@ -22,8 +22,8 @@ describe("Review context", () => {
       (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
     });
     await ObsidianApp.focusDiffTab();
-    expect(await context().getValue()).toBe("2");
-    expect(await visible("a")).toEqual([2,3,4,5,6,10,11,12,13,14].map(i => "Line " + i));
+    expect(await context().getValue()).toBe("3");
+    expect(await visible("a")).toEqual([1,2,3,4,5,6,7,9,10,11,12,13,14,15].map(i => "Line " + i));
     await select("0");
     expect(await visible("a")).toEqual(["Line 4", "Line 12"]);
     expect(await visible("b")).toEqual(["Replaced", "Updated"]);

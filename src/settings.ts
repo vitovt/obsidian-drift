@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS: ExternalDiffSettings = {
 	focusDiffOnChange: false,
 	reviewShortcuts: true,
 	defaultView: "Automatic",
-	reviewContextLines: 2,
+	reviewContextLines: 3,
 	wordWrap: false,
 	wordLevelHighlighting: false,
 	contrastChangedText: false,

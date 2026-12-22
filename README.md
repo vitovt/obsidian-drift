@@ -268,7 +268,7 @@ Drag the handle, click the track, or use the mouse wheel to scroll. With the scr
 Use the context selector in the Continuous summary row or beside the display controls in Review. **Settings → Drift → Review display → Review context lines** offers the same choices.
 
 - **Changes only** folds all unchanged lines outside the changed blocks.
-- **±2 lines** (default) includes two unchanged lines before and after each block. Choose another preset or **Custom…** for any non-negative whole number. Overlapping context is shown once.
+- **±3 lines** (default) includes three unchanged lines before and after each block. Choose another preset or **Custom…** for any non-negative whole number. Overlapping context is shown once.
 - **Full file** shows the entire comparison without folds.
 
 Select an unchanged-line count in either pane to expand that gap on both sides. Select it again to fold it. The display choice and last custom count persist across reloads. Changing the context leaves the draft, undo history, and export context untouched.
