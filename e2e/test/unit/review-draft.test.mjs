@@ -61,6 +61,16 @@ function setup(disk = 'external') {
   return {plugin, file, io, diff};
 }
 
+test('Keep cannot recreate a file that disappeared after rendering', async () => {
+  const {plugin, diff} = setup();
+  plugin.app.vault.getAbstractFileByPath = () => null;
+  let created = false;
+  plugin.app.vault.create = async () => { created = true; };
+  assert.equal(await diff.onAccept(diff.newContent), false);
+  assert.equal(created, false);
+  assert.equal(plugin.pendingDiffs.size, 1);
+});
+
 test('explicit restore actions recreate missing results and originals', async () => {
   for (const accept of [true, false]) {
     const {plugin, diff, io, file} = setup();
@@ -69,6 +79,7 @@ test('explicit restore actions recreate missing results and originals', async ()
     let created;
     plugin.app.vault.create = async (path, content) => { created = {path, content}; return file; };
     diff.onDraftChange('edited draft');
+    plugin.refreshMissingReviews();
     const apply = () => accept ? diff.onAccept(diff.draftContent) : diff.onReject();
     assert.equal(await apply(), true);
     assert.deepEqual(created, {path: 'note.md', content: accept ? 'edited draft' : 'original'});
@@ -2362,4 +2373,19 @@ test('a reload waits for the outgoing save before reading its state index', asyn
   finish();
   await loading;
   assert.equal(read, true);
+});
+
+test('fast Keep protects alternative drafts and invalidates stale confirmations', async () => {
+  const {diff} = setup();
+  const decision = reviewDecision(diff);
+  diff.savedDrafts = [{label: 'alternative', content: 'edited'}];
+  assert.notDeepEqual(reviewDecision(diff), decision);
+  const renamed = {...diff, savedDrafts: undefined, renameUndo: {source: diff}};
+  const view = Object.create(DiffView.prototype);
+  view.sections = new Map([['one', {diff}], ['two', {diff: renamed}]]);
+  view.handleAccept = () => assert.fail('protected draft');
+  await view.handleAcceptAll();
+  const counts = summarizeReviews([diff, renamed]);
+  assert.equal(counts.drafts, 2);
+  assert.equal(counts.keep, 0);
 });

@@ -1,12 +1,16 @@
-import {renameOnly, unresolvedRename, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
+import {hasDraft, renameOnly, unresolvedRename, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
 
 type Review = ReviewSnapshot & {missing?: boolean};
 
 export function reviewLabels(diff: Review): {keep: string; restore: string} {
 	return {
 		keep: noContentChanges(diff) ? "Close review" : diff.deleted ? "Keep deletion" : diff.missing ? "Restore result" : diff.draftContent !== diff.newContent ? "Save result" : diff.created ? "Keep new file" : renameOnly(diff) ? "Keep rename" : "Keep current",
-		restore: diff.created ? "Move new file to trash" : diff.deleted ? diff.deletionOnly ? "Restore file" : "Restore original" : renameOnly(diff) ? "Restore original path" : "Restore original",
+		restore: diff.created ? "Trash new file" : diff.deleted ? diff.deletionOnly ? "Restore file" : "Restore original" : renameOnly(diff) ? "Restore original path" : "Restore original",
 	};
+}
+
+export function readyToKeep(diff: Review): boolean {
+	return !unresolvedRename(diff) && !diff.conflicted && (!diff.missing || !!diff.deleted) && !hasDraft(diff);
 }
 
 export function summarizeReviews(reviews: Iterable<Review>) {
@@ -19,7 +23,7 @@ export function summarizeReviews(reviews: Iterable<Review>) {
 		if (diff.created) summary.created++;
 		if (diff.originalPath) summary.renamed++;
 		if (diff.deleted) summary.deleted++;
-		if (diff.draftContent !== diff.newContent) summary.drafts++;
+		if (hasDraft(diff)) summary.drafts++;
 		else if (diff.missing && !diff.deleted) summary.unavailable++;
 		else summary.keep++;
 	}
@@ -28,5 +32,6 @@ export function summarizeReviews(reviews: Iterable<Review>) {
 
 /** Values covered by a destructive confirmation; later changes require a fresh decision. */
 export function reviewDecision(diff: Review): readonly unknown[] {
-	return [diff.oldContent, diff.newContent, diff.draftContent, diff.originalPath, diff.created, diff.deleted, diff.missing, diff.conflicted, unresolvedRename(diff)];
+	return [diff.oldContent, diff.newContent, diff.draftContent, diff.originalPath, diff.created, diff.deleted, diff.missing, diff.conflicted, unresolvedRename(diff),
+		JSON.stringify(diff.savedDrafts), JSON.stringify(diff.renameUndo)];
 }

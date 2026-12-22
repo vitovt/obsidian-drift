@@ -1,12 +1,13 @@
 import {contextSelect, updateContextSelect, type ReviewContext} from "./reviewContext";
 import type {RecordKeep} from "./undoKeep";
-import {App, Scope, Modal, Setting, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
+import {Scope, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
 import {Change, MergeView} from "@codemirror/merge";
 import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
 import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/commands";
 import {Compartment, EditorState} from "@codemirror/state";
 import type {ExternalDiffSettings} from "./settings";
-import {reviewLabels, summarizeReviews, reviewDecision} from "./reviewActions";
+import {hasDraft} from "./reviewDraft";
+import {readyToKeep, reviewLabels, summarizeReviews, reviewDecision} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
 import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
 import {renderRenameSuggestions} from "./renameSuggestions";
@@ -341,28 +342,43 @@ export class DiffView extends ItemView {
 			if (key === "a") diff.onKeepGroup?.();
 			return;
 		}
-		if (diff.conflicted || diff.savedDrafts?.length || diff.missing || diff.deleted || diff.renameUndo) {
-			new Notice("Use the file actions to review this decision.");
-			return;
-		}
-		if (key === "r") {
-			if (noContentChanges(diff)) return;
-			const action = reviewLabels(diff).restore;
-			const decision = reviewDecision(diff);
-			new ConfirmActionModal(this.app, action + "?", path + (diff.originalPath ? " → " + diff.originalPath : "") +
-				" — This will change the file and discard any draft.", action, () => {
-				const current = reviewDecision(diff);
-				if (this.sections.get(path)?.diff !== diff || decision.some((v, i) => v !== current[i]) || diff.savedDrafts?.length) {
-					new Notice("Review changed. Check it again before restoring.");
-					return;
-				}
-				void this.handleReject(path);
-			}).open();
-			return;
-		}
-		const edited = diff.draftContent !== diff.newContent;
-		if (key === "a" && edited) { new Notice("Use the save button to apply your edited draft."); return; }
-		if (key === "a" || edited) void this.handleAccept(path);
+		if (key === "r") { this.confirmFile(path); return; }
+		if (key === "a" && readyToKeep(diff)) void this.handleAccept(path);
+		else if (key === "ctrl/cmd+enter" && diff.draftContent !== diff.newContent && !diff.missing && !diff.deleted && !diff.conflicted) this.acceptFile(path);
+		else new Notice("Use the file actions to review this decision.");
+	}
+
+	private acceptFile(path: string, saveResult = false): void {
+		const diff = this.sections.get(path)?.diff;
+		if (!diff) return;
+		if (unresolvedRename(diff)) { diff.onKeepGroup?.(); return; }
+		if (saveResult || (diff.deleted && hasDraft(diff)) || (diff.missing && !diff.deleted) || diff.savedDrafts?.length ||
+			(diff.renameUndo && hasDraft({...diff, draftContent: diff.newContent}))) {
+			this.confirmFile(path, "accept", saveResult);
+		} else void this.handleAccept(path);
+	}
+
+	private confirmFile(path: string, operation: "restore" | "accept" = "restore", saveResult = false): void {
+		const diff = this.sections.get(path)?.diff;
+		if (!diff || unresolvedRename(diff) || noContentChanges(diff)) return;
+		const restore = operation === "restore";
+		const labels = reviewLabels(diff);
+		const action = restore ? labels.restore : saveResult ? "Restore result" : labels.keep;
+		const decision = reviewDecision(diff);
+		const destination = restore && diff.originalPath ? path + " → " + diff.originalPath : path;
+		const message = restore ? "This changes the file and discards any drafts."
+			: saveResult || (diff.missing && !diff.deleted) ? "This recreates the file and closes the review."
+			: diff.deleted ? "Keeping the deletion discards your drafts. The file remains deleted."
+			: "Closing this review discards saved alternatives.";
+		new ConfirmActionModal(this.app, action + "?", destination + " — " + message, action, () => {
+			const current = reviewDecision(diff);
+			if (this.sections.get(path)?.diff !== diff || decision.some((v, i) => v !== current[i])) {
+				new Notice("Review changed. Check it again before continuing.");
+				return;
+			}
+			if (restore) void this.handleReject(path);
+			else void this.handleAccept(path, saveResult);
+		}).open();
 	}
 
 	onClose(): Promise<void> {
@@ -492,9 +508,9 @@ export class DiffView extends ItemView {
 			section.acceptButton = acceptBtn;
 			section.rejectButton = rejectBtn;
 			if (section.diff.deleted && !section.diff.deletionOnly) {
-				const save = actions.createEl("button", {text: "Save result"});
+				const save = actions.createEl("button", {text: "Restore result"});
 				save.disabled = unresolvedRename(section.diff);
-				save.addEventListener("click", () => { void this.handleAccept(path, true); });
+				save.addEventListener("click", () => { this.acceptFile(path, true); });
 			}
 			if (section.diff.missing && !section.diff.deleted) {
 				const discard = actions.createEl("button", {text: "Discard review"});
@@ -504,10 +520,9 @@ export class DiffView extends ItemView {
 			this.updateReviewStatus(path);
 			acceptBtn.addEventListener("click", e => {
 				e.stopPropagation();
-				if (unresolvedRename(section.diff)) section.diff.onKeepGroup?.();
-				else void this.handleAccept(path);
+				this.acceptFile(path);
 			});
-			rejectBtn.addEventListener("click", (e) => { e.stopPropagation(); void this.handleReject(path); });
+			rejectBtn.addEventListener("click", (e) => { e.stopPropagation(); this.confirmFile(path); });
 
 			section.suggestions = block.createDiv({cls: "diff-view-rename-suggestions"});
 			renderRenameSuggestions(section.suggestions, section.diff, this.settings.trackFileRenames);
@@ -754,10 +769,6 @@ export class DiffView extends ItemView {
 		const section = this.sections.get(path);
 		if (!section || this.applying.has(path) || unresolvedRename(section.diff)) return;
 		if (section.diff.deleted && !saveResult) {
-			if (section.diff.draftContent !== section.diff.newContent) {
-				new DiscardDraftModal(this.app, () => { void this.keepDeletion(path, section, advance); }).open();
-				return;
-			}
 			await this.keepDeletion(path, section, advance, record);
 			return;
 		}
@@ -834,7 +845,7 @@ export class DiffView extends ItemView {
 		const kept: PendingDiff[] = [];
 		for (const [path, section] of this.bulkEntries()) {
 			if (this.sections.get(path) !== section) { skipped++; continue; }
-			if (unresolvedRename(section.diff) || section.diff.draftContent !== section.diff.newContent || section.diff.missing && !section.diff.deleted || section.diff.conflicted) { skipped++; continue; }
+			if (!readyToKeep(section.diff)) { skipped++; continue; }
 			await this.handleAccept(path, false, false, reviews => kept.push(...reviews));
 		}
 		this.recordKeep?.(kept);
@@ -875,16 +886,5 @@ export class DiffView extends ItemView {
 			this.render(restore);
 			if (next !== undefined) this.reviewNavigation?.open(next, true);
 		}
-	}
-}
-
-class DiscardDraftModal extends Modal {
-	constructor(app: App, private discard: () => void) { super(app); }
-	onOpen(): void {
-		this.titleEl.setText("Discard edited draft?");
-		this.contentEl.createEl("p", {text: "Keeping the deletion discards your edited result. The file will remain deleted."});
-		new Setting(this.contentEl)
-			.addButton(button => button.setButtonText("Cancel").onClick(() => this.close()))
-			.addButton(button => button.setButtonText("Keep deletion").setWarning().onClick(() => { this.close(); this.discard(); }));
 	}
 }

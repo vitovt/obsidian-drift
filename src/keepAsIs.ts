@@ -1,7 +1,7 @@
 import {TFile, type Vault} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import {associationPreview, previewCurrent, rebuildRenameSources} from "./renameAssociation";
-import {unresolvedRename, type ReviewSnapshot} from "./reviewDraft";
+import {unresolvedRename, hasDraft} from "./reviewDraft";
 
 export interface KeepHost {
 	vault: Pick<Vault, "getAbstractFileByPath" | "read">;
@@ -11,18 +11,6 @@ export interface KeepHost {
 	active(): boolean;
 	recordKeep?(reviews: PendingDiff[]): void;
 	changed(): void;
-}
-
-function hasDraft(review: ReviewSnapshot): boolean {
-	if (review.draftContent !== review.newContent || review.savedDrafts?.length) return true;
-	const undo = review.renameUndo;
-	if (!undo) return false;
-	// Undo can recover a custom combined result even after the active draft
-	// has returned to the file contents.
-	const combined = undo.resultDraft;
-	if (combined !== undefined && combined !== review.newContent &&
-		combined !== undo.source.draftContent && combined !== undo.target?.draftContent) return true;
-	return hasDraft(undo.source) || !!undo.target && hasDraft(undo.target);
 }
 
 function protection(review: PendingDiff): string | undefined {

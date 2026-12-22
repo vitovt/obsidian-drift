@@ -110,3 +110,15 @@ export async function writeReviewedContent(vault: Pick<Vault, "process">, file: 
 		return result;
 	});
 }
+
+export function hasDraft(review: ReviewSnapshot): boolean {
+	if (review.draftContent !== review.newContent || review.savedDrafts?.length) return true;
+	const undo = review.renameUndo;
+	if (!undo) return false;
+	// Undo can recover a custom combined result even after the active draft
+	// has returned to the file contents.
+	const combined = undo.resultDraft;
+	if (combined !== undefined && combined !== review.newContent &&
+		combined !== undo.source.draftContent && combined !== undo.target?.draftContent) return true;
+	return hasDraft(undo.source) || !!undo.target && hasDraft(undo.target);
+}

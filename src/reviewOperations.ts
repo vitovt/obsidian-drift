@@ -52,6 +52,7 @@ export class ReviewOperations {
 	/** Apply only to the version reviewed, leaving failed/conflicting drafts open. */
 	async completeReview(path: string, diff: PendingDiff, content: string, accept = false): Promise<boolean> {
 		if (this.host.reviews.get(path) !== diff || this.host.applying.has(path)) return false;
+		const recovering = diff.missing || diff.deleted;
 		this.host.refreshMissing();
 		const file = this.host.app.vault.getAbstractFileByPath(path);
 		if (unresolvedRename(diff)) { new Notice("Resolve the possible rename before applying this review."); return false; }
@@ -81,6 +82,7 @@ export class ReviewOperations {
 				if (target.includes("/") && !this.host.app.vault.getAbstractFileByPath(parent)) throw new Error("The original folder is missing. Restore it before restoring the path.");
 			}
 			if (!(file instanceof TFile)) {
+				if (accept && !recovering) throw new ReviewConflictError();
 				await this.ensureParentFolders(path);
 				// create refuses an occupied path, including files arriving during sync.
 				if (this.host.reviews.get(path) !== diff) throw new ReviewConflictError();

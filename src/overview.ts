@@ -1,7 +1,8 @@
 import {setIcon} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {RequestKeep} from "./keepAsIsModal";
-import {noContentChanges, unresolvedRename} from "./reviewDraft";
+import {hasDraft, noContentChanges, unresolvedRename} from "./reviewDraft";
+import {readyToKeep} from "./reviewActions";
 import {patienceDiff} from "./patienceDiff";
 
 interface Row {
@@ -22,7 +23,7 @@ type Filter = typeof filters[number];
 function kinds(diff: PendingDiff): Filter[] {
 	const tags: Filter[] = ["All"];
 	if (diff.conflicted) tags.push("Conflict");
-	if (diff.draftContent !== diff.newContent || diff.savedDrafts?.length) tags.push("Draft");
+	if (hasDraft(diff)) tags.push("Draft");
 	if (unresolvedRename(diff)) tags.push("Possible rename");
 	if (diff.originalPath) tags.push("Renamed");
 	if (diff.created) tags.push("New");
@@ -174,12 +175,11 @@ export class Overview {
 					else this.summary(item, diff);
 					const review = item.createEl("button", {cls: "diff-view-btn", text: "Review"});
 					review.addEventListener("click", () => actions.open(path, this.paths));
-					const single = item.createEl("button", {cls: "diff-view-btn", text: unresolvedRename(diff) ? "Linked…" : "Keep"});
-					single.disabled = !!(diff.conflicted || diff.savedDrafts?.length || diff.draftContent !== diff.newContent || (diff.missing && !diff.deleted && !unresolvedRename(diff)));
+					const single = item.createEl("button", {cls: "diff-view-btn", text: unresolvedRename(diff) ? "Linked…" : noContentChanges(diff) ? "Close" : "Keep"});
+					single.disabled = unresolvedRename(diff) ? !diff.onKeepGroup : !readyToKeep(diff);
 					single.addEventListener("click", () => {
 						if (!this.current(diff) || sections.get(path) !== row) return;
 						if (unresolvedRename(diff)) diff.onKeepGroup?.();
-						else if (diff.deleted || diff.renameUndo || diff.originalPath) actions.keep([path], path);
 						else actions.accept(path);
 					});
 				}

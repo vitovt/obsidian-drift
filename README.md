@@ -75,11 +75,13 @@ The left pane shows **Original**. The right pane shows **Result (Editable)**. Re
 | Content changed | **Keep current** acknowledges the file without writing. **Restore original** restores the previous contents. |
 | Draft edited | **Save result** writes the draft after checking that the file has not changed again. |
 | File renamed | **Keep rename** keeps its current path. **Restore original path** reverses a pure rename. For a rename with content changes, **Restore original** restores both contents and path. |
-| File deleted | **Keep deletion** leaves it deleted. **Restore file** recreates the original. If a content draft existed, **Save result** can recreate that draft. |
+| File deleted | **Keep deletion** leaves it deleted. **Restore file** recreates the original. If a content draft existed, **Restore result** can recreate that draft. |
 | File missing without deletion metadata | **Restore result**, **Restore original**, or **Discard review**. Discarding a review asks before removing its saved draft. |
-| New-file review enabled | **Keep new file**, **Save result** after editing, or **Move new file to trash**, using Obsidian's deletion preference. |
+| New-file review enabled | **Keep new file**, **Save result** after editing, or **Trash new file**, using Obsidian's deletion preference. |
 
 Keeping a deletion asks before discarding an edited draft. Restoring a missing file creates missing parent folders and never overwrites an occupied path. Restoring a renamed path requires its original parent folder to exist and the destination to be free. Case-only restoration may be blocked on case-insensitive filesystems. Content writes and path changes are separate operations; a partial failure leaves the review available with an error explaining what to check. Drift uses `Vault.rename` and does not additionally update links in other notes.
+
+Restore and Trash ask for confirmation whether invoked by mouse or keyboard. Keep and Close acknowledge the current state. Saving an edited result requires an explicit save. Bulk Keep protects edited and saved alternative drafts, including drafts in rename history.
 
 **Keep all current** never writes files. It skips edited drafts, missing files requiring recovery, conflicts, and unresolved rename associations. **Restore originals…** shows a confirmation with counts for affected files, renames, deletions, new files to trash, and drafts to discard. It restores original contents **and paths** consistently. Unresolved associations and content conflicts remain open. Completion messages report skipped and remaining reviews, including failures. The toolbar displays ready, draft, rename-decision, and unavailable counts.
 
