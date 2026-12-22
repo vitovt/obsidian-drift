@@ -188,3 +188,5 @@ Ignored paths do not create new content, creation, rename or deletion reviews, i
 Scroll through files and comparisons in one list. The expanded file's header keeps its actions visible. Use **Previous file** and **Next file** to open another review without resolving the current one. **Top of file** returns to the header and any rename decisions. **Bottom of file** jumps to the end of the comparison.
 
 **Previous change** and **Next change** move between changed blocks in the current expanded file without editing the draft or moving the caret. A dash before the total means you are above the first change. The counters follow the top of the visible list as you scroll.
+
+Resolving the expanded file at the top of the list advances to the next pending file, wrapping to the first if needed. Drift goes to the first changed block unless there are review decisions such as a rename or conflict to show first. Resolving a collapsed row or using bulk actions keeps the list compact. To skip a file and leave it pending, select **Next file**.

@@ -5,6 +5,7 @@ import {alignSection, visibleIndex} from "./reviewScroll";
 interface Section {
 	header?: HTMLElement;
 	expanded: boolean;
+	diff: {conflicted: boolean};
 	mergeView: MergeView | null;
 }
 
@@ -91,7 +92,14 @@ export class ReviewNavigation extends Component {
 		});
 	}
 
-	open(index: number): void {
+	/** Only follow a decision if the reader is still on that file when it completes. */
+	successor(path: string): number | undefined {
+		const {file} = this.state();
+		if (file < 0 || [...this.sections.keys()][file] !== path) return;
+		return file + 1 < this.sections.size ? file : 0;
+	}
+
+	open(index: number, firstChange = false): void {
 		const entry = [...this.sections][index];
 		if (!entry) return;
 		const [path, section] = entry;
@@ -99,6 +107,11 @@ export class ReviewNavigation extends Component {
 		const block = section.header?.parentElement;
 		if (!block) return;
 		alignSection(this.area, block);
+		// Keep any unresolved rename choices visible before the comparison.
+		const suggestions = block.querySelector<HTMLElement>(".diff-view-rename-suggestions");
+		if (firstChange && !section.diff.conflicted && !suggestions?.childElementCount && section.mergeView?.chunks.length) {
+			this.jump(1);
+		}
 		this.refresh();
 	}
 

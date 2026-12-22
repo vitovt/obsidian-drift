@@ -522,15 +522,15 @@ export class DiffView extends ItemView {
 	}
 
 	/** Accept current state of editor B (includes any partial chunk reverts). */
-	private async handleAccept(path: string, saveResult = false): Promise<void> {
+	private async handleAccept(path: string, saveResult = false, advance = true): Promise<void> {
 		const section = this.sections.get(path);
 		if (!section || this.applying.has(path) || unresolvedRename(section.diff)) return;
 		if (section.diff.deleted && !saveResult) {
 			if (section.diff.draftContent !== section.diff.newContent) {
-				new DiscardDraftModal(this.app, () => { void this.keepDeletion(path, section); }).open();
+				new DiscardDraftModal(this.app, () => { void this.keepDeletion(path, section, advance); }).open();
 				return;
 			}
-			await this.keepDeletion(path, section);
+			await this.keepDeletion(path, section, advance);
 			return;
 		}
 		const content = section.mergeView
@@ -539,24 +539,24 @@ export class DiffView extends ItemView {
 		this.applying.add(path);
 		try {
 			const completed = noContentChanges(section.diff) ? await section.diff.onCloseUnchanged?.() : await section.diff.onAccept(content);
-			if (completed && this.sections.get(path) === section) this.removeFile(path);
+			if (completed && this.sections.get(path) === section) this.removeFile(path, advance);
 		} finally {
 			this.applying.delete(path);
 		}
 	}
 
-	private async keepDeletion(path: string, section: FileSection): Promise<void> {
-		if (await section.diff.onKeepDeletion() && this.sections.get(path) === section) this.removeFile(path);
+	private async keepDeletion(path: string, section: FileSection, advance = true): Promise<void> {
+		if (await section.diff.onKeepDeletion() && this.sections.get(path) === section) this.removeFile(path, advance);
 	}
 
 	/** Reject changes for a file. */
-	private async handleReject(path: string): Promise<void> {
+	private async handleReject(path: string, advance = true): Promise<void> {
 		const section = this.sections.get(path);
 		if (!section || this.applying.has(path) || unresolvedRename(section.diff)) return;
-		if (noContentChanges(section.diff)) { await this.handleAccept(path); return; }
+		if (noContentChanges(section.diff)) { await this.handleAccept(path, false, advance); return; }
 		this.applying.add(path);
 		try {
-			if (await section.diff.onReject() && this.sections.get(path) === section) this.removeFile(path);
+			if (await section.diff.onReject() && this.sections.get(path) === section) this.removeFile(path, advance);
 		} finally {
 			this.applying.delete(path);
 		}
@@ -593,7 +593,7 @@ export class DiffView extends ItemView {
 		for (const [path, section] of this.bulkEntries()) {
 			if (this.sections.get(path) !== section) { skipped++; continue; }
 			if (unresolvedRename(section.diff) || section.diff.draftContent !== section.diff.newContent || section.diff.missing && !section.diff.deleted || section.diff.conflicted) { skipped++; continue; }
-			await this.handleAccept(path);
+			await this.handleAccept(path, false, false);
 		}
 		new Notice(`Keep current finished. ${skipped} drafts, missing files, or unresolved reviews skipped; ${this.sections.size} reviews remain open.`);
 	}
@@ -607,21 +607,23 @@ export class DiffView extends ItemView {
 			if (approved && (!expected || expected.diff !== section.diff || expected.decision.some((value, index) => value !== reviewDecision(section.diff)[index]))) { skipped++; continue; }
 			if (unresolvedRename(section.diff) || section.diff.conflicted && !section.diff.missing) { skipped++; continue; }
 			if (noContentChanges(section.diff)) continue;
-			await this.handleReject(path);
+			await this.handleReject(path, false);
 		}
 		new Notice(`Restoration finished. ${skipped} unresolved reviews skipped; ${this.sections.size} reviews remain open, including any failed operations.`);
 	}
 
 	/** Remove a resolved file and re-render or close if empty. */
-	removeFile(path: string): void {
+	removeFile(path: string, advance = false): void {
 		const restore = rememberPosition(this.containerEl.querySelector<HTMLElement>(".diff-view-scroll"), this.sections);
 		const section = this.sections.get(path);
+		const next = advance && section?.expanded ? this.reviewNavigation?.successor(path) : undefined;
 		if (section) this.destroyMergeView(section);
 		this.sections.delete(path);
 		if (this.sections.size === 0) {
 			this.leaf.detach();
 		} else {
 			this.render(restore);
+			if (next !== undefined) this.reviewNavigation?.open(next, true);
 		}
 	}
 }

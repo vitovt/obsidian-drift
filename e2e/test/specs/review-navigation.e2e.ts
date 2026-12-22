@@ -46,5 +46,16 @@ describe("Review navigation", () => {
     await nav("Previous file").click();
     await status("File 1 / 2");
     expect(await nav("Previous file").isEnabled()).toBe(false);
+    await browser.execute(() => {
+      const blocks = document.querySelectorAll(".diff-view-section");
+      blocks[1]!.querySelector<HTMLElement>(".diff-view-section-left")!.click();
+    });
+    await nav("Bottom of file").click();
+    await $(".diff-view-section .diff-view-btn-accept").click();
+    await ObsidianApp.waitForDiffSectionCount(1);
+    await status("File 1 / 1");
+    await status("Change 1 / 2");
+    expect(await $(".diff-view-section-header.is-expanded").isExisting()).toBe(true);
+    expect(await $(".diff-view-filepath").getText()).toContain("third.md");
   });
 });
