@@ -611,3 +611,29 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	margin-inline-end: 4px;
 	color: var(--text-muted);
 }
+
+.diff-rename-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+/* Leave room for the filename alongside the linked-review action. */
+.diff-view-section-header:has(.diff-keep-group) {
+	flex-wrap: wrap;
+	row-gap: 4px;
+}
+
+.diff-view-section-header:has(.diff-keep-group) .diff-view-section-left {
+	flex-basis: 140px;
+}
+
+.diff-view-section-header:has(.diff-keep-group) .diff-view-actions {
+	max-width: 100%;
+	margin-inline-start: auto;
+}
+
+.diff-view-section-header:not(.is-expanded):has(.diff-keep-group) .diff-view-actions .diff-view-btn:disabled {
+	display: none;
+}

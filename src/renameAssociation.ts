@@ -36,11 +36,11 @@ export function planAssociation(source: PendingDiff, target: PendingDiff | undef
 		return {kind: "combine", result: sourceEdited ? source.draftContent : current, from: sourceEdited ? "source" : "disk"};
 	}
 	if (target.created || target.deleted || target.missing || target.originalPath || target.renameUndo || target.renameDecisionPending || target.renameCandidates?.length) {
-		return {kind: "blocked", reason: "The selected file has its own unfinished review of a creation, deletion or rename. Review it separately before linking."};
+		return {kind: "blocked", reason: "The selected file has its own unfinished review of a creation, deletion or rename. Keep the current files or separate the pair to review the destination."};
 	}
 	const lastObserved = source.matchContent ?? source.newContent;
 	if (target.oldContent !== source.newContent && target.oldContent !== lastObserved) {
-		return {kind: "blocked", reason: "The selected file has its own unfinished review with a different content history. Review the files separately; neither original nor draft has been changed."};
+		return {kind: "blocked", reason: "The selected file has its own unfinished review with a different content history. Keep the current files or separate the pair to review the destination."};
 	}
 	const targetEdited = target.draftContent !== target.newContent;
 	if (lastObserved !== source.newContent || source.conflicted || target.conflicted || target.newContent !== current ||

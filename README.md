@@ -202,3 +202,9 @@ Drift handles connected rename suggestions together, including multiple missing 
 Use the **Keep folder as is…** folder icon beside any file checkbox to preview and close reviews in that file’s folder and its subfolders. This shortcut ignores checkbox selection. Scope follows the current review path, or the last path for a missing file. The vault root option covers only files directly in the root.
 
 For a parent folder, select **Select folder** in the toolbar and search by path. Choosing a folder replaces the checkbox selection with its pending reviews. Adjust the checkboxes if needed, then select **Keep selected as is…**. These actions apply once and do not change future detection.
+
+### Resolve linked reviews
+
+From either side of a possible rename, select **Keep linked reviews as is…** to see the whole connected group, even across folders. One confirmation closes the group together if all its reviews are eligible. This action is independent of the checkbox selection.
+
+If **Review match…** finds incompatible histories, the same action appears above the comparison. To preserve both histories instead, select **Treat this pair as separate**. Drift dismisses only that match and opens the destination review. Other possible links can still be reviewed. Use **Confirm rename** for compatible histories when you want to associate the paths and continue reviewing the content.

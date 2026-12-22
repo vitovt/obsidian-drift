@@ -702,7 +702,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		return view;
 	}
 
-	private keepAsIs(paths: string[], scope: string): void {
+	private keepAsIs(paths: string[], scope: string, linked = false): void {
 		new KeepAsIsModal(this.app, {
 			vault: this.app.vault, reviews: this.pendingDiffs, baselines: this.baselines,
 			active: () => !this.disposed && this.baselineReady,
@@ -714,7 +714,7 @@ export default class ExternalDiffPlugin extends Plugin {
 				if (this.pendingDiffs.size) view?.syncFiles(this.pendingDiffs);
 				else view?.leaf.detach();
 			},
-		}, paths, scope).open();
+		}, paths, scope, linked).open();
 	}
 
 	/** Create callbacks for a pending diff and store them. */
@@ -729,6 +729,11 @@ export default class ExternalDiffPlugin extends Plugin {
 			onCloseUnchanged: () => this.operations.closeUnchanged(diff.path!, diff),
 			onReject: () => this.operations.completeReview(diff.path!, diff, diff.oldContent),
 			onKeepDeletion: () => this.operations.keepDeletion(diff.path!, diff),
+			onKeepGroup: target => {
+				if (this.pendingDiffs.get(diff.path!) !== diff) return;
+				this.keepAsIs(target ? [diff.path!, target] : [diff.path!], "Linked reviews", true);
+			},
+			onShowReview: target => this.getExistingDiffView()?.showReview(target),
 			onFindRename: () => new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher).open(),
 			onUndoRename: () => this.renameMatcher.undo(diff),
 			onReviewRenameSource: sourcePath => {

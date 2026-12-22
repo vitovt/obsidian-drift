@@ -107,6 +107,8 @@ export class RenameReviewModal extends Modal {
 		this.preview?.destroy(); this.preview = undefined;
 		this.previewEl.empty();
 		this.resolutionEl.empty();
+		this.previewEl.after(this.resolutionEl);
+		this.confirmButton.toggle(true);
 		this.status.removeClass("is-error");
 		this.status.setText("Loading preview…");
 		try {
@@ -124,7 +126,7 @@ export class RenameReviewModal extends Modal {
 				highlightChanges: true, diffConfig: {scanLimit: 500, timeout: 50}});
 			this.status.empty();
 			renamePaths(this.status, this.path, path, true);
-			this.status.createSpan({text: "Confirm rename links this review to the selected file; it does not move or modify files."});
+			const hint = this.status.createSpan({text: "Confirm rename links this review to the selected file without moving or modifying files."});
 			this.selected = {path, content, preview};
 			const kind = renderRenameResolution(this.resolutionEl, this.diff, preview, content, result => {
 				if (this.selected?.preview !== preview || this.selected.valid === false || this.confirming) return;
@@ -132,8 +134,30 @@ export class RenameReviewModal extends Modal {
 				this.confirmButton.disabled = false;
 			});
 			if (kind === "blocked") {
-				const separate = this.resolutionEl.createEl("button", {text: "Treat this pair as separate"});
-				separate.addEventListener("click", () => { this.matcher.separatePair(this.path, path); this.close(); });
+				this.previewEl.before(this.resolutionEl);
+				this.confirmButton.toggle(false);
+				hint.setText("Separating this pair opens the destination review and keeps both histories.");
+				const actions = this.resolutionEl.createDiv({cls: "diff-rename-options"});
+				const current = () => {
+					if (previewCurrent(preview, this.diff, this.matcher.preview(this.diff, path).target)) return true;
+					this.showError("The reviews changed. Refresh the preview.", "Refresh the preview.");
+					return false;
+				};
+				if (this.diff.onKeepGroup) {
+					const keep = actions.createEl("button", {cls: "mod-cta diff-keep-group", text: "Keep linked reviews as is…"});
+					keep.addEventListener("click", () => {
+						if (!current()) return;
+						this.close();
+						this.diff.onKeepGroup?.(path);
+					});
+				}
+				const separate = actions.createEl("button", {text: "Treat this pair as separate"});
+				separate.addEventListener("click", () => {
+					if (!current()) return;
+					this.matcher.separatePair(this.path, path);
+					this.close();
+					this.diff.onShowReview?.(path);
+				});
 			}
 			this.confirmButton.disabled = kind !== "combine";
 		} catch (error) {

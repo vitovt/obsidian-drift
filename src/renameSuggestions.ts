@@ -36,7 +36,7 @@ export function renderRenameSuggestions(container: HTMLElement, diff: PendingDif
 				cls: `diff-rename-match-score is-${level}`,
 				text: best.score === 1 ? "Identical contents" : `${Math.floor(best.score * 100)}% content similarity`,
 			});
-			summary.createSpan({text: "; confirmation required."});
+			summary.createSpan({text: "; possible match."});
 			if (candidates.length > 1) container.createDiv({text: `${candidates.length - 1} other possible matches available.`});
 		} else if (diff.renameDecisionPending) {
 			container.createDiv({text: "Association undone. Select a renamed file or treat these as separate files to enable deletion actions."});

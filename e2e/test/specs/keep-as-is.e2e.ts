@@ -46,6 +46,25 @@ describe("Keep as is", () => {
       return !!app.vault.getAbstractFileByPath("old/source.md");
     })).toBe(false);
   });
+
+  it("offers one group decision from both rows and a blocked rename preview", async () => {
+    await seedGroup();
+    expect((await $$(".diff-view-section .diff-keep-group")).length).toBe(2);
+    await $('[aria-label="Collapse all files"]').click();
+    await $(".diff-view-section .diff-keep-group").click();
+    expect(await $(".diff-keep-confirm").getText()).toContain("(2)");
+    await $(".diff-keep-modal").$("button=Cancel").click();
+    await $(".diff-view-section-left").click();
+    await $("button=Review match…").click();
+    await $(".diff-rename-options .diff-keep-group").waitForDisplayed();
+    expect(await $(".diff-rename-modal").getText()).toContain("different content history");
+    await $(".diff-rename-options .diff-keep-group").click();
+    expect(await $(".diff-keep-confirm").getText()).toContain("(2)");
+    await $(".diff-keep-confirm").click();
+    await ObsidianApp.waitForDiffSectionCount(1);
+    expect(await $(".diff-view-filepath").getText()).toBe("draft.md");
+    expect(await ObsidianApp.readFileFromVault("target.md")).toBe("current");
+  });
 });
 
 describe("Folder acceptance", () => {

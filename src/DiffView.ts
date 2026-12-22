@@ -70,6 +70,8 @@ export interface PendingDiff extends ReviewSnapshot {
 	onCloseUnchanged?: () => Promise<boolean>;
 	onReject: () => Promise<boolean>;
 	onKeepDeletion: () => Promise<boolean>;
+	onKeepGroup?: (target?: string) => void;
+	onShowReview?: (target: string) => void;
 	onFindRename?: () => void;
 	onConfirmRename?: (target: string) => Promise<void>;
 	onKeepSeparate?: () => void;
@@ -237,16 +239,20 @@ export class DiffView extends ItemView {
 			? "This file changed earlier, then returned to the saved original. No content changes remain."
 			: "No changes remain. The current file contents match the saved original.");
 		section.rejectButton?.toggle(!unchanged);
-		if (section.acceptButton) section.acceptButton.disabled = unresolvedRename(diff);
+		const linked = unresolvedRename(diff);
+		if (section.acceptButton) {
+			section.acceptButton.disabled = linked && !diff.onKeepGroup;
+			section.acceptButton.classList.toggle("diff-keep-group", linked);
+		}
 		if (section.rejectButton) section.rejectButton.disabled = unresolvedRename(diff);
 		const labels = reviewLabels(diff);
-		section.acceptButton?.setText(labels.keep);
+		section.acceptButton?.setText(linked ? "Keep linked reviews as is…" : labels.keep);
 		section.rejectButton?.setText(labels.restore);
-		if (section.acceptButton) section.acceptButton.title = unresolvedRename(diff)
-			? "Confirm a rename or treat as separate files first."
+		if (section.acceptButton) section.acceptButton.title = linked
+			? "Check connected reviews and keep the current files and paths without confirming a rename."
 			: diff.deleted ? `Leave ${path} deleted and close its review. Other files are not changed.` : labels.keep;
 		if (section.rejectButton) section.rejectButton.title = unresolvedRename(diff)
-			? "Confirm a rename or treat as separate files first."
+			? "Expand this file to keep linked reviews as is, confirm a rename or separate the files."
 			: diff.deleted ? `Restore the saved original at ${path}. Other files are not changed.` : labels.restore;
 		section.reviewControls?.update(diff.conflicted, diff.missing, diff.deleted);
 		this.updateBulkCounts();
@@ -382,7 +388,11 @@ export class DiffView extends ItemView {
 			}
 			section.unchangedNote = block.createDiv({cls: "diff-view-unchanged-note", attr: {role: "status", "aria-live": "polite"}});
 			this.updateReviewStatus(path);
-			acceptBtn.addEventListener("click", (e) => { e.stopPropagation(); void this.handleAccept(path); });
+			acceptBtn.addEventListener("click", e => {
+				e.stopPropagation();
+				if (unresolvedRename(section.diff)) section.diff.onKeepGroup?.();
+				else void this.handleAccept(path);
+			});
 			rejectBtn.addEventListener("click", (e) => { e.stopPropagation(); void this.handleReject(path); });
 
 			section.suggestions = block.createDiv({cls: "diff-view-rename-suggestions"});
@@ -581,6 +591,10 @@ export class DiffView extends ItemView {
 		} finally {
 			this.applying.delete(path);
 		}
+	}
+
+	showReview(path: string): void {
+		this.reviewNavigation?.open([...this.sections.keys()].indexOf(path));
 	}
 
 	private openRenameBatch(action: BatchRenameAction): void {

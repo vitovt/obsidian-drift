@@ -16,9 +16,17 @@ export class KeepAsIsModal extends Modal {
 	private closed = false;
 	private groups: KeepGroup[];
 
-	constructor(app: App, private host: KeepHost, paths: string[], private scopeLabel: string) {
+	constructor(app: App, private host: KeepHost, paths: string[], private scopeLabel: string, linked = false) {
 		super(app);
 		this.groups = planKeep(host, paths);
+		// A manually selected destination may have no automatic link. Treat
+		// everything named by this explicit group action as one decision.
+		if (linked) this.groups = [{
+			files: this.groups.flatMap(group => group.files),
+			reviews: this.groups.flatMap(group => group.reviews),
+			blocked: this.groups.flatMap(group => group.blocked),
+			extra: [],
+		}];
 	}
 
 	onOpen(): void {
@@ -49,6 +57,8 @@ export class KeepAsIsModal extends Modal {
 			summary.setText(`${rows.length} to close · ${deleted} absent files · ${linked} awaiting rename decisions`);
 			list.empty();
 			fileList(list, "Outside this scope", extra, true);
+			fileList(list, "Possible destinations with no pending review", ready.flatMap(group =>
+				group.files.filter(item => !item.review).map(item => item.path)), true);
 			for (const group of this.groups) {
 				if (group.blocked.length) {
 					fileList(list, `Stays open — ${group.blocked.join(", ")}`, group.reviews.map(row => row.path));
