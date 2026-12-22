@@ -97,11 +97,14 @@
 .diff-rename-filename strong {
 	font-weight: 750;
 	color: var(--text-normal);
+}
+
+.diff-rename-paths .diff-rename-filename strong {
 	border-bottom: 2px solid var(--text-success);
 }
 
 .diff-rename-path:first-child:not(:only-child) strong,
-.diff-view-filepath > .diff-rename-filename:first-child strong {
+.diff-view-filepath > .diff-rename-filename:first-child:not(:only-child) strong {
 	border-bottom: 2px dashed var(--text-error);
 }
 
@@ -680,7 +683,11 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	margin-inline-end: auto;
 }
 
-.drift-modes button[aria-pressed="true"]::before {
+.drift-modes button[aria-pressed="false"]::before {
+	visibility: hidden;
+}
+
+.drift-modes button::before {
 	content: "✓";
 	margin-inline-end: 4px;
 	font-weight: 800;
@@ -1093,7 +1100,15 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	color: var(--text-normal);
 }
 
+.drift-move-line .drift-context-control {
+	flex: 1 1 15em;
+	min-width: 0;
+}
+
 .drift-move-line select {
+	appearance: none;
+	background-image: none;
+	padding-inline-end: 26px;
 	min-width: 0;
 	max-width: 100%;
 	flex: 1 1 15em;

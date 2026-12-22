@@ -13,6 +13,7 @@ export class InlineMove {
 	private button: HTMLButtonElement;
 	private started = false;
 	preview?: MovePreview;
+	onReady?: () => void;
 	target: string;
 
 	constructor(private diff: PendingDiff, parent: HTMLElement, actions: HTMLElement,
@@ -25,7 +26,8 @@ export class InlineMove {
 		this.paths = parent.createDiv();
 		const line = parent.createDiv({cls: "drift-move-line"});
 		if (!this.selected) {
-			const picker = this.picker = line.createEl("select", {attr: {"aria-label": "Choose destination"}});
+			const control = line.createSpan({cls: "drift-context-control"});
+			const picker = this.picker = control.createEl("select", {attr: {"aria-label": "Choose destination"}});
 			picker.createEl("option", {value: "", text: `${candidates.length} matches · previewing first`}).disabled = true;
 			for (const {path, score} of candidates) picker.createEl("option", {value: path, text: `${Math.floor(score * 100)}% · ${path}`});
 			picker.value = "";
@@ -73,6 +75,8 @@ export class InlineMove {
 			this.score.setText(same ? "Identical contents" : score && score < 1 ? `${Math.floor(score * 100)}% match` : "Content changed");
 			this.status.setText(move.reason ?? (same ? "Only the path changed." : ""));
 			this.display(move);
+			this.onReady?.();
+			this.onReady = undefined;
 			this.action(!this.selected ? "Choose match" : move.reason ? "Review options…" : same ? "Keep move" : "Keep move & edits");
 		} catch (error) {
 			if (generation === this.generation && this.active()) this.failed(error);

@@ -128,6 +128,7 @@ export class DiffView extends ItemView {
 	private activePath?: string;
 	private queue?: string[];
 	private collapsed = new Set<string>();
+	private reviewPosition?: {section: FileSection; offset: number; target?: string};
 	private continuousPosition?: (area: HTMLElement) => void;
 	private sections = new Map<string, FileSection>();
 	private lineWrapping = new Compartment();
@@ -592,7 +593,16 @@ export class DiffView extends ItemView {
 			go: index => { if (paths[index]) this.focusFile(paths[index]); },
 		} : undefined));
 		if (restore) restore(scrollArea);
-		else if (focusedMode) this.reviewNavigation.open(0, true);
+		else if (focusedMode) {
+			const position = this.reviewPosition;
+			const current = active && this.sections.get(active);
+			if (position && current === position.section && position.target === current.inline?.target) {
+				const resume = () => { if (scrollArea.isConnected) scrollArea.scrollTop = position.offset; };
+				if (current.inline && !current.inline.preview) current.inline.onReady = resume;
+				else resume();
+			} else this.reviewNavigation.open(0, true);
+			this.reviewPosition = undefined;
+		}
 		if (focused && container.contains(focused)) focused.focus({preventScroll: true});
 	}
 
@@ -617,6 +627,10 @@ export class DiffView extends ItemView {
 	}
 
 	private switchMode(mode: ViewMode): void {
+		if (this.mode === "Review" && this.activePath) {
+			const section = this.sections.get(this.activePath);
+			if (section) this.reviewPosition = {section, offset: this.scrollArea?.scrollTop ?? 0, target: section.inline?.target};
+		}
 		if (mode === "Review" && this.mode === "Overview") {
 			const paths = this.overview.paths;
 			const path = this.activePath && paths.includes(this.activePath) ? this.activePath : paths[0];
@@ -631,6 +645,10 @@ export class DiffView extends ItemView {
 		this.mode = mode;
 		this.queue = undefined;
 		this.render(mode === "Continuous" ? this.continuousPosition : undefined);
+		if (mode === "Continuous" && !this.continuousPosition && this.activePath) {
+			const block = this.sections.get(this.activePath)?.header?.parentElement;
+			if (block && this.scrollArea) alignSection(this.scrollArea, block);
+		}
 	}
 
 	private focusFile(path: string): void {

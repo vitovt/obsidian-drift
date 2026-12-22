@@ -8,7 +8,7 @@ Review changes to Markdown notes in one place inside Obsidian. Drift compares th
 
 Use the checkbox beside a file to limit **Keep selected** and **Restore selected** to selected reviews. With no selection, those buttons apply to all reviews. The compact selection icon beside Expand/Collapse selects all files when none or some are selected; when all are selected, it clears every checkbox. Its icon and tooltip show the next action. Clearing selection returns to the all-files scope. Unresolved rename decisions and other existing safety exclusions still apply; export continues to include all eligible reviews independently of selection.
 
-The **Word wrap** and **Word-level highlighting** icons beside these controls toggle the same saved options as Settings. Active buttons show which options are enabled, and changes apply to all open diff panels.
+The **Word wrap** and **Word-level highlighting** icons beside the context selector toggle the same saved options as Settings. Active buttons show which options are enabled, and changes apply to all open diff panels.
 
 The **… → Open file in new tab** action opens the current file on disk in a new tab without applying or closing its review. It opens the current path of a confirmed rename, and is hidden for missing files. Edited review drafts remain in the comparison until explicitly saved.
 
@@ -221,7 +221,7 @@ If **Advanced comparison…** finds incompatible histories, the same action appe
 
 ## Review modes
 
-Open a file from **Overview** or select **Review** in the top bar to work on a single file with the file actions, pane labels, Undo and Redo pinned above the diff. Select **Overview** or **Continuous** to return to the list you opened it from. **Skip** leaves the review pending and wraps at the end. **Previous file** and **Next file** move without accepting changes. Resolving a file advances to the next pending review.
+Open a file from **Overview** or select **Review** in the top bar to work on a single file with the file actions, pane labels, Undo and Redo pinned above the diff. Select **Overview** or **Continuous** to return to that list. Reopening the same comparison restores your scroll position. **Skip** leaves the review pending and wraps at the end. **Previous file** and **Next file** move without accepting changes. Resolving a file advances to the next pending review.
 
 **Continuous** shows the original expandable list with the existing bulk actions, export, and sticky headers. Switching views preserves drafts and session undo history.
 

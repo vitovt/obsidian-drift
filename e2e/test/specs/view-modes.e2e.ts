@@ -41,6 +41,9 @@ describe("Review modes", () => {
       return area.scrollTop > 100 && undo.top >= area.getBoundingClientRect().top && undo.bottom < area.getBoundingClientRect().bottom;
     }));
     await browser.saveScreenshot("/tmp/drift-review-stage3.png");
+    await $("button=Overview").click();
+    await $('.drift-modes [aria-label="Review"]').click();
+    await browser.waitUntil(async () => browser.execute(() => document.querySelector(".diff-view-scroll")!.scrollTop > 100));
     await $("button=Skip").click();
     expect(await $(".diff-view-filepath").getText()).toBe("second.md");
     await $(".diff-view-btn-accept").click();
