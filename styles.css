@@ -75,19 +75,39 @@
 }
 
 .diff-rename-paths {
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-	overflow-wrap: anywhere;
+	display: grid;
+	gap: 4px;
+	font-size: var(--font-ui-small);
 }
 
 .diff-rename-paths > .diff-rename-path {
-	flex: 1;
-	min-width: 0;
+	display: grid;
+	grid-template-columns: 4ch minmax(0, 1fr) auto;
+	gap: 10px;
+	align-items: baseline;
 }
 
-.diff-rename-path strong {
+.diff-rename-filename {
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+	user-select: text;
+	cursor: text;
+}
+
+.diff-rename-filename strong {
+	font-weight: 750;
 	color: var(--text-normal);
+	border-bottom: 2px solid var(--text-success);
+}
+
+.diff-rename-path:first-child:not(:only-child) strong,
+.diff-view-filepath > .diff-rename-filename:first-child strong {
+	border-bottom: 2px dashed var(--text-error);
+}
+
+.drift-path-label {
+	color: var(--text-muted);
+	font-weight: 600;
 }
 
 .diff-rename-path .clickable-icon {
