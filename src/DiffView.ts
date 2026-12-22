@@ -173,7 +173,7 @@ export class DiffView extends ItemView {
 		for (const [path, section] of this.sections) {
 			if (!section.mergeView) continue;
 			if (algorithmChanged) {
-				this.createMergeView(path, section);
+				if (!section.inline || section.inline.preview) this.createMergeView(path, section);
 				continue;
 			}
 			if (contextChanged) applyContext(section.mergeView, this.context);
@@ -548,11 +548,16 @@ export class DiffView extends ItemView {
 			});
 			rejectBtn.addEventListener("click", (e) => { e.stopPropagation(); this.confirmFile(path); });
 
-			section.suggestions = block.createDiv({cls: "diff-view-rename-suggestions"});
 			const key = this.layoutKey(path, section.diff);
-			const wasInline = !!section.inline;
+			if (candidate && section.inline && section.suggestions && section.mergeContainer && section.layoutKey === key) {
+				block.append(section.suggestions, section.mergeContainer);
+				section.inline.attach(actions);
+				this.setExpanded(path, section, focusedMode || section.expanded);
+				continue;
+			}
+			section.suggestions = block.createDiv({cls: "diff-view-rename-suggestions"});
 			section.inline = undefined;
-			if (!candidate && !wasInline && section.mergeContainer && section.layoutKey === key) block.appendChild(section.mergeContainer);
+			if (!candidate && section.mergeContainer && section.layoutKey === key) block.appendChild(section.mergeContainer);
 			else {
 				this.destroyMergeView(section);
 				section.mergeContainer = block.createDiv({cls: "diff-view-merge cm-s-obsidian mod-cm6"});
@@ -563,7 +568,7 @@ export class DiffView extends ItemView {
 					section.mergeContainer?.empty();
 					if (move && move.content !== section.diff.oldContent) this.createMergeView(path, section);
 					this.reviewNavigation?.refresh();
-				}, () => section.inline === inline && header.isConnected && this.sections.get(path) === section);
+				}, () => section.inline === inline && !!section.header?.isConnected && this.sections.get(path) === section);
 				section.inline = inline;
 				if (section.diff.savedDrafts?.length) {
 					const saved = section.suggestions.createEl("button", {text: `Saved drafts… (${section.diff.savedDrafts.length})`});

@@ -21,7 +21,7 @@ export class InlineMove {
 		this.target = candidates[0]!.path;
 		this.selected = candidates.length === 1;
 		this.button = actions.createEl("button", {cls: "diff-view-btn mod-cta drift-move-action"});
-		actions.prepend(this.button);
+		this.attach(actions);
 		this.paths = parent.createDiv();
 		const line = parent.createDiv({cls: "drift-move-line"});
 		if (!this.selected) {
@@ -38,6 +38,10 @@ export class InlineMove {
 		this.score = line.createSpan({cls: "drift-move-score"});
 		this.status = line.createSpan({attr: {role: "status"}});
 		this.button.addEventListener("click", () => this.decide());
+	}
+
+	attach(actions: HTMLElement): void {
+		actions.prepend(this.button);
 	}
 
 	start(): void {

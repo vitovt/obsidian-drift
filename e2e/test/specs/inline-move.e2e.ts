@@ -56,6 +56,20 @@ describe("Inline move review", () => {
     await $("button=Keep move").waitForDisplayed();
     expect(await $(".drift-move-line").getText()).toContain("Only the path changed");
     await browser.saveScreenshot("/tmp/drift-stage8-continuous.png");
+    await browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      plugin.pendingDiffs.delete("next.md");
+      plugin.getExistingDiffView().syncFiles(plugin.pendingDiffs);
+    });
+    expect(await $('[aria-label="Choose destination"]').getValue()).toBe("other.md");
+    await browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      const path = "next.md";
+      plugin.pendingDiffs.set(path, plugin.makeDiffCallbacks(path, "old", plugin.baselines.get(path)));
+      plugin.getExistingDiffView().syncFiles(plugin.pendingDiffs);
+    });
     await $("button=Keep move").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await ObsidianApp.readFileFromVault("Projects/history/Report.md")).toContain("Approved");
