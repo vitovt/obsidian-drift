@@ -208,3 +208,9 @@ For a parent folder, select **Select folder** in the toolbar and search by path.
 From either side of a possible rename, select **Keep linked reviews as is…** to see the whole connected group, even across folders. One confirmation closes the group together if all its reviews are eligible. This action is independent of the checkbox selection.
 
 If **Review match…** finds incompatible histories, the same action appears above the comparison. To preserve both histories instead, select **Treat this pair as separate**. Drift dismisses only that match and opens the destination review. Other possible links can still be reviewed. Use **Confirm rename** for compatible histories when you want to associate the paths and continue reviewing the content.
+
+## Review modes
+
+Choose **Review** to work on a single file with the file actions pinned above the diff. **Skip** leaves the review pending and wraps at the end. **Previous file** and **Next file** move without accepting changes. Resolving a file advances to the next pending review.
+
+**Continuous** shows the original expandable list with the existing bulk actions, export, and sticky headers. Switching views preserves drafts and session undo history.

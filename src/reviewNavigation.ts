@@ -38,7 +38,8 @@ export class ReviewNavigation extends Component {
 	private nextChange: HTMLButtonElement;
 
 	constructor(private area: HTMLElement, private sections: Map<string, Section>,
-		private expand: (path: string) => void) {
+		private expand: (path: string) => void,
+		private focus?: {index: number; count: number; go: (index: number) => void}) {
 		super();
 		const bar = area.parentElement!.createDiv({cls: "diff-review-navigation"});
 		area.before(bar);
@@ -49,9 +50,14 @@ export class ReviewNavigation extends Component {
 			this.registerDomEvent(el, "click", action);
 			return el;
 		};
-		this.previousFile = button("Previous file", "chevron-left", () => this.open(this.state().file - 1));
+		this.previousFile = button("Previous file", "chevron-left", () => this.move(-1));
 		this.fileCount = bar.createSpan();
-		this.nextFile = button("Next file", "chevron-right", () => this.open(this.state().file + 1));
+		this.nextFile = button("Next file", "chevron-right", () => this.move(1));
+		if (focus) {
+			const skip = bar.createEl("button", {cls: "diff-view-btn", text: "Skip"});
+			skip.disabled = focus.count < 2;
+			this.registerDomEvent(skip, "click", () => focus.go((focus.index + 1) % focus.count));
+		}
 		this.previousChange = button("Previous change", "arrow-up", () => this.jump(-1));
 		this.changeCount = bar.createSpan();
 		this.nextChange = button("Next change", "arrow-down", () => this.jump(1));
@@ -65,6 +71,11 @@ export class ReviewNavigation extends Component {
 			if (this.frame !== undefined) area.win.cancelAnimationFrame(this.frame);
 		});
 		this.refresh();
+	}
+
+	private move(step: number): void {
+		if (this.focus) this.focus.go(this.focus.index + step);
+		else this.open(this.state().file + step);
 	}
 
 	private state() {
@@ -83,10 +94,12 @@ export class ReviewNavigation extends Component {
 			this.frame = undefined;
 			const {file, merge, change} = this.state();
 			const count = merge?.chunks.length ?? 0;
-			this.fileCount.setText(`File ${file + 1} / ${this.sections.size}`);
+			const position = this.focus?.index ?? file;
+			const total = this.focus?.count ?? this.sections.size;
+			this.fileCount.setText(`File ${position + 1} / ${total}`);
 			this.changeCount.setText(count ? `Change ${change < 0 ? "–" : change + 1} / ${count}` : "Change —");
-			this.previousFile.disabled = file <= 0;
-			this.nextFile.disabled = file < 0 || file + 1 >= this.sections.size;
+			this.previousFile.disabled = position <= 0;
+			this.nextFile.disabled = position < 0 || position + 1 >= total;
 			this.previousChange.disabled = change <= 0;
 			this.nextChange.disabled = change + 1 >= count;
 		});

@@ -637,3 +637,61 @@ body:has(.diff-view-filepath:hover) .tooltip {
 .diff-view-section-header:not(.is-expanded):has(.diff-keep-group) .diff-view-actions .diff-view-btn:disabled {
 	display: none;
 }
+
+.drift-modes, .drift-tabs {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-wrap: wrap;
+}
+
+.drift-modes {
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.drift-tabs {
+	margin-inline-end: auto;
+	background: var(--background-secondary);
+	border-radius: var(--radius-m);
+	padding: 3px;
+}
+
+.drift-tabs button {
+	font-size: var(--font-ui-small);
+	height: 26px;
+	color: var(--text-muted);
+	box-shadow: none;
+	background: transparent;
+}
+
+.drift-tabs button:hover {
+	background: var(--background-modifier-hover);
+}
+
+.drift-tabs button[aria-pressed="true"] {
+	background: var(--background-primary);
+	box-shadow: var(--input-shadow);
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+}
+
+.drift-modes .clickable-icon[aria-pressed="true"] {
+	color: var(--text-accent);
+	background-color: var(--background-modifier-active-hover);
+}
+
+.drift-focused .diff-view-section-left {
+	cursor: default;
+}
+
+.drift-focused .diff-view-chevron,
+.drift-focused .diff-view-select,
+.drift-focused .diff-keep-folder {
+	display: none;
+}
+
+.drift-focused .diff-view-section > .diff-view-merge {
+	margin: 0;
+	border-inline-start: none;
+}
