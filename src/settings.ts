@@ -1,3 +1,4 @@
+import {reviewKeys} from "./reviewKeys";
 import {App, Notice, PluginSettingTab, Setting} from "obsidian";
 import type {ViewMode} from "./viewModes";
 import type ExternalDiffPlugin from "./main";
@@ -27,6 +28,7 @@ export interface ExternalDiffSettings {
 	ignoreEmptyFileChanges: boolean;
 	ignoreList: string;
 	focusDiffOnChange: boolean;
+	reviewShortcuts: boolean;
 	defaultView: ViewMode | "Automatic";
 	wordWrap: boolean;
 	wordLevelHighlighting: boolean;
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: ExternalDiffSettings = {
 	ignoreEmptyFileChanges: false,
 	ignoreList: "",
 	focusDiffOnChange: false,
+	reviewShortcuts: true,
 	defaultView: "Automatic",
 	wordWrap: false,
 	wordLevelHighlighting: false,
@@ -208,6 +211,13 @@ export class ExternalDiffSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					}
 				}));
+		new Setting(display)
+			.setName("Review shortcuts")
+			.setDesc(Object.entries(reviewKeys).map(([key, action]) => `${key.toUpperCase()} — ${action}`).join(" · "))
+			.addToggle(toggle => toggle.setValue(this.plugin.settings.reviewShortcuts).onChange(async value => {
+				this.plugin.settings.reviewShortcuts = value;
+				await this.plugin.saveSettings();
+			}));
 		new Setting(display)
 			.setName("Focus diff tab on external change")
 			.setDesc("Switch to the diff tab whenever an external change is detected")

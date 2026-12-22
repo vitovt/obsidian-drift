@@ -66,7 +66,7 @@ export class ReviewNavigation extends Component {
 		if (focus) {
 			const skip = bar.createEl("button", {cls: "diff-view-btn", text: "Skip"});
 			skip.disabled = focus.count < 2;
-			this.registerDomEvent(skip, "click", () => focus.go((focus.index + 1) % focus.count));
+			this.registerDomEvent(skip, "click", () => this.skip());
 		}
 		this.previousChange = button("Previous change", "arrow-up", () => this.jump(-1));
 		this.changeCount = bar.createSpan({cls: "drift-counter"});
@@ -83,7 +83,13 @@ export class ReviewNavigation extends Component {
 		this.refresh();
 	}
 
-	private move(step: number): void {
+	skip(): void {
+		if (this.focus) {
+			if (this.focus.count > 1) this.focus.go((this.focus.index + 1) % this.focus.count);
+		} else if (this.sections.size > 1) this.open((this.state().file + 1) % this.sections.size);
+	}
+
+	move(step: number): void {
 		if (this.focus) this.focus.go(this.focus.index + step);
 		else this.open(this.state().file + step);
 	}
@@ -138,7 +144,7 @@ export class ReviewNavigation extends Component {
 		this.refresh();
 	}
 
-	private jump(direction: number): void {
+	jump(direction: number): void {
 		const {merge, section, change, edge} = this.state();
 		const block = section?.header?.parentElement;
 		const index = change + direction;

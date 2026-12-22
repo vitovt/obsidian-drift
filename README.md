@@ -220,3 +220,7 @@ Open a file from **Overview** or select **Review** in the Continuous navigation 
 A folder checkbox and **Keep folder…** cover the matching rows directly under that heading. Search for a folder path ending in `/` to include descendants across headings. **Keep matching as is…** covers filtered results including collapsed groups. With a selection, only checked matches are included. Hidden selections stay checked and are excluded. Clear the selection to act on all matches. **Continuous** uses the entire list and its existing selection rules.
 
 Choose **Settings → Drift → Review display → Default view** to start in a particular mode. **Automatic** opens Overview when a tab starts with five or more pending files and Continuous for smaller queues. Incoming changes never switch an open tab to another mode just because the count increased.
+
+### Review shortcuts
+
+With Drift active in Review or Continuous, use **J / K** for next / previous file, **N / P** for next / previous change, and **S** to skip without accepting and wrap at the end. **Esc** returns from Review to the view you came from. Click the navigation bar to leave the editor before using letter shortcuts. Disable these keys in **Settings → Drift → Review display → Review shortcuts**.

@@ -14,6 +14,7 @@ import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
 import {folderAction, inFolder, ReviewFolderPicker} from "./reviewFolders";
 import type {RequestKeep} from "./keepAsIsModal";
+import {reviewKey} from "./reviewKeys";
 import {ReviewNavigation} from "./reviewNavigation";
 import {Overview} from "./overview";
 import {initialMode, reviewBar, reviewDisplay, type ViewMode} from "./viewModes";
@@ -281,7 +282,28 @@ export class DiffView extends ItemView {
 		this.updateBulkCounts();
 	}
 
-	async onOpen(): Promise<void> {}
+	onOpen(): Promise<void> {
+		this.registerDomEvent(this.containerEl.ownerDocument, "keydown", event => {
+			const navigation = this.reviewNavigation;
+			if (!navigation || !this.settings.reviewShortcuts || this.app.workspace.getActiveViewOfType(DiffView) !== this) return;
+			const doc = this.containerEl.ownerDocument;
+			if (event.target !== doc.body && !this.contentEl.contains(event.target as Node)) return;
+			if (doc.querySelector(".modal-container, .menu, .suggestion-container")) return;
+			const key = reviewKey(event);
+			if (!key || (key === "escape" && this.mode !== "Review")) return;
+			event.preventDefault();
+			if (event.repeat) return;
+			switch (key) {
+				case "j": navigation.move(1); break;
+				case "k": navigation.move(-1); break;
+				case "n": navigation.jump(1); break;
+				case "p": navigation.jump(-1); break;
+				case "s": navigation.skip(); break;
+				case "escape": this.switchMode(this.reviewParent); break;
+			}
+		});
+		return Promise.resolve();
+	}
 
 	onClose(): Promise<void> {
 		for (const section of this.sections.values()) {
