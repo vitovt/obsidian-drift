@@ -1,3 +1,5 @@
+import type {MergeView} from "@codemirror/merge";
+import type {ReviewContext} from "./reviewContext";
 import {Facet, StateEffect, StateField, RangeSetBuilder, Text} from "@codemirror/state";
 import {Decoration, EditorView, WidgetType} from "@codemirror/view";
 
@@ -11,7 +13,7 @@ export interface FoldRange {
 	lines: number;
 }
 
-export const setFoldRanges = StateEffect.define<FoldRange[]>();
+const setFoldRanges = StateEffect.define<FoldRange[]>();
 export const toggleFold = StateEffect.define<number>();
 
 class CollapsedWidget extends WidgetType {
@@ -163,4 +165,33 @@ export function computeUnchangedRanges(
 	}
 	foldThrough(doc.lines);
 	return ranges;
+}
+
+function sameRanges(before: FoldRange[], after: FoldRange[]): boolean {
+	return before.length === after.length && after.every(({from, to, lines}, i) =>
+		before[i]!.from === from && before[i]!.to === to && before[i]!.lines === lines);
+}
+
+/** Keep explicitly opened gaps in sync even when a draft splits or joins chunks. */
+export function applyContext(merge: MergeView, context: ReviewContext, edit?: {typing: boolean}): void {
+	const {a, b, chunks} = merge;
+	const left = context === "full" ? [] : computeUnchangedRanges(a.state.doc, chunks, "a", context);
+	const right = context === "full" ? [] : computeUnchangedRanges(b.state.doc, chunks, "b", context);
+	const previous = a.state.field(foldField);
+	const reopen: StateEffect<number>[] = [];
+	if (edit) {
+		if (sameRanges(previous.ranges, left) && sameRanges(b.state.field(foldField).ranges, right)) return;
+		// Original positions are stable even if text was inserted in Result.
+		const opened = previous.ranges.filter((_, index) => !previous.foldedIds.has(index));
+		let next = 0;
+		const caret = b.state.selection.main.head;
+		left.forEach((range, index) => {
+			while (next < opened.length && opened[next]!.to < range.from) next++;
+			const gap = right[index];
+			const editing = edit.typing && gap && gap.from <= caret && caret <= gap.to;
+			if (editing || (opened[next] && opened[next]!.from <= range.to)) reopen.push(toggleFold.of(index));
+		});
+	}
+	a.dispatch({effects: [setFoldRanges.of(left), ...reopen]});
+	b.dispatch({effects: [setFoldRanges.of(right), ...reopen]});
 }

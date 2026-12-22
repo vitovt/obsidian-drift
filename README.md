@@ -262,3 +262,5 @@ Use the context selector in the Continuous summary row or beside the display con
 - **Full file** shows the entire comparison without folds.
 
 Select an unchanged-line count in either pane to expand that gap on both sides. Select it again to fold it. The display choice and last custom count persist across reloads. Changing the context leaves the draft, undo history, and export context untouched.
+
+Restoring a block refolds the unchanged text. Undo makes the changed block visible again. Gaps you opened manually stay open while editing. If no differences remain, the full comparison stays readable.

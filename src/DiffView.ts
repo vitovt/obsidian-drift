@@ -27,7 +27,7 @@ import {unresolvedRename, renameOnly, noContentChanges, type ReviewSnapshot} fro
 import {createHorizontalScrollSync, synchronizedScroll} from "./syncScroll";
 import {patienceDiff} from "./patienceDiff";
 import {wordDiff} from "./wordDiff";
-import {foldUnchangedExtension, computeUnchangedRanges, setFoldRanges, toggleFold} from "./foldUnchanged";
+import {foldUnchangedExtension, applyContext, toggleFold} from "./foldUnchanged";
 
 /** Line-based diff using patience algorithm, converted to CodeMirror Change[] with character offsets. */
 function lineDiff(a: string, b: string): readonly Change[] {
@@ -166,7 +166,7 @@ export class DiffView extends ItemView {
 				this.createMergeView(path, section);
 				continue;
 			}
-			if (contextChanged) this.applyContext(section.mergeView);
+			if (contextChanged) applyContext(section.mergeView, this.context);
 			for (const editor of [section.mergeView.a, section.mergeView.b]) {
 				if (editor.lineWrapping === this.settings.wordWrap) continue;
 				editor.dispatch({
@@ -694,6 +694,16 @@ export class DiffView extends ItemView {
 						if (update.docChanged || update.geometryChanged) this.reviewNavigation?.refresh();
 						if (update.docChanged) {
 							section.diff.onDraftChange(update.state.doc.toString());
+							// MergeView updates the other pane after this listener returns.
+							const merge = section.mergeView;
+							if (merge && this.context !== "full") {
+								const typing = update.transactions.some(tr => tr.isUserEvent("input") || tr.isUserEvent("delete"));
+								queueMicrotask(() => {
+									if (section.mergeView !== merge || merge.b.state.doc !== update.state.doc) return;
+									applyContext(merge, this.context, {typing});
+									this.reviewNavigation?.refresh();
+								});
+							}
 							this.updateExportAvailability();
 						}
 						this.updateReviewStatus(path);
@@ -723,17 +733,8 @@ export class DiffView extends ItemView {
 		section.scrollbar = this.addChild(new DiffScrollbar(section.mergeContainer,
 			section.mergeView, syncScrollEnabled, syncScroll));
 
-		this.applyContext(section.mergeView);
+		applyContext(section.mergeView, this.context);
 		this.updateReviewStatus(path);
-	}
-
-	private applyContext(merge: MergeView): void {
-		for (const side of ["a", "b"] as const) {
-			const editor = merge[side];
-			const ranges = this.context === "full" ? [] :
-				computeUnchangedRanges(editor.state.doc, merge.chunks, side, this.context);
-			editor.dispatch({effects: setFoldRanges.of(ranges)});
-		}
 	}
 
 	private async openReviewedFile(path: string, section: FileSection): Promise<void> {

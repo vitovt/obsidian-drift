@@ -62,4 +62,38 @@ describe("Review context", () => {
       return app.plugins.plugins.drift.settings.exportContextLines;
     })).toBe(3);
   });
+
+  it("refolds a restored block and preserves draft history across context switches", async () => {
+    await $(".diff-view-revert-btn").click();
+    await browser.waitUntil(async () => (await visible("b")).length === 1);
+    expect(await visible("b")).toEqual(["Updated"]);
+    await select("full");
+    expect((await ObsidianApp.getMergeViewContent())!.b).toContain("Line 4");
+    await select("0");
+    await $('.diff-view-history-actions [aria-label="Undo"]').click();
+    await browser.waitUntil(async () => (await visible("b")).length === 2);
+    expect(await visible("b")).toEqual(["Replaced", "Updated"]);
+    await $('.diff-view-history-actions [aria-label="Redo"]').click();
+    await browser.waitUntil(async () => (await visible("b")).length === 1);
+    expect(await ObsidianApp.readFileFromVault("Context.md")).toContain("Replaced");
+  });
+
+  it("shows inserted and deleted blocks on their respective sides", async () => {
+    await browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      const path = "Context.md";
+      const before = "start\nremove\nsame one\nsame two\nsame three\nend";
+      const after = "start\nsame one\nsame two\nsame three\ninsert\nend";
+      const diff = plugin.makeDiffCallbacks(path, before, after);
+      plugin.pendingDiffs.set(path, diff);
+      plugin.getExistingDiffView().addFile(path, diff);
+    });
+    expect(await visible("a")).toEqual(["remove"]);
+    expect(await visible("b")).toEqual(["insert"]);
+    await browser.saveScreenshot("/tmp/drift-insert-delete.png");
+    await select("1");
+    expect(await visible("a")).toEqual(["start", "remove", "same one", "same three", "end"]);
+    expect(await visible("b")).toEqual(["start", "same one", "same three", "insert", "end"]);
+  });
 });
