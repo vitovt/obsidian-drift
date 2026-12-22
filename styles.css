@@ -12,7 +12,7 @@
 
 .diff-view-toolbar {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	grid-template-columns: auto minmax(0, 1fr);
 	align-items: center;
 	flex-shrink: 0;
 	gap: 6px;
@@ -38,6 +38,7 @@
 
 .diff-view-toolbar-actions {
 	grid-column: 2;
+	justify-content: flex-end;
 }
 
 .diff-view-scroll {
@@ -567,4 +568,40 @@ body:has(.diff-view-filepath:hover) .tooltip {
 
 .diff-review-navigation button:disabled {
 	opacity: 0.35;
+}
+
+.diff-keep-modal {
+	overflow-wrap: anywhere;
+}
+
+.diff-keep-summary {
+	color: var(--text-muted);
+	margin-bottom: 8px;
+}
+
+.diff-keep-list {
+	max-height: 36vh;
+	overflow-y: auto;
+}
+
+.diff-keep-list summary {
+	cursor: pointer;
+	font-weight: var(--font-semibold);
+	padding-block: 4px;
+}
+
+.diff-keep-list details > div {
+	padding: 2px 12px;
+	font-size: var(--font-ui-small);
+}
+
+.diff-keep-extra, .diff-keep-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 12px;
+}
+
+.diff-keep-actions {
+	justify-content: flex-end;
 }

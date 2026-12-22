@@ -190,3 +190,9 @@ Scroll through files and comparisons in one list. The expanded file's header kee
 **Previous change** and **Next change** move between changed blocks in the current expanded file without editing the draft or moving the caret. A dash before the total means you are above the first change. The counters follow the top of the visible list as you scroll.
 
 Resolving the expanded file at the top of the list advances to the next pending file, wrapping to the first if needed. Drift goes to the first changed block unless there are review decisions such as a rename or conflict to show first. Resolving a collapsed row or using bulk actions keeps the list compact. To skip a file and leave it pending, select **Next file**.
+
+## Keep as is
+
+Select **Keep as is…** to close pending reviews when you trust the current files, paths and deletions. With checkboxes selected, **Keep selected as is…** starts with only those reviews. The confirmation shows which comparisons will be discarded. This does not change note contents, restore deleted files or record a rename association.
+
+Drift handles connected rename suggestions together, including multiple missing notes pointing to the same file. Linked reviews outside the selection require explicit opt-in. Edited and saved drafts, conflicts and missing files needing recovery keep their groups open. A changed or unreadable file also leaves its group open. Other eligible groups can still close.

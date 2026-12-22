@@ -12,6 +12,7 @@ import {renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
+import type {RequestKeep} from "./keepAsIsModal";
 import {ReviewNavigation} from "./reviewNavigation";
 import {alignSection, rememberPosition} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
@@ -115,7 +116,8 @@ export class DiffView extends ItemView {
 
 	constructor(leaf: WorkspaceLeaf, private settings: ExternalDiffSettings, private matchingStatus: () => string = () => "",
 		private saveDisplaySettings: () => Promise<void> = () => Promise.resolve(),
-		private batchRename?: (paths: string[], action: BatchRenameAction) => void) {
+		private batchRename?: (paths: string[], action: BatchRenameAction) => void,
+		private requestKeep?: RequestKeep) {
 		super(leaf);
 		this.wordLevelHighlighting = settings.wordLevelHighlighting;
 	}
@@ -296,6 +298,9 @@ export class DiffView extends ItemView {
 				this.updateBulkCounts();
 			}, {settings: this.settings, toggle: key => this.toggleDisplaySetting(key)}, this.batchRename && {
 				confirm: () => this.openRenameBatch("confirm"), separate: () => this.openRenameBatch("separate"),
+			}, () => {
+				const entries = this.bulkEntries();
+				this.requestKeep?.(entries.map(([path]) => path), entries.some(([, section]) => section.selected) ? "Selected reviews" : "All pending reviews");
 			}));
 		this.updateExportAvailability();
 
@@ -394,7 +399,7 @@ export class DiffView extends ItemView {
 	private updateOmissions(): void {
 		const uncertain = [...this.sections.values()].filter(({diff}) => unresolvedRename(diff)).length;
 		const matching = this.matchingStatus?.() ?? "";
-		this.omissionStatus?.setText([uncertain ? `${uncertain} files awaiting rename decisions are excluded from Keep/Restore and export.` : "", matching].filter(Boolean).join(" "));
+		this.omissionStatus?.setText([uncertain ? `${uncertain} files awaiting rename decisions are excluded from standard Keep/Restore and export. Use Keep as is to close them together.` : "", matching].filter(Boolean).join(" "));
 		this.omissionStatus?.toggle(uncertain > 0 || !!matching);
 	}
 

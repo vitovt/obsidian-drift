@@ -5,6 +5,7 @@ export type DiffDisplaySetting = "wordWrap" | "wordLevelHighlighting";
 type DisplaySettings = Pick<ExternalDiffSettings, DiffDisplaySetting>;
 
 export class DiffToolbar extends Component {
+	private keepAsIs: HTMLButtonElement;
 	private keepButton?: HTMLButtonElement;
 	private restoreButton?: HTMLButtonElement;
 	private counts: HTMLElement;
@@ -16,7 +17,8 @@ export class DiffToolbar extends Component {
 	private displayButtons = new Map<DiffDisplaySetting, HTMLButtonElement>();
 	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean) => void,
 		accept: () => void, reject: () => void, exportDiff: () => void, toggleSelection: () => void,
-		display: {settings: DisplaySettings; toggle: (key: DiffDisplaySetting) => void}, batch?: {confirm: () => void; separate: () => void}) {
+		display: {settings: DisplaySettings; toggle: (key: DiffDisplaySetting) => void}, batch: {confirm: () => void; separate: () => void} | undefined,
+		keepAsIs: () => void) {
 		super();
 		const toolbar = container.createDiv({cls: "diff-view-toolbar"});
 		const navigation = toolbar.createDiv({cls: "diff-view-toolbar-navigation"});
@@ -54,6 +56,9 @@ export class DiffToolbar extends Component {
 			this.registerDomEvent(acceptButton, "click", accept);
 			this.registerDomEvent(rejectButton, "click", reject);
 		}
+		this.keepAsIs = actions.createEl("button", {cls: "diff-view-btn diff-keep-as-is"});
+		setTooltip(this.keepAsIs, "Close reviews including unresolved renames. Check the scope first. Drafts and conflicts stay open.");
+		this.registerDomEvent(this.keepAsIs, "click", keepAsIs);
 		if (batch) {
 			this.renameActions = toolbar.createDiv({cls: "diff-view-toolbar-renames"});
 			this.renameButton = this.renameActions.createEl("button", {text: "Confirm selected renames…", cls: "diff-view-batch-renames"});
@@ -70,6 +75,7 @@ export class DiffToolbar extends Component {
 		for (const [key, button] of this.displayButtons) button.setAttribute("aria-pressed", String(settings[key]));
 	}
 	setCounts(counts: {keep: number; restore: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0, total = 0): void {
+		this.keepAsIs.setText(selected ? "Keep selected as is…" : "Keep as is…");
 		const allSelected = total > 0 && selected === total;
 		this.selectionButton.disabled = total === 0;
 		this.selectionButton.setAttribute("aria-label", allSelected ? "Clear selection" : "Select all files");

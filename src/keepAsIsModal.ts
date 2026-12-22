@@ -1,0 +1,86 @@
+import {App, Modal, Notice} from "obsidian";
+import {applyKeep, planKeep, type KeepGroup, type KeepHost} from "./keepAsIs";
+import {unresolvedRename} from "./reviewDraft";
+
+export type RequestKeep = (paths: string[], scope: string) => void;
+
+function fileList(container: HTMLElement, label: string, lines: string[], expanded = false): void {
+	if (!lines.length) return;
+	const details = container.createEl("details");
+	details.open = expanded;
+	details.createEl("summary", {text: label});
+	for (const text of lines) details.createDiv({text});
+}
+
+export class KeepAsIsModal extends Modal {
+	private closed = false;
+	private groups: KeepGroup[];
+
+	constructor(app: App, private host: KeepHost, paths: string[], private scopeLabel: string) {
+		super(app);
+		this.groups = planKeep(host, paths);
+	}
+
+	onOpen(): void {
+		this.modalEl.addClass("diff-keep-modal");
+		this.titleEl.setText("Keep as is?");
+		this.contentEl.createEl("strong", {text: this.scopeLabel});
+		this.contentEl.createEl("p", {text: "Close reviews and discard their comparisons. Files stay where they are and deleted files stay deleted. Drift won’t move or write notes, or decide which files were renamed."});
+		const eligible = this.groups.filter(group => !group.blocked.length);
+		const extra = eligible.flatMap(group => group.extra);
+		const summary = this.contentEl.createDiv({cls: "diff-keep-summary", attr: {"aria-live": "polite"}});
+		const list = this.contentEl.createDiv({cls: "diff-keep-list"});
+		let include = false;
+		if (extra.length) {
+			const label = this.contentEl.createEl("label", {cls: "diff-keep-extra"});
+			const checkbox = label.createEl("input", {type: "checkbox"});
+			label.createSpan({text: `Include ${extra.length} linked reviews outside this scope`});
+			checkbox.addEventListener("change", () => { include = checkbox.checked; render(); });
+		}
+		const actions = this.contentEl.createDiv({cls: "diff-keep-actions"});
+		const cancel = actions.createEl("button", {text: "Cancel"});
+		cancel.addEventListener("click", () => this.close());
+		const confirm = actions.createEl("button", {cls: "mod-cta diff-keep-confirm"});
+		const render = () => {
+			const ready = eligible.filter(group => include || !group.extra.length);
+			const rows = ready.flatMap(group => group.reviews);
+			const deleted = rows.filter(row => row.absent).length;
+			const linked = rows.filter(row => unresolvedRename(row.review)).length;
+			summary.setText(`${rows.length} to close · ${deleted} absent files · ${linked} awaiting rename decisions`);
+			list.empty();
+			fileList(list, "Outside this scope", extra, true);
+			for (const group of this.groups) {
+				if (group.blocked.length) {
+					fileList(list, `Stays open — ${group.blocked.join(", ")}`, group.reviews.map(row => row.path));
+				} else if (group.extra.length && !include) {
+					fileList(list, "Stays open unless linked reviews are included", group.reviews.map(row => row.path));
+				}
+			}
+			fileList(list, "Reviews to close", rows.map(row => row.absent ? `${row.path} (absent)` : row.path), rows.length <= 6);
+			confirm.disabled = !rows.length;
+			confirm.setText(`Keep as is (${rows.length})`);
+		};
+		render();
+		confirm.addEventListener("click", () => {
+			confirm.disabled = true;
+			confirm.setText("Checking files…");
+			const checkbox = this.contentEl.querySelector<HTMLInputElement>(".diff-keep-extra input");
+			if (checkbox) checkbox.disabled = true;
+			const expected = eligible.filter(group => include || !group.extra.length).flatMap(group => group.reviews).length;
+			void applyKeep({...this.host, active: () => !this.closed && this.host.active()}, this.groups, include).then(closed => {
+				if (this.closed) return;
+				this.close();
+				new Notice(`Closed ${closed} reviews. ${this.host.reviews.size} remain open.` +
+					(closed < expected ? " Changed, busy or unreadable groups stayed open." : ""));
+			}).catch(() => {
+				this.close();
+				new Notice("Could not complete the review update. Check the remaining reviews.");
+			});
+		});
+	}
+
+	onClose(): void {
+		this.closed = true;
+		this.contentEl.empty();
+	}
+}

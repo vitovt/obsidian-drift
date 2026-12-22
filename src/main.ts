@@ -9,6 +9,7 @@ import {SavedDraftModal, restoreSavedDraft} from "./savedDraftModal";
 import {EXPORT_TEXT_VIEW, ExportTextView} from "./export/ExportTextView";
 import {formatExportFilename} from "./export/filename";
 import {validContextLines} from "./export/unifiedDiff";
+import {KeepAsIsModal} from "./keepAsIsModal";
 import {RenameBatchModal} from "./renameBatchModal";
 import {RenameMatcher} from "./renameMatcher";
 import {RenameReviewModal} from "./renameReviewModal";
@@ -103,7 +104,8 @@ export default class ExternalDiffPlugin extends Plugin {
 
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
 			() => this.renameMatcher?.status ?? "", () => this.saveSettings(),
-			(paths, action) => new RenameBatchModal(this.app, this.app.vault, this.pendingDiffs, this.renameMatcher, paths, action).open()));
+			(paths, action) => new RenameBatchModal(this.app, this.app.vault, this.pendingDiffs, this.renameMatcher, paths, action).open(),
+			(paths, scope) => this.keepAsIs(paths, scope)));
 		this.registerView(EXPORT_TEXT_VIEW, leaf => new ExportTextView(leaf));
 
 		const syncEditors = () => this.programmaticEdits.sync(
@@ -698,6 +700,21 @@ export default class ExternalDiffPlugin extends Plugin {
 			view.addFile(path, diff);
 		}
 		return view;
+	}
+
+	private keepAsIs(paths: string[], scope: string): void {
+		new KeepAsIsModal(this.app, {
+			vault: this.app.vault, reviews: this.pendingDiffs, baselines: this.baselines,
+			active: () => !this.disposed && this.baselineReady,
+			busy: path => this.applying.has(path),
+			changed: () => {
+				this.renameMatcher.schedule();
+				void this.saveState();
+				const view = this.getExistingDiffView();
+				if (this.pendingDiffs.size) view?.syncFiles(this.pendingDiffs);
+				else view?.leaf.detach();
+			},
+		}, paths, scope).open();
 	}
 
 	/** Create callbacks for a pending diff and store them. */
