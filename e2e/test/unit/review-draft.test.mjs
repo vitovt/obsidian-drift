@@ -20,6 +20,7 @@ export class Setting {}
 export class App {}
 export class MarkdownView {}
 export class TAbstractFile {}
+export class TFolder extends TAbstractFile {}
 export class TFile { constructor(path) { this.path = path; this.extension = path.split('.').pop(); } }
 export class Notice { constructor() {} }
 export function setIcon() {}

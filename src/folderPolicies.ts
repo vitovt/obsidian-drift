@@ -13,7 +13,9 @@ interface Settings {folderRules?: FolderRule[]; ignoreList: string}
 
 export function validRules(value: unknown): FolderRule[] {
 	if (!Array.isArray(value)) return [];
-	return value.filter((rule): rule is FolderRule => typeof rule?.folder === "string" &&
+	const entries: unknown[] = value;
+	return entries.filter((rule): rule is FolderRule => !!rule && typeof rule === "object" &&
+		"folder" in rule && "policy" in rule && typeof rule.folder === "string" &&
 		rule.folder.split("/").every((part: string) => part && part !== "." && part !== "..") &&
 		typeof rule.policy === "string" && Object.prototype.hasOwnProperty.call(policies, rule.policy));
 }

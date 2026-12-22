@@ -1,3 +1,4 @@
+import {policySettings} from "./folderPolicyUI";
 import type {FolderRule} from "./folderPolicies";
 import {reviewKeys} from "./reviewKeys";
 import {App, Notice, PluginSettingTab, Setting} from "obsidian";
@@ -174,6 +175,8 @@ export class ExternalDiffSettingTab extends PluginSettingTab {
 				text.inputEl.spellcheck = false;
 				text.inputEl.setAttribute("aria-label", "Ignore list");
 			});
+
+		policySettings(containerEl.createDiv({cls: "drift-settings-section drift-policies"}), this.plugin);
 
 		const files = section("New files, renames, and deletions");
 		new Setting(files)

@@ -1,3 +1,4 @@
+import {folderMenu} from "./folderPolicyUI";
 import {installKeepUndo, type RecordKeep} from "./undoKeep";
 import {reviewLifecycle, reviewContent, validRules} from "./folderPolicies";
 import {App, MarkdownView, Modal, Notice, Plugin, Setting, TAbstractFile, TFile} from "obsidian";
@@ -189,6 +190,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			callback: () => void this.openDiffTab(),
 		});
 
+		folderMenu(this);
 		this.addSettingTab(new ExternalDiffSettingTab(this.app, this));
 
 		this.app.workspace.onLayoutReady(() => {
