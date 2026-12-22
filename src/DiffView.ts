@@ -203,11 +203,14 @@ export class DiffView extends ItemView {
 	syncFiles(diffs: Map<string, PendingDiff>): void {
 		const area = this.scrollArea;
 		const restore = rememberPosition(area, this.sections);
+		const keys = [...this.sections.keys()];
 		const same = diffs.size === this.sections.size && [...diffs].every(([path, diff], index) => {
 			const section = this.sections.get(path);
-			return [...this.sections.keys()][index] === path && section?.diff === diff && section.layoutKey === this.layoutKey(path, diff);
+			return keys[index] === path && section?.diff === diff && (this.mode === "Overview" ?
+				this.overview.current(diff) : section.layoutKey === this.layoutKey(path, diff));
 		});
-		if (same && this.mode !== "Overview") {
+		if (same) {
+			if (this.mode === "Overview") return;
 			for (const [path, section] of this.sections) {
 				this.updateReviewStatus(path);
 				if (section.suggestions) renderRenameSuggestions(section.suggestions, section.diff, this.settings.trackFileRenames);
@@ -218,13 +221,19 @@ export class DiffView extends ItemView {
 			return;
 		}
 		const oldByPath = new Map(this.sections);
-		const old = [...this.sections.values()];
+		const old = new Map([...this.sections].map(([path, section]) => [section.diff, {path, section}]));
+		const moved = new Map<string, string>();
 		this.sections.clear();
 		for (const [path, diff] of diffs) {
-			const previous = old.find(section => section.diff === diff);
+			const prior = old.get(diff);
+			const previous = prior?.section;
+			if (prior && prior.path !== path) moved.set(prior.path, path);
+			old.delete(diff);
 			this.sections.set(path, previous ?? {diff, selected: oldByPath.get(path)?.selected, expanded: oldByPath.get(path)?.expanded ?? true, unchanged: oldByPath.get(path)?.unchanged, mergeView: null, mergeContainer: null});
 		}
-		for (const section of old) if (![...this.sections.values()].includes(section)) this.destroyMergeView(section);
+		for (const {section} of old.values()) this.destroyMergeView(section);
+		if (this.activePath) this.activePath = moved.get(this.activePath) ?? this.activePath;
+		if (this.queue && moved.size) this.queue = [...new Set(this.queue.map(path => moved.get(path) ?? path))];
 		this.render(restore);
 	}
 
@@ -232,13 +241,17 @@ export class DiffView extends ItemView {
 		const section = this.sections.get(path);
 		if (!section) return;
 		const diff = section.diff;
+		if (this.mode === "Overview") {
+			if (!this.overview.current(diff)) this.render();
+			return;
+		}
 		if (section.openButton) {
 			section.openButton.disabled = !(this.app.vault.getAbstractFileByPath(path) instanceof TFile);
 			setTooltip(section.openButton, section.openButton.disabled ? "File missing. Restore or link it before opening." : "Open file in new tab");
 		}
 		const unchanged = noContentChanges(diff);
 		if (section.unchanged !== unchanged) {
-			if (this.mode === "Continuous" && (unchanged || section.unchanged === true)) section.expanded = !unchanged;
+			if (this.mode !== "Review" && (unchanged || section.unchanged === true)) section.expanded = !unchanged;
 			section.unchanged = unchanged;
 			if (section.mergeContainer?.isConnected) this.setExpanded(path, section, section.expanded);
 		}
@@ -697,6 +710,7 @@ export class DiffView extends ItemView {
 	}
 
 	private updateBulkCounts(): void {
+		if (!this.toolbar) return;
 		this.toolbar?.setRenameCount([...this.sections.values()].filter(section => section.selected && batchRenameSource(section.diff)).length);
 		const selected = [...this.sections.values()].filter(section => section.selected).length;
 		this.toolbar?.setCounts(summarizeReviews(this.bulkEntries().map(([, section]) => section.diff)), selected, this.sections.size);

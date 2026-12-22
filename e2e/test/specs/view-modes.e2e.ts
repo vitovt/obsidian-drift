@@ -107,4 +107,27 @@ describe("Review modes", () => {
     await reopen("Continuous");
     await ObsidianApp.waitForDiffSectionCount(5);
   });
+
+  it("refreshes conflict filters and retains the search input on an unchanged sync", async () => {
+    await $("button=Overview").click();
+    await $('[aria-label="Change type"]').selectByAttribute("value", "Conflict");
+    expect((await $$(".drift-overview-row")).length).toBe(0);
+    const retained = await browser.execute(() => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      const view = plugin.getExistingDiffView();
+      const input = document.querySelector(".drift-overview-tools input");
+      view.syncFiles(plugin.pendingDiffs);
+      const same = input === document.querySelector(".drift-overview-tools input");
+      const review = plugin.pendingDiffs.get("a.md");
+      review.onDraftChange("draft");
+      review.conflicted = true;
+      view.updateReviewStatus("a.md");
+      return same;
+    });
+    expect(retained).toBe(true);
+    expect(await $(".drift-overview-row .drift-name").getText()).toBe("a.md");
+    expect(await $(".drift-kind").getText()).toBe("Conflict");
+    expect(await $(".drift-overview-row").$("button=Keep").isEnabled()).toBe(false);
+  });
 });

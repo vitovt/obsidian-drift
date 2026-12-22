@@ -57,6 +57,18 @@ export class Overview {
 	private scroll = 0;
 	private counts = new WeakMap<PendingDiff, Counts>();
 	paths: string[] = [];
+	private versions = new WeakMap<PendingDiff, readonly unknown[]>();
+
+	private version(diff: PendingDiff): readonly unknown[] {
+		return [diff.oldContent, diff.newContent, diff.draftContent, diff.originalPath, diff.renameUndo,
+			diff.created, diff.deleted, diff.missing, diff.conflicted, diff.savedDrafts?.length,
+			diff.renameDecisionPending, JSON.stringify(diff.renameCandidates ?? []), unresolvedRename(diff)];
+	}
+
+	current(diff: PendingDiff): boolean {
+		const previous = this.versions.get(diff);
+		return !!previous && this.version(diff).every((value, i) => value === previous[i]);
+	}
 
 	private summary(parent: HTMLElement, diff: PendingDiff): void {
 		const before = diff.created ? "" : diff.oldContent;
@@ -85,6 +97,7 @@ export class Overview {
 		search.value = this.query;
 		const filter = tools.createEl("select", {attr: {"aria-label": "Change type"}});
 		const entries = [...sections].sort(([a], [b]) => groupName(a).localeCompare(groupName(b)) || a.localeCompare(b));
+		for (const [, row] of entries) this.versions.set(row.diff, this.version(row.diff));
 		const tags = new Map(entries.map(([path, row]) => [path, kinds(row.diff)]));
 		for (const kind of filters) {
 			const count = entries.filter(([path]) => tags.get(path)?.includes(kind)).length;
@@ -154,6 +167,7 @@ export class Overview {
 					const single = item.createEl("button", {cls: "diff-view-btn", text: unresolvedRename(diff) ? "Linked…" : "Keep"});
 					single.disabled = !!(diff.conflicted || diff.savedDrafts?.length || diff.draftContent !== diff.newContent || (diff.missing && !diff.deleted && !unresolvedRename(diff)));
 					single.addEventListener("click", () => {
+						if (!this.current(diff) || sections.get(path) !== row) return;
 						if (unresolvedRename(diff)) diff.onKeepGroup?.();
 						else if (diff.deleted || diff.renameUndo || diff.originalPath) actions.keep([path], path);
 						else actions.accept(path);
