@@ -173,9 +173,13 @@ export class DiffView extends ItemView {
 		return this.sections.size === 0;
 	}
 
+	private get scrollArea(): HTMLElement | null {
+		return this.containerEl?.querySelector<HTMLElement>(".diff-view-scroll") ?? null;
+	}
+
 	/** Add or update a file's diff. */
 	addFile(path: string, diff: PendingDiff): void {
-		const restore = rememberPosition(this.containerEl.querySelector<HTMLElement>(".diff-view-scroll"), this.sections);
+		const restore = rememberPosition(this.scrollArea, this.sections);
 		const previous = this.sections.get(path);
 		if (previous) this.destroyMergeView(previous);
 		this.sections.set(path, {diff, selected: previous?.selected, expanded: previous?.expanded ?? true, unchanged: previous?.unchanged, mergeView: null, mergeContainer: null});
@@ -183,7 +187,8 @@ export class DiffView extends ItemView {
 	}
 
 	syncFiles(diffs: Map<string, PendingDiff>): void {
-		const restore = rememberPosition(this.containerEl.querySelector<HTMLElement>(".diff-view-scroll"), this.sections);
+		const area = this.scrollArea;
+		const restore = rememberPosition(area, this.sections);
 		const same = diffs.size === this.sections.size && [...diffs].every(([path, diff], index) => {
 			const section = this.sections.get(path);
 			return [...this.sections.keys()][index] === path && section?.diff === diff && section.layoutKey === this.layoutKey(path, diff);
@@ -195,7 +200,6 @@ export class DiffView extends ItemView {
 			}
 			this.updateOmissions();
 			this.updateExportAvailability();
-			const area = this.containerEl.querySelector<HTMLElement>(".diff-view-scroll");
 			if (area) restore?.(area);
 			return;
 		}
@@ -276,7 +280,7 @@ export class DiffView extends ItemView {
 
 		this.toolbar = this.addChild(new DiffToolbar(container, this.sections.size > 1,
 			value => {
-				const area = this.containerEl.querySelector<HTMLElement>(".diff-view-scroll");
+				const area = this.scrollArea;
 				const restorePosition = rememberPosition(area, this.sections);
 				for (const [path, section] of this.sections) this.setExpanded(path, section, value);
 				if (area) restorePosition?.(area);
@@ -614,7 +618,7 @@ export class DiffView extends ItemView {
 
 	/** Remove a resolved file and re-render or close if empty. */
 	removeFile(path: string, advance = false): void {
-		const restore = rememberPosition(this.containerEl.querySelector<HTMLElement>(".diff-view-scroll"), this.sections);
+		const restore = rememberPosition(this.scrollArea, this.sections);
 		const section = this.sections.get(path);
 		const next = advance && section?.expanded ? this.reviewNavigation?.successor(path) : undefined;
 		if (section) this.destroyMergeView(section);
