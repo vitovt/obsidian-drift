@@ -43,3 +43,5 @@ Drift normally opens in a background tab. Focus it before using WebDriver clicks
 Close or locate leaves by view type, not the active leaf. Obsidian can preserve deferred leaves after plugin reload: load them before assuming they are live `DiffView` instances. The harness uses **Open diff viewer** and focuses the resulting view after a restart.
 
 Electron may emit warnings about `Browser.getWindowForTarget` or disabled Node inspection fuses. The renderer WebDriver commands used here can still work. Diagnose actual test failures and screenshots rather than treating those warnings alone as plugin failures.
+
+Set `DRIFT_TEST_THEME_CSS` to an absolute path to a local theme stylesheet to test the cascade in the disposable vault. The harness appends it to the test copy of the plugin styles. This exercises the theme CSS without loading the personal profile, snippets or theme settings.

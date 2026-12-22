@@ -34,7 +34,12 @@ class ObsidianApp {
     await fs.mkdir(targetPluginsDir, { recursive: true });
     await fs.copyFile("../manifest.json", `${targetPluginsDir}/manifest.json`);
     await fs.copyFile("../main.js", `${targetPluginsDir}/main.js`);
-    await fs.copyFile("../styles.css", `${targetPluginsDir}/styles.css`);
+    const styles = `${targetPluginsDir}/styles.css`;
+    await fs.copyFile("../styles.css", styles);
+    if (process.env.DRIFT_TEST_THEME_CSS) {
+      // Stress-test the cascade without changing the user profile or shipping a theme.
+      await fs.appendFile(styles, "\n" + await fs.readFile(process.env.DRIFT_TEST_THEME_CSS, "utf8"));
+    }
 
     await this.switchToMainWindow();
 
