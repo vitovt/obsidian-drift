@@ -726,11 +726,33 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	container-type: inline-size;
 }
 
-.drift-folder {
+.drift-folder-group {
+	margin: 10px 8px;
+	border: 1px solid var(--text-muted);
+	border-radius: var(--radius-m);
+}
+
+.drift-folder-group .drift-folder {
+	border-radius: inherit;
 	position: sticky;
 	top: 0;
 	z-index: 1;
 	background: var(--background-secondary);
+}
+
+.drift-folder:not(:last-child) {
+	border-bottom: 2px solid var(--text-muted);
+	border-end-start-radius: 0;
+	border-end-end-radius: 0;
+}
+
+.drift-overview-row {
+	margin-inline-start: 20px;
+	border-inline-start: 2px solid var(--background-modifier-border-hover);
+}
+
+.drift-overview-row:last-child {
+	border-bottom: none;
 }
 
 .drift-overview-row:hover {
@@ -741,7 +763,7 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	background: var(--background-modifier-active-hover);
 }
 
-.drift-overview-list .drift-name {
+.diff-view-container .drift-overview-list button.drift-name {
 	display: block;
 	flex: 1;
 	min-width: 0;
@@ -750,14 +772,46 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	white-space: nowrap;
 	text-align: left;
 	font-size: var(--font-ui-small);
-	box-shadow: none;
-	background: transparent;
+	/* Keep theme button frames from obscuring the folder hierarchy. */
+	box-shadow: none !important;
+	border: 0 !important;
+	background: transparent !important;
 	padding: 0;
 	cursor: pointer;
 }
 
-.drift-folder .drift-name {
-	font-weight: var(--font-semibold);
+.drift-overview-list .drift-overview-row button.drift-name {
+	font-weight: normal;
+}
+
+.diff-view-container .drift-folder-group .drift-folder button.drift-name {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 6px;
+	font-weight: bold;
+}
+
+.drift-folder-path {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.drift-folder-count {
+	border: 1px solid currentColor;
+	border-radius: 1em;
+	padding: 0 6px;
+	font-size: var(--font-ui-smaller);
+}
+
+.drift-folder .drift-name svg {
+	display: block;
+	width: 16px;
+	height: 16px;
+}
+
+.drift-overview-list button.drift-name:focus-visible {
+	outline: 2px solid currentColor;
 }
 
 .drift-overview-list .drift-name:hover {

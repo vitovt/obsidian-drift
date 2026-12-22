@@ -1,3 +1,4 @@
+import {setIcon} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {RequestKeep} from "./keepAsIsModal";
 import {noContentChanges, unresolvedRename} from "./reviewDraft";
@@ -141,10 +142,15 @@ export class Overview {
 			}
 			for (const [folder, files] of groups) {
 				const label = folder || "Vault root";
-				const head = list.createDiv({cls: "drift-folder"});
+				const group = list.createEl("section", {cls: "drift-folder-group", attr: {"aria-label": label}});
+				const head = group.createDiv({cls: "drift-folder"});
 				check(head, `Select matches in ${label}`, files.map(([, row]) => row), draw);
 				const folded = this.collapsed.has(folder);
-				const title = head.createEl("button", {cls: "drift-name", text: `${folded ? "▸" : "▾"} ${label} · ${files.length}`, attr: {"aria-expanded": String(!folded), title: label}});
+				const title = head.createEl("button", {cls: "drift-name", attr: {"aria-expanded": String(!folded), title: label}});
+				setIcon(title.createSpan(), folded ? "chevron-right" : "chevron-down");
+				setIcon(title.createSpan(), folded ? "folder" : "folder-open");
+				title.createSpan({cls: "drift-folder-path", text: label});
+				title.createSpan({cls: "drift-folder-count", text: String(files.length)});
 				title.addEventListener("click", () => {
 					if (folded) this.collapsed.delete(folder);
 					else this.collapsed.add(folder);
@@ -154,7 +160,7 @@ export class Overview {
 				folderKeep.addEventListener("click", () => actions.keep(files.map(([path]) => path), `Matching files directly in ${label}`));
 				if (folded) continue;
 				for (const [path, row] of files) {
-					const item = list.createDiv({cls: "drift-overview-row"});
+					const item = group.createDiv({cls: "drift-overview-row"});
 					check(item, `Select ${path}`, [row], draw);
 					const {diff} = row;
 					const name = path.split("/").pop()!;

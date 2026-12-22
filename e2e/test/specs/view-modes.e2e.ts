@@ -62,6 +62,17 @@ describe("Review modes", () => {
     expect((await $$(".cm-mergeView")).length).toBe(0);
     expect((await $$(".drift-folder")).length).toBe(3);
     await browser.saveScreenshot("/tmp/drift-overview-stage3.png");
+    const work = '.drift-folder-group[aria-label="Work"]';
+    expect((await $$(work + " .drift-overview-row")).length).toBe(2);
+    expect(await browser.execute(selector => {
+      const group = document.querySelector(selector)!;
+      return group.querySelector(".drift-overview-row input")!.getBoundingClientRect().left >
+        group.querySelector(".drift-folder input")!.getBoundingClientRect().left;
+    }, work)).toBe(true);
+    await $(work + " .drift-folder .drift-name").click();
+    expect((await $$(".drift-overview-row")).length).toBe(2);
+    expect(await $('[aria-label="Select Work/Sub/c.md"]').isDisplayed()).toBe(true);
+    await $(work + " .drift-folder .drift-name").click();
     await $('[aria-label="Select Personal/d.md"]').click();
     const search = $('[aria-label="Filter reviews"]');
     await search.setValue("work/");
