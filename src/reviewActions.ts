@@ -35,3 +35,7 @@ export function reviewDecision(diff: Review): readonly unknown[] {
 	return [diff.oldContent, diff.newContent, diff.draftContent, diff.originalPath, diff.created, diff.deleted, diff.missing, diff.conflicted, unresolvedRename(diff),
 		JSON.stringify(diff.savedDrafts), JSON.stringify(diff.renameUndo)];
 }
+
+export function keepLabel(scope: "all" | "matching" | "selected", count: number, ready: number): string {
+	return ready && ready < count ? `Keep ${ready} ready` : `Keep ${scope} (${ready})`;
+}

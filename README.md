@@ -85,7 +85,7 @@ Restore and Trash ask for confirmation whether invoked by mouse or keyboard. Kee
 
 **Close N unchanged** dismisses only unchanged reviews in the current selection or matching list. Drift checks disk again and offers one Undo for the batch.
 
-**Keep all current** never writes files. It skips edited drafts, missing files requiring recovery, conflicts, and unresolved rename associations. **Restore originals…** shows a confirmation with counts for affected files, renames, deletions, new files to trash, and drafts to discard. It restores original contents **and paths** consistently. Unresolved associations and content conflicts remain open. Completion messages report skipped and remaining reviews, including failures. The toolbar displays ready, draft, rename-decision, and unavailable counts.
+**Keep all**, **Keep selected** and **Keep matching** show their counts and never write files. In mixed batches, **Keep N ready** includes unchanged reviews. **Review N remaining** opens only the exceptions. **Keep as is…** and folder buttons count the requested scope and still preview linked reviews and exclusions. Fast Keep skips edited drafts, missing files requiring recovery, conflicts, and unresolved rename associations. **Restore originals…** shows a confirmation with counts for affected files, renames, deletions, new files to trash, and drafts to discard. It restores original contents **and paths** consistently. Unresolved associations and content conflicts remain open. Completion messages report skipped and remaining reviews, including failures. The toolbar displays pending, draft, rename-decision, and unavailable counts.
 
 If the file changes while you have an edited draft, Drift keeps the draft and shows **Review latest changes**. This starts a comparison with the latest disk text on the left and your saved draft on the right. It does not write the file. The new left side becomes the baseline for **Restore original**. Undo history resets when starting that new comparison or reloading the plugin; otherwise it survives collapsing and reopening comparisons. Draft text survives restarts, including when its file has disappeared.
 
@@ -229,7 +229,7 @@ Choose **Settings → Drift → Review display → Default view** to start in a 
 
 With Drift active in Review or Continuous, use **J / K** for next / previous file, **N / P** for next / previous change, and **S** to skip without accepting and wrap at the end. **Esc** returns from Review to the view you came from. Click the navigation bar to leave the editor before using letter shortcuts. Disable these keys in **Settings → Drift → Review display → Review shortcuts**.
 
-On an expanded file, **A** keeps the current version and advances. **Ctrl+Enter** (or **Cmd+Enter**) saves an edited result, including from the editor. **R** asks before restoring the original or trashing a new file. Linked reviews open a preview with **A**. For deletions, missing files, conflicts and saved drafts, use the explicit file actions.
+On an expanded file, **A** keeps the current version and advances. **Ctrl+Enter** (or **Cmd+Enter**) saves an edited result, including from the editor. **R** asks before restoring the original or trashing a new file. Linked reviews open a preview with **A**. **A** also acknowledges a clean deletion. For missing files requiring recovery, conflicts and saved drafts, use the explicit file actions.
 
 ### Undo a keep
 

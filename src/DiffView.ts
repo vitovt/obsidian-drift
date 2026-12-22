@@ -7,7 +7,6 @@ import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/c
 import {Compartment, EditorState} from "@codemirror/state";
 import type {ExternalDiffSettings} from "./settings";
 import {applyKeep, planKeep, type KeepHost} from "./keepAsIs";
-import {hasDraft} from "./reviewDraft";
 import {readyToKeep, reviewLabels, summarizeReviews, reviewDecision} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
 import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
@@ -16,7 +15,7 @@ import {renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
-import {folderAction, inFolder, ReviewFolderPicker} from "./reviewFolders";
+import {folderAction, folderCounts, inFolder, ReviewFolderPicker} from "./reviewFolders";
 import type {RequestKeep} from "./keepAsIsModal";
 import {reviewKey} from "./reviewKeys";
 import {ReviewNavigation} from "./reviewNavigation";
@@ -25,7 +24,7 @@ import {initialMode, reviewBar, reviewDisplay, type ViewMode} from "./viewModes"
 import {alignSection, rememberPosition, visibleIndex} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
 import {ReviewControls} from "./reviewControls";
-import {unresolvedRename, renameOnly, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
+import {hasDraft, unresolvedRename, renameOnly, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
 import {createHorizontalScrollSync, synchronizedScroll} from "./syncScroll";
 import {patienceDiff} from "./patienceDiff";
 import {wordDiff} from "./wordDiff";
@@ -427,7 +426,7 @@ export class DiffView extends ItemView {
 				open: (path, queue) => { this.queue = queue; this.focusFile(path); },
 				continuous: () => this.switchMode("Continuous"),
 				keep: (paths, scope) => this.requestKeep?.(paths, scope),
-				closeUnchanged: paths => { void this.handleAcceptAll(paths, true); },
+				batch: (paths, unchangedOnly) => { void this.handleAcceptAll(paths, unchangedOnly); },
 				accept: path => { void this.handleAccept(path, false, false); },
 			});
 			if (focused?.matches(".drift-overview-tools input")) {
@@ -447,6 +446,7 @@ export class DiffView extends ItemView {
 		} else this.renderToolbar(container);
 		const frame = container.createDiv({cls: "drift-scroll-frame"});
 		const scrollArea = frame.createDiv({cls: "diff-view-scroll"});
+		const counts = folderCounts(this.sections.keys());
 
 		for (const [path, section] of this.sections) {
 			if (focusedMode && path !== this.activePath) {
@@ -478,7 +478,7 @@ export class DiffView extends ItemView {
 				this.updateBulkCounts();
 			});
 
-			folderAction(header, path, (folder, scope) => {
+			folderAction(header, path, counts, (folder, scope) => {
 				const paths = [...this.sections.keys()].filter(name => inFolder(name, folder));
 				this.requestKeep?.(paths, scope);
 			});
@@ -564,13 +564,17 @@ export class DiffView extends ItemView {
 		section.unchangedBadge = section.unchangedNote = undefined;
 	}
 
-	private switchMode(mode: ViewMode): void {
+	private rememberContinuous(): void {
 		if (this.mode === "Continuous") {
 			const area = this.scrollArea;
 			this.continuousPosition = rememberPosition(area, this.sections);
 			this.collapsed = new Set([...this.sections].filter(([, section]) => !section.expanded).map(([path]) => path));
 			if (area) this.activePath = [...this.sections.keys()][visibleIndex(area, [...this.sections.values()])];
 		}
+	}
+
+	private switchMode(mode: ViewMode): void {
+		this.rememberContinuous();
 		if (mode === "Continuous") for (const [path, section] of this.sections) section.expanded = !this.collapsed.has(path) && !noContentChanges(section.diff);
 		if (mode === "Review") this.reviewParent = "Continuous";
 		this.mode = mode;
@@ -579,6 +583,7 @@ export class DiffView extends ItemView {
 	}
 
 	private focusFile(path: string): void {
+		this.rememberContinuous();
 		if (this.mode !== "Review") this.reviewParent = this.mode;
 		this.activePath = path;
 		this.mode = "Review";
@@ -592,6 +597,9 @@ export class DiffView extends ItemView {
 				const restorePosition = rememberPosition(area, this.sections);
 				for (const [path, section] of this.sections) this.setExpanded(path, section, value);
 				if (area) restorePosition?.(area);
+			}, () => {
+				const paths = this.bulkEntries().filter(([, section]) => !readyToKeep(section.diff)).map(([path]) => path);
+				if (paths[0]) { this.queue = paths; this.focusFile(paths[0]); }
 			}, () => { void this.handleAcceptAll(undefined, true); }, () => { void this.handleAcceptAll(); }, () => this.confirmRestoreAll(), () => {
 				const {entries, omitted} = selectExportEntries([...this.sections].map(([path, section]) => [path, section.diff] as const));
 				new ExportModal(this.app, entries, this.settings.exportFilenameTemplate, this.settings.exportContextLines, this.settings.exportUnicodePaths, omitted).open();
@@ -884,7 +892,7 @@ export class DiffView extends ItemView {
 			const index = order.indexOf(path);
 			const nextPath = [...order.slice(index + 1), ...order.slice(0, index)].find(name => this.sections.has(name));
 			if (nextPath) this.focusFile(nextPath);
-			else this.switchMode(this.queue ? "Overview" : "Continuous");
+			else this.switchMode(this.reviewParent);
 		} else {
 			this.render(restore);
 			if (next !== undefined) this.reviewNavigation?.open(next, true);

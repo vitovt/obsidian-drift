@@ -1,3 +1,4 @@
+import {keepLabel} from "./reviewActions";
 import {Component, setIcon, setTooltip} from "obsidian";
 import type {ExternalDiffSettings} from "./settings";
 
@@ -5,6 +6,7 @@ export type DiffDisplaySetting = "wordWrap" | "wordLevelHighlighting";
 type DisplaySettings = Pick<ExternalDiffSettings, DiffDisplaySetting>;
 
 export class DiffToolbar extends Component {
+	private remaining: HTMLButtonElement;
 	private closeButton: HTMLButtonElement;
 	private keepAsIs: HTMLButtonElement;
 	private keepButton?: HTMLButtonElement;
@@ -18,7 +20,7 @@ export class DiffToolbar extends Component {
 	private separateButton?: HTMLButtonElement;
 	private displayButtons = new Map<DiffDisplaySetting, HTMLButtonElement>();
 	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean) => void,
-		closeUnchanged: () => void, accept: () => void, reject: () => void, exportDiff: () => void, toggleSelection: () => void,
+		reviewRemaining: () => void, closeUnchanged: () => void, accept: () => void, reject: () => void, exportDiff: () => void, toggleSelection: () => void,
 		display: {settings: DisplaySettings; toggle: (key: DiffDisplaySetting) => void}, batch: {confirm: () => void; separate: () => void} | undefined,
 		selectFolder: () => void, keepAsIs: () => void) {
 		super();
@@ -64,9 +66,12 @@ export class DiffToolbar extends Component {
 			this.registerDomEvent(acceptButton, "click", accept);
 			this.registerDomEvent(rejectButton, "click", reject);
 		}
+		this.remaining = actions.createEl("button", {cls: "diff-view-btn drift-review-remaining"});
+		this.registerDomEvent(this.remaining, "click", reviewRemaining);
 		this.keepAsIs = actions.createEl("button", {cls: "diff-view-btn diff-keep-as-is"});
 		setTooltip(this.keepAsIs, "Close reviews including unresolved renames. Check the scope first. Drafts and conflicts stay open.");
 		this.registerDomEvent(this.keepAsIs, "click", keepAsIs);
+		if (this.restoreButton) actions.appendChild(this.restoreButton);
 		if (batch) {
 			this.renameActions = toolbar.createDiv({cls: "diff-view-toolbar-renames"});
 			this.renameButton = this.renameActions.createEl("button", {text: "Confirm selected renames…", cls: "diff-view-batch-renames"});
@@ -86,16 +91,22 @@ export class DiffToolbar extends Component {
 	setCounts(counts: {keep: number; restore: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0, total = 0): void {
 		this.closeButton.toggle(!!counts.unchanged);
 		this.closeButton.setText(`Close ${counts.unchanged ?? 0} unchanged`);
-		this.keepAsIs.setText(selected ? "Keep selected as is…" : "Keep as is…");
+		const scope = selected ? "selected" : "all";
+		const count = selected || total;
+		this.remaining.toggle(count > counts.keep);
+		this.remaining.setText(`Review ${count - counts.keep} remaining`);
+		this.keepAsIs.setText(`Keep ${scope} as is (${count})…`);
 		const allSelected = total > 0 && selected === total;
 		this.selectionButton.disabled = total === 0;
 		this.selectionButton.setAttribute("aria-label", allSelected ? "Clear selection" : "Select all files");
 		this.selectionButton.setAttribute("aria-pressed", allSelected ? "true" : selected ? "mixed" : "false");
 		setIcon(this.selectionButton, allSelected ? "list-x" : "list-checks");
 		setTooltip(this.selectionButton, allSelected ? "Clear selection" : "Select all files");
-		if (this.keepButton) { this.keepButton.setText(`Keep ${selected ? "selected" : "all current"} (${counts.keep})`); this.keepButton.disabled = counts.keep === 0; }
+		if (this.keepButton) { this.keepButton.setText(keepLabel(scope, count, counts.keep)); this.keepButton.toggle(!counts.unchanged || counts.unchanged !== counts.keep); this.keepButton.disabled = counts.keep === 0; }
 		if (this.restoreButton) { this.restoreButton.setText(`Restore ${selected ? "selected" : "all originals"}… (${counts.restore})`); this.restoreButton.disabled = counts.restore === 0; }
-		this.counts.setText(`${selected ? `${selected} selected · ` : ""}${counts.keep - (counts.unchanged ?? 0)} ready${counts.unchanged ? ` · ${counts.unchanged} without changes` : ""} · ${counts.drafts} drafts · ${counts.unresolved} awaiting rename decisions · ${counts.unavailable} unavailable`);
+		this.counts.setText([`${total} pending`, selected && `${selected} selected`, counts.unchanged && `${counts.unchanged} unchanged`,
+			counts.drafts && `${counts.drafts} draft${counts.drafts === 1 ? "" : "s"}`, counts.unresolved && `${counts.unresolved} awaiting rename decisions`,
+			counts.unavailable && `${counts.unavailable} unavailable`].filter(Boolean).join(" · "));
 	}
 	setRenameCount(count: number): void {
 		this.renameActions?.toggle(count > 0);

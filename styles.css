@@ -11,8 +11,8 @@
 }
 
 .diff-view-toolbar {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
+	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	flex-shrink: 0;
 	gap: 6px;
@@ -37,8 +37,7 @@
 }
 
 .diff-view-toolbar-actions {
-	grid-column: 2;
-	justify-content: flex-end;
+	display: contents;
 }
 
 .diff-view-scroll {
@@ -448,6 +447,7 @@ body:has(.diff-view-filepath:hover) .tooltip {
 }
 
 .drift-review-summary {
+	flex-basis: 100%;
 	display: flex;
 	align-items: center;
 	gap: 6px;
@@ -540,6 +540,7 @@ body:has(.diff-view-filepath:hover) .tooltip {
 }
 
 .diff-view-toolbar-renames {
+	flex-basis: 100%;
 	grid-column: 1 / -1;
 	display: flex;
 	flex-wrap: wrap;

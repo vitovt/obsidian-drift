@@ -2,7 +2,7 @@ import {setIcon} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {RequestKeep} from "./keepAsIsModal";
 import {hasDraft, noContentChanges, unresolvedRename} from "./reviewDraft";
-import {readyToKeep} from "./reviewActions";
+import {keepLabel, readyToKeep} from "./reviewActions";
 import {patienceDiff} from "./patienceDiff";
 
 interface Row {
@@ -14,7 +14,7 @@ interface Actions {
 	continuous(): void;
 	open(path: string, queue: string[]): void;
 	keep: RequestKeep;
-	closeUnchanged(paths: string[]): void;
+	batch(paths: string[], unchangedOnly: boolean): void;
 	accept(path: string): void;
 }
 
@@ -131,10 +131,22 @@ export class Overview {
 			const unchanged = scope.filter(([, row]) => noContentChanges(row.diff)).map(([path]) => path);
 			if (unchanged.length && (!hidden || selected.length)) {
 				const close = bulk.createEl("button", {cls: "drift-close-unchanged", text: `Close ${unchanged.length} unchanged`});
-				close.addEventListener("click", () => actions.closeUnchanged(unchanged));
+				close.addEventListener("click", () => actions.batch(unchanged, true));
 			}
-			const keep = bulk.createEl("button", {cls: "mod-cta diff-keep-as-is", text: selected.length ? "Keep selected as is…" : "Keep matching as is…"});
-			keep.disabled = !scope.length || (!!hidden && !selected.length);
+			const blocked = !!hidden && !selected.length;
+			const label = selected.length ? "selected" : reset.disabled ? "all" : "matching";
+			const ready = scope.filter(([, row]) => readyToKeep(row.diff)).map(([path]) => path);
+			const remaining = scope.filter(([, row]) => !readyToKeep(row.diff)).map(([path]) => path);
+			if (!blocked && ready.length > unchanged.length) {
+				const fast = bulk.createEl("button", {cls: "mod-cta drift-keep-ready", text: keepLabel(label, scope.length, ready.length)});
+				fast.addEventListener("click", () => actions.batch(ready, false));
+			}
+			if (!blocked && remaining.length) {
+				const review = bulk.createEl("button", {cls: "drift-review-remaining", text: `Review ${remaining.length} remaining`});
+				review.addEventListener("click", () => actions.open(remaining[0]!, remaining));
+			}
+			const keep = bulk.createEl("button", {cls: "diff-keep-as-is", text: `Keep ${label} as is (${scope.length})…`});
+			keep.disabled = !scope.length || blocked;
 			keep.addEventListener("click", () => actions.keep(scope.map(([path]) => path), selected.length ? "Selected matches" : "All matching reviews"));
 			if (hidden || selected.length) {
 				const clear = bulk.createEl("button", {text: "Clear selection"});
@@ -163,7 +175,7 @@ export class Overview {
 					else this.collapsed.add(folder);
 					draw();
 				});
-				const folderKeep = head.createEl("button", {cls: "diff-view-btn", text: "Keep folder…"});
+				const folderKeep = head.createEl("button", {cls: "diff-view-btn", text: `Keep folder (${files.length})…`});
 				folderKeep.addEventListener("click", () => actions.keep(files.map(([path]) => path), `Matching files directly in ${label}`));
 				if (folded) continue;
 				for (const [path, row] of files) {

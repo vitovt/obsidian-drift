@@ -15,7 +15,7 @@ describe("Undo keep", () => {
     });
     await ObsidianApp.focusDiffTab();
     const keep = async () => {
-      await $("button=Keep folder…").click();
+      await $("button=Keep folder (2)…").click();
       await $(".diff-keep-confirm").click();
       await $(".drift-overview-list").waitForExist({reverse: true});
       expect(await $(".drift-undo-keep").getText()).toContain("(2)");

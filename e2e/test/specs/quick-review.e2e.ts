@@ -25,5 +25,18 @@ describe("Quick review", () => {
     await $(".drift-undo-keep").click();
     await $("button=Close 3 unchanged").waitForDisplayed();
     expect((await $$(".drift-overview-row")).length).toBe(5);
+    await browser.saveScreenshot("/tmp/drift-overview7.png");
+    await $("button=Review 1 remaining").click();
+    expect(await $(".diff-view-filepath").getText()).toBe("draft.md");
+    await $("button=Back to overview").click();
+    await $("button=Continuous").click();
+    await $('[aria-label="Collapse all files"]').click();
+    await browser.saveScreenshot("/tmp/drift-compact.png");
+    await $("button=Review 1 remaining").click();
+    await $("button=Back to continuous").click();
+    expect((await $$(".diff-view-section-header.is-expanded")).length).toBe(0);
+    await $("button=Keep 4 ready").click();
+    await ObsidianApp.waitForDiffSectionCount(1);
+    expect(await ObsidianApp.readFileFromVault("draft.md")).toBe("current");
   });
 });
