@@ -2252,6 +2252,7 @@ test('keep as is requires opt-in for connected reviews and updates checkpoints w
 
 test('keep as is protects entire groups with edited, saved or undo drafts, conflicts or recovery', async () => {
   for (const fields of [{draftContent: 'draft'}, {savedDrafts: [{content: 'saved'}]}, {conflicted: true},
+      {renameUndo: {resultDraft: 'custom combination', source: {draftContent: 'disk', newContent: 'disk'}}},
       {renameUndo: {source: {draftContent: 'draft', newContent: 'disk'}}}]) {
     const {host, diff} = keepFixture();
     Object.assign(diff, fields);
