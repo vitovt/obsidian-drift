@@ -48,8 +48,8 @@ describe('Batch rename decisions', () => {
     await modal.waitForDisplayed();
     await browser.waitUntil(async () => (await modal.$('.diff-rename-batch-confirm').isEnabled()));
     expect(await modal.getText()).toContain('2 ready');
-    expect(await modal.getText()).toContain('Identical contents');
-    expect(await modal.getText()).toContain('content similarity');
+    expect(await modal.getText()).toContain('Exact last-version match');
+    expect(await modal.getText()).toContain('similar to last version');
     await browser.saveScreenshot('/tmp/drift-rename-batch-preview.png');
     await modal.$('button=Cancel').click();
     await ObsidianApp.waitForDiffSectionCount(3);

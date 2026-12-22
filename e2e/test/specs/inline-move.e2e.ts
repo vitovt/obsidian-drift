@@ -16,7 +16,7 @@ describe("Inline move review", () => {
       }
       const path = "Projects/runs/Report.md";
       const source = plugin.makeDiffCallbacks(path, before, before);
-      Object.assign(source, {missing:true, deleted:true, deletionOnly:true, renameCandidates:[{path:"Projects/history/Report.md",score:0.99}]});
+      Object.assign(source, {missing:true, deleted:true, deletionOnly:true, matchContent:current, renameCandidates:[{path:"Projects/history/Report.md",score:1}]});
       plugin.pendingDiffs.set(path, source);
       plugin.pendingDiffs.set("next.md", plugin.makeDiffCallbacks("next.md", "old", before));
       (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
@@ -24,6 +24,7 @@ describe("Inline move review", () => {
     await ObsidianApp.focusDiffTab();
     await $("button=Keep move & edits").waitForDisplayed();
     expect((await ObsidianApp.getMergeViewContent())?.b).toContain("Approved");
+    expect(await $(".drift-move-line").getText()).toContain("Matches last version");
     expect(await $(".diff-rename-paths strong").getText()).toBe("runs");
     expect(await $(".diff-rename-path:last-child strong").getText()).toBe("history");
     expect(await $(".diff-view-revert-btn").isExisting()).toBe(false);
@@ -57,6 +58,7 @@ describe("Inline move review", () => {
     await $('[aria-label="Choose destination"]').selectByAttribute("value", "other.md");
     await $("button=Keep move").waitForDisplayed();
     expect(await $(".drift-move-line").getText()).toContain("Only the path changed");
+    expect(await $(".drift-has-move").parentElement().$(".cm-mergeView").isExisting()).toBe(false);
     await browser.saveScreenshot("/tmp/drift-stage8-continuous.png");
     await browser.execute(() => {
       // @ts-expect-error Obsidian global

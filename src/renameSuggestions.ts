@@ -1,5 +1,6 @@
 import {Notice} from "obsidian";
 import type {PendingDiff} from "./DiffView";
+import {candidateLabel} from "./renameSimilarity";
 import {renamePaths} from "./renamePaths";
 
 /** Update association controls independently of the editable comparison. */
@@ -34,7 +35,7 @@ export function renderRenameSuggestions(container: HTMLElement, diff: PendingDif
 			const level = best.score === 1 ? "identical" : best.score >= 0.97 ? "similar" : "different";
 			summary.createSpan({
 				cls: `diff-rename-match-score is-${level}`,
-				text: best.score === 1 ? "Identical contents" : `${Math.floor(best.score * 100)}% content similarity`,
+				text: candidateLabel(best.score),
 			});
 			summary.createSpan({text: "; possible match."});
 			if (candidates.length > 1) container.createDiv({text: `${candidates.length - 1} other possible matches available.`});

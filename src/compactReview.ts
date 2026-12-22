@@ -12,7 +12,7 @@ function status(diff: PendingDiff): [string, string] {
 	if (diff.conflicted) return ["alert-triangle", "Conflict"];
 	if (unresolvedRename(diff)) {
 		const match = diff.renameCandidates?.[0];
-		return ["git-compare", match ? `Rename? ${Math.floor(match.score * 100)}%` : "Linked"];
+		return ["git-compare", match ? match.score === 1 ? "Rename? Exact last version" : `Rename? ${Math.floor(match.score * 100)}%` : "Linked"];
 	}
 	if (hasDraft(diff)) return ["pencil", "Draft"];
 	if (diff.deleted) return ["file-minus", "Deleted"];

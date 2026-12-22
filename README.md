@@ -12,7 +12,7 @@ The **Word wrap** and **Word-level highlighting** icons beside the context selec
 
 The **… → Open file in new tab** action opens the current file on disk in a new tab without applying or closing its review. It opens the current path of a confirmed rename, and is hidden for missing files. Edited review drafts remain in the comparison until explicitly saved.
 
-Possible renames compare the saved original with the proposed destination on disk directly in Review and Continuous. The destination is read-only. Identical contents show only the path change. For multiple matches, select one explicitly, even if you prefer the first suggestion.
+Possible renames compare the saved original with the proposed destination on disk directly in Review and Continuous. The destination is read-only. Candidate scores measure similarity to the last observed version when the match was found. A destination can match that version exactly while still containing earlier edits since the saved original. If the destination matches the original, Drift shows only the path change. For multiple matches, select one explicitly, even if you prefer the first suggestion.
 
 **Keep move** or **Keep move & edits** rechecks the exact comparison and closes the selected pair without writing notes. **Undo keep** restores the pending decision in its original list position and returns to it in Review or Continuous. A stale comparison offers **Refresh comparison**. Drafts, conflicts, competing sources or incompatible histories require further review. The inline preview has a 1 MB limit.
 

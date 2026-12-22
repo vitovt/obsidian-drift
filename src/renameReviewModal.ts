@@ -5,6 +5,7 @@ import {EditorState} from "@codemirror/state";
 import type {PendingDiff} from "./DiffView";
 import type {RenameMatcher} from "./renameMatcher";
 import {searchRenameFiles} from "./renameSearch";
+import {candidateLabel} from "./renameSimilarity";
 import {renamePath, renamePaths} from "./renamePaths";
 import {previewCurrent, type AssociationPreview} from "./renameAssociation";
 import {renderRenameResolution} from "./renameResolution";
@@ -44,14 +45,14 @@ export class RenameReviewModal extends Modal {
 		this.modalEl.addClass("diff-rename-modal");
 		this.titleEl.setText("Link to existing file");
 		renamePath(this.contentEl.createDiv({cls: "diff-rename-paths"}), "From", this.path, true);
-		this.contentEl.createEl("p", {text: "Candidates are ordered by content similarity, not certainty. Preview a file before confirming."});
+		this.contentEl.createEl("p", {text: "Matches compare the last observed source text with each candidate. The main review compares the saved original with the destination."});
 		const candidates = this.diff.renameCandidates ?? [];
 		if (!candidates.length) this.contentEl.createEl("p", {text: "No automatic match found. You can select a file manually."});
 		for (const candidate of candidates) {
 			const setting = new Setting(this.contentEl);
 			renamePath(setting.nameEl, "To", candidate.path, true, this.path);
 			setting
-				.setDesc(candidate.score === 1 ? "Identical contents" : `${Math.floor(candidate.score * 100)}% content similarity`)
+				.setDesc(candidateLabel(candidate.score))
 				.addButton(button => button.setButtonText("Preview").onClick(() => { void this.select(candidate.path); }));
 		}
 		this.searchResults = this.contentEl.createDiv();
@@ -97,7 +98,7 @@ export class RenameReviewModal extends Modal {
 			this.searchResults.createEl("p", {text: matches.length ? "Possible matches — preview before linking." : "No matches found. Large or unreadable files may be skipped; select a file manually."});
 			for (const match of matches) {
 				new Setting(this.searchResults).setName(match.path)
-					.setDesc(match.score === 1 ? "Identical contents" : `${Math.floor(match.score * 100)}% content similarity`)
+					.setDesc(candidateLabel(match.score))
 					.addButton(button => button.setButtonText("Preview").onClick(() => { void this.select(match.path); }));
 			}
 		} catch (error) {

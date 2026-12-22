@@ -3,6 +3,7 @@ import type {PendingDiff} from "./DiffView";
 import type {RequestKeep} from "./keepAsIsModal";
 import {hasDraft, noContentChanges, unresolvedRename} from "./reviewDraft";
 import {keepLabel, readyToKeep} from "./reviewActions";
+import {candidateLabel} from "./renameSimilarity";
 import {patienceDiff} from "./patienceDiff";
 
 interface Row {
@@ -185,7 +186,7 @@ export class Overview {
 					open.addEventListener("click", () => actions.open(path, this.paths));
 					const status = tags.get(path)!.slice(1);
 					item.createSpan({cls: "drift-kind", text: status[0], attr: {title: status.join(", ")}});
-					if (target) item.createSpan({cls: "drift-stats", text: `${Math.floor(target.score * 100)}%`});
+					if (target) item.createSpan({cls: "drift-stats", text: target.score === 1 ? "Exact · last version" : `${Math.floor(target.score * 100)}%`, attr: {title: candidateLabel(target.score)}});
 					else this.summary(item, diff);
 					const review = item.createEl("button", {cls: "diff-view-btn", text: "Review"});
 					review.addEventListener("click", () => actions.open(path, this.paths));

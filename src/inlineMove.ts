@@ -1,5 +1,6 @@
 import type {PendingDiff} from "./DiffView";
 import type {MovePreview} from "./renameAssociationOperations";
+import {candidateLabel, comparisonLabel} from "./renameSimilarity";
 import {renamePaths} from "./renamePaths";
 
 /** The preview owns no editor state. Only the currently displayed read may enable Keep. */
@@ -29,7 +30,7 @@ export class InlineMove {
 			const control = line.createSpan({cls: "drift-context-control"});
 			const picker = this.picker = control.createEl("select", {attr: {"aria-label": "Choose destination"}});
 			picker.createEl("option", {value: "", text: `${candidates.length} matches · previewing first`}).disabled = true;
-			for (const {path, score} of candidates) picker.createEl("option", {value: path, text: `${Math.floor(score * 100)}% · ${path}`});
+			for (const {path, score} of candidates) picker.createEl("option", {value: path, text: `${candidateLabel(score)} · ${path}`});
 			picker.value = "";
 			picker.addEventListener("change", () => {
 				this.selected = true;
@@ -71,9 +72,9 @@ export class InlineMove {
 			if (generation !== this.generation || !this.active()) return;
 			this.preview = move;
 			const same = move.content === this.diff.oldContent;
-			const score = this.diff.renameCandidates?.find(item => item.path === this.target)?.score;
-			this.score.setText(same ? "Identical contents" : score && score < 1 ? `${Math.floor(score * 100)}% match` : "Content changed");
-			this.status.setText(move.reason ?? (same ? "Only the path changed." : ""));
+			const {badge, detail} = comparisonLabel(this.diff.oldContent, this.diff.matchContent ?? this.diff.newContent, move.content);
+			this.score.setText(badge);
+			this.status.setText(move.reason ? `${detail} ${move.reason}` : detail);
 			this.display(move);
 			this.onReady?.();
 			this.onReady = undefined;

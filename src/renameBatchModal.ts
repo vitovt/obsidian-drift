@@ -1,6 +1,7 @@
 import {App, Modal, Notice, type Vault} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {RenameMatcher} from "./renameMatcher";
+import {candidateLabel} from "./renameSimilarity";
 import {renderFilename} from "./renamePaths";
 import {prepareRenameBatch, applyRenameBatchRow, type BatchRenameAction, type RenameBatchRow} from "./renameBatch";
 
@@ -54,7 +55,7 @@ export class RenameBatchModal extends Modal {
 				else if (this.action === "separate") detail.setText("Ready to reject suggested links.");
 				else detail.createSpan({
 					cls: `diff-rename-match-score is-${row.score === 1 ? "identical" : (row.score ?? 0) >= 0.97 ? "similar" : "different"}`,
-					text: row.score === 1 ? "Identical contents" : `${Math.floor((row.score ?? 0) * 100)}% content similarity`,
+					text: candidateLabel(row.score ?? 0),
 				});
 				labels.set(row, detail);
 			}
