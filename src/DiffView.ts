@@ -27,6 +27,7 @@ import {ReviewControls} from "./reviewControls";
 import {hasDraft, unresolvedRename, renameOnly, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
 import {createHorizontalScrollSync, synchronizedScroll} from "./syncScroll";
 import {patienceDiff} from "./patienceDiff";
+import {compactReview, needsReview} from "./compactReview";
 import {wordDiff} from "./wordDiff";
 import {foldUnchangedExtension, applyContext, toggleFold} from "./foldUnchanged";
 
@@ -102,6 +103,7 @@ interface FileSection {
 	chevron?: HTMLElement;
 	header?: HTMLElement;
 	acceptButton?: HTMLButtonElement;
+	compact?: () => void;
 	openButton?: HTMLButtonElement;
 	rejectButton?: HTMLButtonElement;
 	scrollbar?: DiffScrollbar;
@@ -289,23 +291,31 @@ export class DiffView extends ItemView {
 			? "This file changed earlier, then returned to the saved original. No content changes remain."
 			: "No changes remain. The current file contents match the saved original.");
 		section.rejectButton?.toggle(!unchanged);
+		this.updateFileActions(path, section);
+		section.reviewControls?.update(diff.conflicted, diff.missing, diff.deleted);
+		this.updateBulkCounts();
+	}
+
+	private updateFileActions(path: string, section: FileSection): void {
+		const {diff} = section;
+		const compact = !section.expanded && this.mode === "Continuous";
+		const review = compact && needsReview(diff);
+		if (compact) section.compact?.();
 		const linked = unresolvedRename(diff);
 		if (section.acceptButton) {
-			section.acceptButton.disabled = linked && !diff.onKeepGroup;
-			section.acceptButton.classList.toggle("diff-keep-group", linked);
+			section.acceptButton.disabled = !compact && linked && !diff.onKeepGroup;
+			section.acceptButton.classList.toggle("diff-keep-group", !compact && linked);
 		}
 		if (section.rejectButton) section.rejectButton.disabled = unresolvedRename(diff);
 		const labels = reviewLabels(diff);
-		section.acceptButton?.setText(linked ? "Keep linked reviews as is…" : labels.keep);
+		section.acceptButton?.setText(review ? "Review" : compact && !noContentChanges(diff) ? "Keep" : linked ? "Keep linked reviews as is…" : labels.keep);
 		section.rejectButton?.setText(labels.restore);
-		if (section.acceptButton) section.acceptButton.title = linked
+		if (section.acceptButton) section.acceptButton.title = review ? "Expand comparison" : linked
 			? "Check connected reviews and keep the current files and paths without confirming a rename."
 			: diff.deleted ? `Leave ${path} deleted and close its review. Other files are not changed.` : labels.keep;
 		if (section.rejectButton) section.rejectButton.title = unresolvedRename(diff)
 			? "Expand this file to keep linked reviews as is, confirm a rename or separate the files."
 			: diff.deleted ? `Restore the saved original at ${path}. Other files are not changed.` : labels.restore;
-		section.reviewControls?.update(diff.conflicted, diff.missing, diff.deleted);
-		this.updateBulkCounts();
 	}
 
 	onOpen(): Promise<void> {
@@ -478,7 +488,7 @@ export class DiffView extends ItemView {
 				this.updateBulkCounts();
 			});
 
-			folderAction(header, path, counts, (folder, scope) => {
+			const folder = folderAction(header, path, counts, (folder, scope) => {
 				const paths = [...this.sections.keys()].filter(name => inFolder(name, folder));
 				this.requestKeep?.(paths, scope);
 			});
@@ -509,6 +519,8 @@ export class DiffView extends ItemView {
 
 			section.acceptButton = acceptBtn;
 			section.rejectButton = rejectBtn;
+			section.compact = focusedMode ? undefined : compactReview(left, actions, path, section.diff,
+				parent => this.overview.summary(parent, section.diff), () => left.click(), folder, section.openButton, rejectBtn);
 			if (section.diff.deleted && !section.diff.deletionOnly) {
 				const save = actions.createEl("button", {text: "Restore result"});
 				save.disabled = unresolvedRename(section.diff);
@@ -522,7 +534,8 @@ export class DiffView extends ItemView {
 			this.updateReviewStatus(path);
 			acceptBtn.addEventListener("click", e => {
 				e.stopPropagation();
-				this.acceptFile(path);
+				if (!section.expanded && needsReview(section.diff)) left.click();
+				else this.acceptFile(path);
 			});
 			rejectBtn.addEventListener("click", (e) => { e.stopPropagation(); this.confirmFile(path); });
 
@@ -561,6 +574,7 @@ export class DiffView extends ItemView {
 		section.mergeContainer = null;
 		section.header = section.checkbox = section.chevron = section.suggestions = undefined;
 		section.acceptButton = section.openButton = section.rejectButton = undefined;
+		section.compact = undefined;
 		section.unchangedBadge = section.unchangedNote = undefined;
 	}
 
@@ -643,6 +657,7 @@ export class DiffView extends ItemView {
 
 	private setExpanded(path: string, section: FileSection, expanded: boolean): void {
 		section.expanded = expanded;
+		this.updateFileActions(path, section);
 		this.reviewNavigation?.refresh();
 		section.header?.classList.toggle("is-expanded", expanded);
 		section.chevron?.classList.toggle("is-expanded", expanded);

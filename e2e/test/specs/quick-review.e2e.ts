@@ -32,6 +32,10 @@ describe("Quick review", () => {
     await $("button=Continuous").click();
     await $('[aria-label="Collapse all files"]').click();
     await browser.saveScreenshot("/tmp/drift-compact.png");
+    await $('[aria-label="More actions for changed.md"]').click();
+    await $(".menu-item-title*=Restore original").click();
+    await $(".modal").$("button=Cancel").click();
+    expect(await ObsidianApp.readFileFromVault("changed.md")).toBe("current");
     await $("button=Review 1 remaining").click();
     await $("button=Back to continuous").click();
     expect((await $$(".diff-view-section-header.is-expanded")).length).toBe(0);

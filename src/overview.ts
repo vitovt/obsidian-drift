@@ -74,7 +74,7 @@ export class Overview {
 		return !!previous && this.version(diff).every((value, i) => value === previous[i]);
 	}
 
-	private summary(parent: HTMLElement, diff: PendingDiff): void {
+	summary(parent: HTMLElement, diff: PendingDiff): void {
 		const before = diff.created ? "" : diff.oldContent;
 		const after = diff.deleted ? "" : diff.draftContent;
 		if (before === after || before.length + after.length > 128 * 1024) return;

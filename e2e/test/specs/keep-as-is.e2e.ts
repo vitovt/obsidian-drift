@@ -51,7 +51,8 @@ describe("Keep as is", () => {
     await seedGroup();
     expect((await $$(".diff-view-section .diff-keep-group")).length).toBe(2);
     await $('[aria-label="Collapse all files"]').click();
-    await $(".diff-view-section .diff-keep-group").click();
+    await $(".drift-more").click();
+    await $(".menu-item-title*=Keep linked reviews").click();
     expect(await $(".diff-keep-confirm").getText()).toContain("(2)");
     await $(".diff-keep-modal").$("button=Cancel").click();
     await $(".diff-view-section-left").click();
@@ -62,7 +63,9 @@ describe("Keep as is", () => {
     expect(await $(".diff-keep-confirm").getText()).toContain("(2)");
     await $(".diff-keep-confirm").click();
     await ObsidianApp.waitForDiffSectionCount(1);
-    expect(await $(".diff-view-filepath").getText()).toBe("draft.md");
+    expect(await $(".drift-compact-name strong").getText()).toBe("draft.md");
+    await $(".diff-view-section").$("button=Review").click();
+    expect((await ObsidianApp.getMergeViewContent())?.b).toBe("my draft");
     expect(await ObsidianApp.readFileFromVault("target.md")).toBe("current");
   });
 });

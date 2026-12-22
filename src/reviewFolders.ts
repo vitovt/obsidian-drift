@@ -24,7 +24,7 @@ export function folderCounts(paths: Iterable<string>): Map<string, number> {
 	return counts;
 }
 
-export function folderAction(container: HTMLElement, path: string, counts: Map<string, number>, keep: (folder: string, scope: string) => void): void {
+export function folderAction(container: HTMLElement, path: string, counts: Map<string, number>, keep: (folder: string, scope: string) => void): HTMLButtonElement {
 	const folder = parent(path);
 	const scope = label(folder);
 	const count = counts.get(folder);
@@ -33,6 +33,7 @@ export function folderAction(container: HTMLElement, path: string, counts: Map<s
 	setIcon(button, "folder-check");
 	setTooltip(button, title);
 	button.addEventListener("click", () => keep(folder, scope));
+	return button;
 }
 
 export class ReviewFolderPicker extends FuzzySuggestModal<string> {

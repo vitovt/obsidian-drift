@@ -126,7 +126,7 @@ If deletion arrives first, its unresolved review can match a creation delivered 
 
 Drift opens in a background tab by default. Enable **Focus diff tab on external change** to switch automatically. Use **Open diff viewer** to reopen it.
 
-If a file changes and later returns to its Original, its review remains visible with a **No changes** badge and an explanation, including after restart. The comparison collapses automatically and can be expanded for inspection. **Close review** checks the current file and closes the review without writing it; if new changes arrive, the ordinary comparison reopens instead. Existing equal-text reviews also show the status, without claiming an earlier reversion that Drift did not record. Edited or saved drafts, conflicts and pending lifecycle decisions keep their normal controls.
+If a file changes and later returns to its Original, its review keeps a **No changes** badge, including after restart. Expand it to see the explanation in a multi-file list. The comparison collapses automatically and can be expanded for inspection. **Close review** checks the current file and closes the review without writing it; if new changes arrive, the ordinary comparison reopens instead. Existing equal-text reviews also show the status, without claiming an earlier reversion that Drift did not record. Edited or saved drafts, conflicts and pending lifecycle decisions keep their normal controls.
 
 Comparisons support collapsible unchanged regions, per-file collapse, synchronized scrolling, and a shared horizontal scrollbar. **Word wrap** is off by default. **Word-level highlighting** uses patience diff for line alignment and character diff inside changed blocks. **High-contrast word highlighting** adds red/green backgrounds with white text. Changing the diff algorithm preserves draft text and available session history. Suggestion updates preserve existing comparison editors, selection, and scroll position.
 
@@ -203,7 +203,9 @@ Drift handles connected rename suggestions together, including multiple missing 
 
 ### Accept a folder
 
-Use the **Keep folder as is…** folder icon beside any file checkbox to preview and close reviews in that file’s folder and its subfolders. This shortcut ignores checkbox selection. Scope follows the current review path, or the last path for a missing file. The vault root option covers only files directly in the root.
+Collapsed Continuous rows show the filename, folder and change status. **Keep** or **Close review** acts immediately. **Review** expands a file that needs a decision. Select **…** for file actions, including opening the note, restoring and reviewing linked renames.
+
+Use **Keep folder** in the **…** menu or the folder icon beside an expanded file checkbox to preview and close reviews in that file’s folder and its subfolders. This shortcut ignores checkbox selection. Scope follows the current review path, or the last path for a missing file. The vault root option covers only files directly in the root.
 
 For a parent folder, select **Select folder** in the toolbar and search by path. Choosing a folder replaces the checkbox selection with its pending reviews. Adjust the checkboxes if needed, then select **Keep selected as is…**. These actions apply once and do not change future detection.
 

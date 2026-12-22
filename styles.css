@@ -962,3 +962,60 @@ body:has(.diff-view-filepath:hover) .tooltip {
 .drift-review-bar {
 	flex-wrap: wrap;
 }
+
+/* Structural cues stay visible even when a theme replaces button colors. */
+.diff-view-section-header.is-expanded :is(.drift-compact-title, .drift-more),
+.diff-view-section-header:not(.is-expanded) > .diff-keep-folder,
+.diff-view-section-header:not(.is-expanded) .diff-view-filepath,
+.diff-view-section-header:not(.is-expanded) .diff-view-actions > button:not(.diff-view-btn-accept, .drift-more),
+.diff-view-section:not(:only-child) > .diff-view-section-header:not(.is-expanded) ~ .diff-view-unchanged-note {
+	display: none;
+}
+
+.diff-view-section-header:not(.is-expanded) {
+	gap: 6px;
+	border-bottom: 1px solid var(--text-faint);
+	flex-wrap: wrap;
+}
+
+.diff-view-section-header:not(.is-expanded) .diff-view-section-left {
+	flex-basis: 130px;
+}
+
+.drift-compact-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1;
+	min-width: 0;
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+}
+
+.drift-compact-name {
+	flex: 1;
+	min-width: 0;
+}
+
+.drift-compact-name > * {
+	display: block;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.drift-compact-name small {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.drift-compact-info:not(:empty) {
+	border-inline-start: 1px solid var(--text-muted);
+	padding-inline: 8px;
+	font-weight: 600;
+}
+
+.diff-view-actions .drift-more {
+	padding-inline: 6px;
+	border: 1px solid var(--text-muted);
+}
