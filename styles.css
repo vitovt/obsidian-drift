@@ -860,3 +860,64 @@ body:has(.diff-view-filepath:hover) .tooltip {
 .drift-focused .diff-view-original-label :is(.diff-view-rename-icon, .diff-view-renamed) {
 	display: none;
 }
+
+/* Change positions are independent of theme scrollbar and button styling. */
+.drift-scroll-frame {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.drift-scroll-frame .diff-view-scroll {
+	min-width: 0;
+	scrollbar-width: none;
+}
+
+.drift-change-track {
+	position: relative;
+	flex: 0 0 26px;
+	background: var(--background-secondary);
+	border-inline-start: 1px solid var(--text-muted);
+	cursor: pointer;
+	touch-action: none;
+	user-select: none;
+}
+
+.drift-change-track:focus-visible {
+	outline: 2px solid var(--text-normal);
+	outline-offset: -2px;
+}
+
+.drift-change-thumb {
+	position: absolute;
+	inset-inline: 1px;
+	border: 2px solid var(--text-normal);
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--text-normal) 20%, transparent);
+	cursor: grab;
+}
+
+.drift-change-track:active {
+	cursor: grabbing;
+}
+
+.drift-change-mark {
+	position: absolute;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: 16px;
+	height: 14px;
+	border-radius: 3px;
+	text-align: center;
+	font: bold 14px/14px monospace;
+	color: #111827;
+	box-shadow: 0 0 0 1px #111827;
+}
+
+.drift-change-mark.is-added { background: #64e6ac; }
+.drift-change-mark.is-removed { background: #ff918c; }
+.drift-change-mark.is-modified { background: #ffd166; }
+.drift-change-mark:hover {
+	outline: 2px solid var(--text-normal);
+	z-index: 1;
+}

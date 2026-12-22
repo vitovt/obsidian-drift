@@ -410,7 +410,8 @@ export class DiffView extends ItemView {
 			reviewDisplay(bar, this.settings, key => this.toggleDisplaySetting(key));
 			if (!this.activePath || !paths.includes(this.activePath)) this.activePath = paths[0];
 		} else this.renderToolbar(container);
-		const scrollArea = container.createDiv({cls: "diff-view-scroll"});
+		const frame = container.createDiv({cls: "drift-scroll-frame"});
+		const scrollArea = frame.createDiv({cls: "diff-view-scroll"});
 
 		for (const [path, section] of this.sections) {
 			if (focusedMode && path !== this.activePath) {

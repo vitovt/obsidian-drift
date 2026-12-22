@@ -1,22 +1,8 @@
+import {ChangeScrollbar} from "./changeScrollbar";
 import {Component, setIcon, setTooltip} from "obsidian";
 import type {MergeView} from "@codemirror/merge";
 import {alignSection, visibleIndex} from "./reviewScroll";
-
-interface Section {
-	header?: HTMLElement;
-	expanded: boolean;
-	diff: {conflicted: boolean};
-	mergeView: MergeView | null;
-}
-
-// Use document geometry, since CodeMirror only renders the visible lines.
-function changeTop(merge: MergeView, index: number): number {
-	const chunk = merge.chunks[index]!;
-	const deletion = chunk.fromB === chunk.toB;
-	const editor = deletion ? merge.a : merge.b;
-	const pos = deletion ? chunk.fromA : chunk.fromB;
-	return editor.documentTop + editor.lineBlockAt(pos).top;
-}
+import {changeTop, revealChange, type Section} from "./changePositions";
 
 function currentChange(merge: MergeView, edge: number): number {
 	let low = 0, high = merge.chunks.length;
@@ -29,6 +15,7 @@ function currentChange(merge: MergeView, edge: number): number {
 }
 
 export class ReviewNavigation extends Component {
+	private scrollbar: ChangeScrollbar;
 	private frame?: number;
 	private fileCount: HTMLElement;
 	private changeCount: HTMLElement;
@@ -42,8 +29,10 @@ export class ReviewNavigation extends Component {
 		choose: (mode: "Overview" | "Review") => void,
 		private focus?: {index: number; count: number; go: (index: number) => void}) {
 		super();
-		const bar = area.parentElement!.createDiv({cls: "diff-review-navigation"});
-		area.before(bar);
+		const frame = area.parentElement!;
+		const bar = frame.parentElement!.createDiv({cls: "diff-review-navigation"});
+		frame.before(bar);
+		this.scrollbar = this.addChild(new ChangeScrollbar(area, sections, () => this.refresh()));
 		const button = (label: string, icon: string, action: () => void) => {
 			const el = bar.createEl("button", {cls: "clickable-icon", attr: {"aria-label": label}});
 			setIcon(el, icon);
@@ -73,7 +62,7 @@ export class ReviewNavigation extends Component {
 		this.nextChange = button("Next change", "arrow-down", () => this.jump(1));
 		button("Top of file", "arrow-up-to-line", () => this.edge(false));
 		button("Bottom of file", "arrow-down-to-line", () => this.edge(true));
-		this.registerDomEvent(area, "scroll", () => this.refresh());
+		this.registerDomEvent(area, "scroll", () => this.refresh(false));
 		const observer = new ResizeObserver(() => this.refresh());
 		observer.observe(area);
 		this.register(() => {
@@ -105,13 +94,15 @@ export class ReviewNavigation extends Component {
 		const merge = section?.expanded ? section.mergeView : null;
 		const edge = this.area.getBoundingClientRect().top + (section?.header?.offsetHeight ?? 0) + 8;
 		const change = merge ? currentChange(merge, edge) : -1;
-		return {file, section, merge, change, edge};
+		return {file, section, merge, change};
 	}
 
-	refresh(): void {
+	refresh(geometry = true): void {
+		if (geometry) this.scrollbar.invalidate();
 		if (this.frame !== undefined) return;
 		this.frame = this.area.win.requestAnimationFrame(() => {
 			this.frame = undefined;
+			this.scrollbar.update();
 			const {file, merge, change} = this.state();
 			const count = merge?.chunks.length ?? 0;
 			const position = this.focus?.index ?? file;
@@ -149,12 +140,8 @@ export class ReviewNavigation extends Component {
 	}
 
 	jump(direction: number): void {
-		const {merge, section, change, edge} = this.state();
-		const block = section?.header?.parentElement;
-		const index = change + direction;
-		if (!merge || !block || !merge.chunks[index]) return;
-		const offset = changeTop(merge, index) - edge + this.area.getBoundingClientRect().top - block.getBoundingClientRect().top;
-		alignSection(this.area, block, offset);
+		const {section, change} = this.state();
+		if (section) revealChange(this.area, section, change + direction);
 		this.refresh();
 	}
 

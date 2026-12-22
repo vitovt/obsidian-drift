@@ -246,3 +246,9 @@ Rules apply to future changes in a vault-relative folder and its subfolders. The
 | Ignore all changes | None |
 
 Both paths must allow rename tracking for a move to be linked. Existing pending reviews and drafts remain subject to review. Skipped content changes update the baseline silently, including changes detected on startup. They cannot be reopened with Undo keep. Rules apply regardless of who made the change.
+
+### Diff overview scrollbar
+
+In **Review** and **Continuous**, the right edge of a scrollable diff shows the visible portion as an outlined handle. Green **+** marks additions, red **−** marks removals and amber **±** marks replacements. Continuous includes all expanded files. Hover over a marker to see its file and change number. Select it to jump below the pinned header. Nearby changes share a marker that opens the first change. Use **Next change** for the others.
+
+Drag the handle, click the track, or use the mouse wheel to scroll. With the scrollbar focused using Tab, use the arrow keys, Page Up, Page Down, Home or End. The track does not add a toolbar row.
