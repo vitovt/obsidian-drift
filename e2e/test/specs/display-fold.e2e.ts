@@ -3,7 +3,6 @@ import ObsidianApp from "../pageobjects/ObsidianApp";
 describe("Diff display", () => {
   it("should expand collapsed unchanged lines and re-collapse them", async () => {
     // Create a file with many lines so fold kicks in
-    // (margin: 2, minSize: 4 → need ≥4 unchanged lines between changes)
     const lines = Array.from({length: 20}, (_, i) => `line ${i + 1}`);
     await ObsidianApp.createNewNote(lines.join("\n"));
     const filePath = await ObsidianApp.getActiveFilePath();

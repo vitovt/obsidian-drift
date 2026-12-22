@@ -29,7 +29,7 @@ class CollapsedWidget extends WidgetType {
 		icon.className = "diff-collapse-icon";
 		icon.textContent = "↕";
 		const label = div.createSpan();
-		label.textContent = ` ${this.lines} unchanged lines`;
+		label.textContent = ` ${this.lines} unchanged ${this.lines === 1 ? "line" : "lines"}`;
 		div.addEventListener("click", () => {
 			view.dispatch({effects: toggleFold.of(this.index)});
 			view.state.facet(foldSyncCallback)(this.index);
@@ -56,7 +56,7 @@ class CollapseBarWidget extends WidgetType {
 		icon.className = "diff-collapse-icon";
 		icon.textContent = "↕";
 		const label = div.createSpan();
-		label.textContent = ` ${this.lines} unchanged lines`;
+		label.textContent = ` ${this.lines} unchanged ${this.lines === 1 ? "line" : "lines"}`;
 		div.addEventListener("click", () => {
 			view.dispatch({effects: toggleFold.of(this.index)});
 			view.state.facet(foldSyncCallback)(this.index);
@@ -79,7 +79,7 @@ function buildDecorations(ranges: FoldRange[], foldedIds: Set<number>) {
 	const builder = new RangeSetBuilder<Decoration>();
 	for (let i = 0; i < ranges.length; i++) {
 		const r = ranges[i]!;
-		if (r.from >= r.to) continue;
+		if (r.from > r.to) continue;
 		if (foldedIds.has(i)) {
 			builder.add(r.from, r.to, Decoration.replace({
 				widget: new CollapsedWidget(r.lines, i),
@@ -139,43 +139,28 @@ export function foldUnchangedExtension(onClick: (index: number) => void) {
 	];
 }
 
-/** Compute unchanged ranges from MergeView chunks. */
+/** Chunks are half-open, including a zero-width side for insertions and deletions. */
 export function computeUnchangedRanges(
 	doc: Text,
 	chunks: readonly {fromA: number; toA: number; fromB: number; toB: number}[],
 	side: "a" | "b",
-	margin: number,
-	minSize: number,
+	context: number,
 ): FoldRange[] {
+	if (!chunks.length) return [];
 	const ranges: FoldRange[] = [];
-	let prevEndLine = 0;
-
-	for (let i = 0; i <= chunks.length; i++) {
-		const chunk = i < chunks.length ? chunks[i] : null;
-		const startLine = i === 0 ? 1 : prevEndLine + 1 + margin;
-
-		let endLine: number;
-		if (chunk) {
-			const chunkStart = side === "a" ? chunk.fromA : chunk.fromB;
-			endLine = doc.lineAt(chunkStart).number - 1 - margin;
-		} else {
-			endLine = doc.lines;
-		}
-
-		const lineCount = endLine - startLine + 1;
-		if (lineCount >= minSize && startLine >= 1 && endLine <= doc.lines && startLine <= endLine) {
-			ranges.push({
-				from: doc.line(startLine).from,
-				to: doc.line(endLine).to,
-				lines: lineCount,
-			});
-		}
-
-		if (chunk) {
-			const chunkEnd = side === "a" ? chunk.toA : chunk.toB;
-			prevEndLine = doc.lineAt(Math.min(doc.length, chunkEnd)).number;
+	let start = 1;
+	function foldThrough(end: number) {
+		if (start <= end) {
+			ranges.push({from: doc.line(start).from, to: doc.line(end).to, lines: end - start + 1});
 		}
 	}
-
+	for (const chunk of chunks) {
+		const from = side === "a" ? chunk.fromA : chunk.fromB;
+		const to = side === "a" ? chunk.toA : chunk.toB;
+		foldThrough(doc.lineAt(from).number - 1 - context);
+		// CodeMirror can end a chunk one position beyond the document.
+		start = (to > doc.length ? doc.lines + 1 : doc.lineAt(to).number) + context;
+	}
+	foldThrough(doc.lines);
 	return ranges;
 }

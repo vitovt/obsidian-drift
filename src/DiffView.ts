@@ -707,8 +707,8 @@ export class DiffView extends ItemView {
 
 		// Compute unchanged ranges and dispatch initial folds
 		const chunks = section.mergeView.chunks;
-		const rangesA = computeUnchangedRanges(section.mergeView.a.state.doc, chunks, "a", 2, 4);
-		const rangesB = computeUnchangedRanges(section.mergeView.b.state.doc, chunks, "b", 2, 4);
+		const rangesA = computeUnchangedRanges(section.mergeView.a.state.doc, chunks, "a", 2);
+		const rangesB = computeUnchangedRanges(section.mergeView.b.state.doc, chunks, "b", 2);
 		section.mergeView.a.dispatch({effects: setFoldRanges.of(rangesA)});
 		section.mergeView.b.dispatch({effects: setFoldRanges.of(rangesB)});
 		this.updateReviewStatus(path);
