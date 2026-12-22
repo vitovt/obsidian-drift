@@ -47,3 +47,34 @@ describe("Keep as is", () => {
     })).toBe(false);
   });
 });
+
+describe("Folder acceptance", () => {
+  it("selects descendants, excludes sibling prefixes and keeps the folder independently of checkboxes", async () => {
+    await browser.execute(async () => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      plugin.pendingDiffs.clear();
+      for (const path of ["Work/a.md", "Work/Sub/b.md", "Workshop/c.md", "root.md"]) {
+        const review = plugin.makeDiffCallbacks(path, "old", "old");
+        Object.assign(review, {deleted: true, missing: true, renameDismissed: true});
+        plugin.pendingDiffs.set(path, review);
+      }
+      (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
+    });
+    await ObsidianApp.focusDiffTab();
+    await $(".diff-select-folder").click();
+    await $(".suggestion-item*=Work/ (including subfolders)").click();
+    expect((await $$(".diff-view-select:checked")).length).toBe(2);
+    await $(".diff-keep-as-is").click();
+    expect(await $(".diff-keep-modal").getText()).toContain("Work/Sub/b.md");
+    await $(".diff-keep-modal").$("button=Cancel").click();
+    const folders = await $$(".diff-keep-folder");
+    await browser.execute(el => (el as unknown as HTMLButtonElement).click(), folders[3]!);
+    expect(await $(".diff-keep-confirm").getText()).toContain("(1)");
+    await $(".diff-keep-modal").$("button=Cancel").click();
+    await $(".diff-keep-folder").click();
+    await $(".diff-keep-confirm").click();
+    await ObsidianApp.waitForDiffSectionCount(2);
+    expect(await $(".diff-view-filepath").getText()).toBe("Workshop/c.md");
+  });
+});

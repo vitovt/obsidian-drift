@@ -18,7 +18,7 @@ export class DiffToolbar extends Component {
 	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean) => void,
 		accept: () => void, reject: () => void, exportDiff: () => void, toggleSelection: () => void,
 		display: {settings: DisplaySettings; toggle: (key: DiffDisplaySetting) => void}, batch: {confirm: () => void; separate: () => void} | undefined,
-		keepAsIs: () => void) {
+		selectFolder: () => void, keepAsIs: () => void) {
 		super();
 		const toolbar = container.createDiv({cls: "diff-view-toolbar"});
 		const navigation = toolbar.createDiv({cls: "diff-view-toolbar-navigation"});
@@ -35,6 +35,10 @@ export class DiffToolbar extends Component {
 		setIcon(this.selectionButton, "list-checks");
 		setTooltip(this.selectionButton, "Select all files");
 		this.registerDomEvent(this.selectionButton, "click", toggleSelection);
+		const folder = navigation.createEl("button", {cls: "clickable-icon diff-select-folder", attr: {"aria-label": "Select folder"}});
+		setIcon(folder, "folder-search");
+		setTooltip(folder, "Select folder");
+		this.registerDomEvent(folder, "click", selectFolder);
 		for (const [key, icon, label] of [
 			["wordWrap", "wrap-text", "Word wrap"],
 			["wordLevelHighlighting", "whole-word", "Word-level highlighting"],

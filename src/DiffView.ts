@@ -12,6 +12,7 @@ import {renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
+import {folderAction, inFolder, ReviewFolderPicker} from "./reviewFolders";
 import type {RequestKeep} from "./keepAsIsModal";
 import {ReviewNavigation} from "./reviewNavigation";
 import {alignSection, rememberPosition} from "./reviewScroll";
@@ -298,7 +299,14 @@ export class DiffView extends ItemView {
 				this.updateBulkCounts();
 			}, {settings: this.settings, toggle: key => this.toggleDisplaySetting(key)}, this.batchRename && {
 				confirm: () => this.openRenameBatch("confirm"), separate: () => this.openRenameBatch("separate"),
-			}, () => {
+			}, () => new ReviewFolderPicker(this.app, this.sections.keys(), folder => {
+				this.selectionAnchor = undefined;
+				for (const [path, section] of this.sections) {
+					section.selected = inFolder(path, folder);
+					if (section.checkbox) section.checkbox.checked = section.selected;
+				}
+				this.updateBulkCounts();
+			}).open(), () => {
 				const entries = this.bulkEntries();
 				this.requestKeep?.(entries.map(([path]) => path), entries.some(([, section]) => section.selected) ? "Selected reviews" : "All pending reviews");
 			}));
@@ -333,6 +341,10 @@ export class DiffView extends ItemView {
 				this.updateBulkCounts();
 			});
 
+			folderAction(header, path, (folder, scope) => {
+				const paths = [...this.sections.keys()].filter(name => inFolder(name, folder));
+				this.requestKeep?.(paths, scope);
+			});
 			const left = header.createDiv({cls: "diff-view-section-left"});
 			section.chevron = left.createSpan({cls: `diff-view-chevron ${section.expanded ? "is-expanded" : ""}`, text: "›"});
 			const filename = left.createSpan({cls: "diff-view-filepath"});

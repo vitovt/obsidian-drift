@@ -196,3 +196,9 @@ Resolving the expanded file at the top of the list advances to the next pending 
 Select **Keep as is…** to close pending reviews when you trust the current files, paths and deletions. With checkboxes selected, **Keep selected as is…** starts with only those reviews. The confirmation shows which comparisons will be discarded. This does not change note contents, restore deleted files or record a rename association.
 
 Drift handles connected rename suggestions together, including multiple missing notes pointing to the same file. Linked reviews outside the selection require explicit opt-in. Edited and saved drafts, conflicts and missing files needing recovery keep their groups open. A changed or unreadable file also leaves its group open. Other eligible groups can still close.
+
+### Accept a folder
+
+Use the **Keep folder as is…** folder icon beside any file checkbox to preview and close reviews in that file’s folder and its subfolders. This shortcut ignores checkbox selection. Scope follows the current review path, or the last path for a missing file. The vault root option covers only files directly in the root.
+
+For a parent folder, select **Select folder** in the toolbar and search by path. Choosing a folder replaces the checkbox selection with its pending reviews. Adjust the checkboxes if needed, then select **Keep selected as is…**. These actions apply once and do not change future detection.

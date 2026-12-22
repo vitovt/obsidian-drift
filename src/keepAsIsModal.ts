@@ -56,7 +56,10 @@ export class KeepAsIsModal extends Modal {
 					fileList(list, "Stays open unless linked reviews are included", group.reviews.map(row => row.path));
 				}
 			}
-			fileList(list, "Reviews to close", rows.map(row => row.absent ? `${row.path} (absent)` : row.path), rows.length <= 6);
+			fileList(list, "Reviews to close", rows.map(row => {
+				const name = row.review.originalPath ? `${row.review.originalPath} → ${row.path}` : row.path;
+				return row.absent ? `${name} (absent)` : name;
+			}), rows.length <= 6);
 			confirm.disabled = !rows.length;
 			confirm.setText(`Keep as is (${rows.length})`);
 		};

@@ -605,3 +605,9 @@ body:has(.diff-view-filepath:hover) .tooltip {
 .diff-keep-actions {
 	justify-content: flex-end;
 }
+
+.diff-view-section-header .diff-keep-folder {
+	flex-shrink: 0;
+	margin-inline-end: 4px;
+	color: var(--text-muted);
+}
