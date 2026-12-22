@@ -1,4 +1,4 @@
-import {FuzzySuggestModal, Modal, Setting, TFolder} from "obsidian";
+import {type MenuItem, FuzzySuggestModal, Modal, Setting, TFolder} from "obsidian";
 import type Drift from "./main";
 import {policies, type Policy} from "./folderPolicies";
 
@@ -54,12 +54,43 @@ class FolderPicker extends FuzzySuggestModal<string> {
 	onChooseItem(path: string): void { new PolicyModal(this.plugin, path, this.changed).open(); }
 }
 
+interface FolderMenu {
+	addItem(configure: (item: MenuItem) => void): void;
+}
+
+interface NavigatorMenus {
+	registerFolderMenu(callback: (context: FolderMenu & {folder: TFolder}) => void): () => void;
+}
+
 export function folderMenu(plugin: Drift): void {
-	plugin.registerEvent(plugin.app.workspace.on("file-menu", (menu, file) => {
-		if (!(file instanceof TFolder) || file.isRoot()) return;
+	const add = (menu: FolderMenu, folder: TFolder) => {
+		if (folder.isRoot()) return;
 		menu.addItem(item => item.setTitle("Folder review policy…").setIcon("folder-check")
-			.onClick(() => new PolicyModal(plugin, file.path).open()));
+			.onClick(() => new PolicyModal(plugin, folder.path).open()));
+	};
+	plugin.registerEvent(plugin.app.workspace.on("file-menu", (menu, file) => {
+		if (file instanceof TFolder) add(menu, file);
 	}));
+
+	// Notebook Navigator builds its own menus and can load after Drift.
+	const app = plugin.app as typeof plugin.app & {
+		plugins?: {getPlugin(id: string): {api?: {menus?: NavigatorMenus}} | null};
+	};
+	let registered: NavigatorMenus | undefined;
+	let unregister: (() => void) | undefined;
+	let disposed = false;
+	const connect = () => {
+		if (disposed) return;
+		const menus = app.plugins?.getPlugin("notebook-navigator")?.api?.menus;
+		if (menus === registered) return;
+		unregister?.();
+		registered = menus;
+		unregister = menus?.registerFolderMenu?.(context => add(context, context.folder));
+	};
+	plugin.app.workspace.onLayoutReady(connect);
+	plugin.registerEvent(plugin.app.workspace.on("layout-change", connect));
+	plugin.registerDomEvent(document, "contextmenu", connect, true);
+	plugin.register(() => { disposed = true; unregister?.(); });
 }
 
 export function policySettings(area: HTMLElement, plugin: Drift): void {

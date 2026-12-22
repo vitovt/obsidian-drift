@@ -233,7 +233,7 @@ For 60 seconds after a manual keep, select **Undo keep** in the status bar or ru
 
 ### Folder review policies
 
-Right-click a folder in the file explorer and choose **Folder review policy…**, or use **Settings → Drift → Folder review policies → Add folder**. Choose a policy and select **Save policy**. To remove an override, edit it and choose **Inherit**.
+Right-click a folder in the file explorer or Notebook Navigator (with folder menu support) and choose **Folder review policy…**, or use **Settings → Drift → Folder review policies → Add folder**. Choose a policy and select **Save policy**. To remove an override, edit it and choose **Inherit**.
 
 Rules apply to future changes in a vault-relative folder and its subfolders. The most specific folder wins. Rules are case-sensitive and stay at the configured path if a folder moves. The ignore list and disabled tracking options still take priority. No folders are trusted by default.
 

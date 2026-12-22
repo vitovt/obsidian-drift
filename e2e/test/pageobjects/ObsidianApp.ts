@@ -41,6 +41,13 @@ class ObsidianApp {
       await fs.appendFile(styles, "\n" + await fs.readFile(process.env.DRIFT_TEST_THEME_CSS, "utf8"));
     }
 
+    if (process.env.DRIFT_TEST_NAVIGATOR) {
+      const target = path.join(TEST_VAULT_DIR, ".obsidian/plugins/notebook-navigator");
+      await fs.mkdir(target, {recursive: true});
+      for (const file of ["main.js", "styles.css", "manifest.json"]) {
+        await fs.copyFile(path.join(process.env.DRIFT_TEST_NAVIGATOR, file), path.join(target, file));
+      }
+    }
     await this.switchToMainWindow();
 
   }
