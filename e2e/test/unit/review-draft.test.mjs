@@ -25,7 +25,7 @@ export function setIcon() {}
 export function setTooltip() {}
 `;
 const result = await build({
-  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export {DEFAULT_SETTINGS} from './src/settings'; export * from './src/reviewDraft'; export {isIgnored} from './src/ignoreList'; export * from './src/renameAssociation'; export * from './src/renameBatch'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
+  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export {DEFAULT_SETTINGS} from './src/settings'; export * from './src/reviewDraft'; export {isIgnored} from './src/ignoreList'; export * from './src/renameAssociation'; export * from './src/renameBatch'; export * from './src/keepAsIs'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
   bundle: true, write: false, platform: 'node', format: 'esm',
   plugins: [{name: 'mock-obsidian', setup(b) {
     b.onResolve({filter: /^obsidian$/}, () => ({path: 'obsidian', namespace: 'mock'}));
@@ -34,7 +34,7 @@ const result = await build({
     b.onLoad({filter: /.*/, namespace: 'mock'}, () => ({contents: mock, loader: 'js'}));
   }}],
 });
-const {prepareRenameBatch, applyRenameBatchRow, DEFAULT_SETTINGS, isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
+const {planKeep, applyKeep, prepareRenameBatch, applyRenameBatchRow, DEFAULT_SETTINGS, isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 
 function setup(disk = 'external') {
@@ -2222,4 +2222,74 @@ test('batch confirmation rejects new competing claims or candidate changes durin
       assert.equal(source.renameUndo, undefined);
     } finally { matcher.dispose(); }
   }
+});
+
+function keepFixture() {
+  const {plugin, diff, file, io} = setup();
+  const source = plugin.makeDiffCallbacks('old.md', 'original', 'old');
+  Object.assign(source, {deleted: true, missing: true, renameCandidates: [{path: file.path, score: 1}]});
+  diff.renameSources = ['old.md'];
+  plugin.pendingDiffs.set('old.md', source);
+  plugin.baselines.set('old.md', 'old');
+  const files = new Map([[file.path, file]]);
+  const host = {reviews: plugin.pendingDiffs, baselines: plugin.baselines,
+    vault: {...plugin.app.vault, getAbstractFileByPath: path => files.get(path) ?? null},
+    active: () => true, busy: () => false, changed: () => {}};
+  return {host, diff, source, io, files, plugin};
+}
+
+test('keep as is requires opt-in for connected reviews and updates checkpoints without writes', async () => {
+  const {host, io} = keepFixture();
+  const groups = planKeep(host, ['note.md']);
+  assert.deepEqual(groups[0].extra, ['old.md']);
+  assert.equal(await applyKeep(host, groups), 0);
+  assert.equal(await applyKeep(host, groups, true), 2);
+  assert.equal(host.reviews.size, 0);
+  assert.deepEqual([...host.baselines], [['note.md', 'external']]);
+  assert.equal(io.writes, 0);
+  assert.equal(await applyKeep(host, groups, true), 0);
+});
+
+test('keep as is protects entire groups with edited, saved or undo drafts, conflicts or recovery', async () => {
+  for (const fields of [{draftContent: 'draft'}, {savedDrafts: [{content: 'saved'}]}, {conflicted: true},
+      {renameUndo: {source: {draftContent: 'draft', newContent: 'disk'}}}]) {
+    const {host, diff} = keepFixture();
+    Object.assign(diff, fields);
+    const groups = planKeep(host, [...host.reviews.keys()]);
+    assert.equal(groups[0].blocked.length, 1);
+    assert.equal(await applyKeep(host, groups, true), 0);
+    assert.equal(host.reviews.size, 2);
+  }
+  const {host, source} = keepFixture();
+  Object.assign(source, {deleted: false, renameCandidates: []});
+  assert.equal(planKeep(host, ['old.md'])[0].blocked.length, 1);
+});
+
+test('keep as is skips stale groups without affecting independent reviews', async () => {
+  for (const change of ['draft', 'disk', 'reappear', 'unreadable', 'link', 'busy', 'replace']) {
+    const {host, source, diff, io, files, plugin} = keepFixture();
+    host.reviews.set('deleted.md', {...source, path: 'deleted.md', renameCandidates: []});
+    const groups = planKeep(host, [...host.reviews.keys()]);
+    if (change === 'draft') diff.draftContent = 'editing';
+    if (change === 'disk') io.disk = 'changed';
+    if (change === 'reappear') files.set('old.md', new TFile('old.md'));
+    if (change === 'unreadable') host.vault.read = async () => { throw Error('unreadable'); };
+    if (change === 'link') host.reviews.set('more.md', {...source, path: 'more.md'});
+    if (change === 'busy') host.busy = path => path === 'old.md';
+    if (change === 'replace') host.reviews.set('note.md', plugin.makeDiffCallbacks('note.md', 'a', 'external'));
+    assert.equal(await applyKeep(host, groups), 1, change);
+    assert.ok(host.reviews.has('old.md') && host.reviews.has('note.md'));
+    assert.equal(io.writes, 0);
+  }
+});
+
+test('keep as is follows shared destinations and rechecks drafts after async reads', async () => {
+  const {host, source} = keepFixture();
+  host.reviews.delete('note.md');
+  host.reviews.set('another.md', {...source, path: 'another.md'});
+  const groups = planKeep(host, ['old.md']);
+  assert.deepEqual(groups[0].extra, ['another.md']);
+  host.vault.read = async () => { source.draftContent = 'new draft'; return 'external'; };
+  assert.equal(await applyKeep(host, groups, true), 0);
+  assert.equal(host.reviews.size, 2);
 });
