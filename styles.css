@@ -695,3 +695,101 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	margin: 0;
 	border-inline-start: none;
 }
+
+.drift-overview-tools, .drift-bulk, .drift-folder, .drift-overview-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px;
+	font-size: var(--font-ui-small);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.drift-overview-tools, .drift-bulk {
+	flex-wrap: wrap;
+}
+
+.drift-overview-tools input {
+	flex: 1;
+	min-width: 130px;
+}
+
+.drift-bulk span {
+	flex: 1;
+	color: var(--text-muted);
+}
+
+.drift-overview-list {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	container-type: inline-size;
+}
+
+.drift-folder {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: var(--background-secondary);
+}
+
+.drift-overview-row:hover {
+	background: var(--background-modifier-hover);
+}
+
+.drift-overview-row:has(input:checked) {
+	background: var(--background-modifier-active-hover);
+}
+
+.drift-overview-list .drift-name {
+	display: block;
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	text-align: left;
+	font-size: var(--font-ui-small);
+	box-shadow: none;
+	background: transparent;
+	padding: 0;
+	cursor: pointer;
+}
+
+.drift-folder .drift-name {
+	font-weight: var(--font-semibold);
+}
+
+.drift-overview-list .drift-name:hover {
+	color: var(--text-accent);
+}
+
+.drift-kind, .drift-stats {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.drift-stats {
+	display: flex;
+	gap: 4px;
+	min-width: 7ch;
+	font-variant-numeric: tabular-nums;
+}
+
+.drift-added { color: var(--text-success); }
+.drift-removed { color: var(--text-error); }
+
+@container (max-width: 470px) {
+	.drift-overview-row {
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+
+	.drift-overview-row .drift-name {
+		flex-basis: calc(100% - 34px);
+	}
+
+	.drift-kind {
+		margin-inline: 24px auto;
+	}
+}

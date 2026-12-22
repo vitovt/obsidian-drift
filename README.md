@@ -214,3 +214,7 @@ If **Review match…** finds incompatible histories, the same action appears abo
 Choose **Review** to work on a single file with the file actions pinned above the diff. **Skip** leaves the review pending and wraps at the end. **Previous file** and **Next file** move without accepting changes. Resolving a file advances to the next pending review.
 
 **Continuous** shows the original expandable list with the existing bulk actions, export, and sticky headers. Switching views preserves drafts and session undo history.
+
+**Overview** groups pending files by their immediate folder. Filter by path or change type. The line counts compare Original and Result and are omitted for comparisons over 128 Ki characters. A possible rename shows its similarity score instead. Select a filename or **Review** to step through the matching files. Returning to **Overview** retains your search, filter, selection, collapsed folders and scroll position.
+
+A folder checkbox and **Keep folder…** cover the matching rows directly under that heading. Search for a folder path ending in `/` to include descendants across headings. **Keep matching as is…** covers filtered results including collapsed groups. With a selection, only checked matches are included. Hidden selections stay checked and are excluded. Clear the selection to act on all matches. **Continuous** uses the entire list and its existing selection rules.

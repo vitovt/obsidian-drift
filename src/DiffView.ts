@@ -15,6 +15,7 @@ import {ExportModal} from "./export/ExportModal";
 import {folderAction, inFolder, ReviewFolderPicker} from "./reviewFolders";
 import type {RequestKeep} from "./keepAsIsModal";
 import {ReviewNavigation} from "./reviewNavigation";
+import {Overview} from "./overview";
 import {modeBar, reviewDisplay, type ViewMode} from "./viewModes";
 import {alignSection, rememberPosition, visibleIndex} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
@@ -109,6 +110,7 @@ interface FileSection {
 }
 
 export class DiffView extends ItemView {
+	private overview = new Overview();
 	private mode: ViewMode = "Continuous";
 	private activePath?: string;
 	private queue?: string[];
@@ -204,7 +206,7 @@ export class DiffView extends ItemView {
 			const section = this.sections.get(path);
 			return [...this.sections.keys()][index] === path && section?.diff === diff && section.layoutKey === this.layoutKey(path, diff);
 		});
-		if (same) {
+		if (same && this.mode !== "Overview") {
 			for (const [path, section] of this.sections) {
 				this.updateReviewStatus(path);
 				if (section.suggestions) renderRenameSuggestions(section.suggestions, section.diff, this.settings.trackFileRenames);
@@ -235,7 +237,7 @@ export class DiffView extends ItemView {
 		}
 		const unchanged = noContentChanges(diff);
 		if (section.unchanged !== unchanged) {
-			if (this.mode !== "Review" && (unchanged || section.unchanged === true)) section.expanded = !unchanged;
+			if (this.mode === "Continuous" && (unchanged || section.unchanged === true)) section.expanded = !unchanged;
 			section.unchanged = unchanged;
 			if (section.mergeContainer?.isConnected) this.setExpanded(path, section, section.expanded);
 		}
@@ -296,7 +298,25 @@ export class DiffView extends ItemView {
 			return;
 		}
 
+		if (this.mode === "Review" && this.queue && !this.queue.some(path => this.sections.has(path))) {
+			this.mode = "Overview";
+			container.removeClass("drift-focused");
+		}
 		const bar = modeBar(container, this.mode, mode => this.switchMode(mode));
+		if (this.mode === "Overview") {
+			for (const section of this.sections.values()) this.releaseSection(section);
+			this.overview.render(container, this.sections, {
+				open: (path, queue) => { this.queue = queue; this.focusFile(path); },
+				keep: (paths, scope) => this.requestKeep?.(paths, scope),
+				accept: path => { void this.handleAccept(path, false, false); },
+			});
+			if (focused?.matches(".drift-overview-tools input")) {
+				const search = container.querySelector<HTMLInputElement>(".drift-overview-tools input");
+				search?.focus({preventScroll: true});
+				search?.setSelectionRange((focused as HTMLInputElement).selectionStart, (focused as HTMLInputElement).selectionEnd);
+			}
+			return;
+		}
 		const focusedMode = this.mode === "Review";
 		const paths = this.queue?.filter(path => this.sections.has(path)) ?? [...this.sections.keys()];
 		if (focusedMode) {
@@ -419,6 +439,13 @@ export class DiffView extends ItemView {
 	}
 
 	private switchMode(mode: ViewMode): void {
+		if (this.mode === "Overview" && mode === "Review") {
+			const queue = this.overview.paths;
+			if (!queue.length) { new Notice("Clear the filters to review files."); return; }
+			this.queue = queue;
+			this.focusFile(this.activePath && queue.includes(this.activePath) ? this.activePath : queue[0]!);
+			return;
+		}
 		if (this.mode === "Continuous") {
 			const area = this.scrollArea;
 			this.continuousPosition = rememberPosition(area, this.sections);
@@ -653,7 +680,7 @@ export class DiffView extends ItemView {
 	}
 
 	showReview(path: string): void {
-		if (this.mode === "Review") {
+		if (this.mode !== "Continuous") {
 			this.queue = undefined;
 			this.focusFile(path);
 		} else this.reviewNavigation?.open([...this.sections.keys()].indexOf(path));
@@ -724,7 +751,7 @@ export class DiffView extends ItemView {
 			const index = order.indexOf(path);
 			const nextPath = [...order.slice(index + 1), ...order.slice(0, index)].find(name => this.sections.has(name));
 			if (nextPath) this.focusFile(nextPath);
-			else this.switchMode("Continuous");
+			else this.switchMode(this.queue ? "Overview" : "Continuous");
 		} else {
 			this.render(restore);
 			if (next !== undefined) this.reviewNavigation?.open(next, true);

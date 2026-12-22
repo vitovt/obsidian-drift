@@ -1,7 +1,7 @@
 import {setIcon, setTooltip} from "obsidian";
 import type {DiffDisplaySetting} from "./diffToolbar";
 
-const modes = ["Review", "Continuous"] as const;
+const modes = ["Overview", "Review", "Continuous"] as const;
 export type ViewMode = typeof modes[number];
 
 export function modeBar(container: HTMLElement, current: ViewMode, choose: (mode: ViewMode) => void) {

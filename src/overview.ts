@@ -1,0 +1,182 @@
+import type {PendingDiff} from "./DiffView";
+import type {RequestKeep} from "./keepAsIsModal";
+import {noContentChanges, unresolvedRename} from "./reviewDraft";
+import {patienceDiff} from "./patienceDiff";
+
+interface Row {
+	diff: PendingDiff;
+	selected?: boolean;
+}
+
+interface Actions {
+	open(path: string, queue: string[]): void;
+	keep: RequestKeep;
+	accept(path: string): void;
+}
+
+const filters = ["All", "Modified", "New", "Renamed", "Possible rename", "Deleted", "Draft", "Conflict", "Missing", "Unchanged"] as const;
+type Filter = typeof filters[number];
+
+function kinds(diff: PendingDiff): Filter[] {
+	const tags: Filter[] = ["All"];
+	if (diff.conflicted) tags.push("Conflict");
+	if (diff.draftContent !== diff.newContent || diff.savedDrafts?.length) tags.push("Draft");
+	if (unresolvedRename(diff)) tags.push("Possible rename");
+	if (diff.originalPath) tags.push("Renamed");
+	if (diff.created) tags.push("New");
+	if (diff.deleted) tags.push("Deleted");
+	else if (diff.missing) tags.push("Missing");
+	if (noContentChanges(diff)) tags.push("Unchanged");
+	if (tags.length === 1 || (!diff.created && !diff.missing && !diff.deleted && diff.oldContent !== diff.newContent)) tags.push("Modified");
+	return tags;
+}
+
+function check(parent: HTMLElement, label: string, rows: Row[], update: () => void): HTMLInputElement {
+	const box = parent.createEl("input", {type: "checkbox", attr: {"aria-label": label}});
+	box.checked = rows.length > 0 && rows.every(row => row.selected);
+	box.indeterminate = !box.checked && rows.some(row => row.selected);
+	box.disabled = !rows.length;
+	box.addEventListener("change", () => {
+		for (const row of rows) row.selected = box.checked;
+		update();
+	});
+	return box;
+}
+
+function groupName(path: string): string {
+	return path.substring(0, path.lastIndexOf("/"));
+}
+
+type Counts = {before: string; after: string; added: number; removed: number};
+
+/** Session state survives opening a comparison and returning to the list. */
+export class Overview {
+	private query = "";
+	private filter: Filter = "All";
+	private collapsed = new Set<string>();
+	private scroll = 0;
+	private counts = new WeakMap<PendingDiff, Counts>();
+	paths: string[] = [];
+
+	private summary(parent: HTMLElement, diff: PendingDiff): void {
+		const before = diff.created ? "" : diff.oldContent;
+		const after = diff.deleted ? "" : diff.draftContent;
+		if (before === after || before.length + after.length > 128 * 1024) return;
+		let counts = this.counts.get(diff);
+		if (!counts || counts.before !== before || counts.after !== after) {
+			const lines = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+			const result = patienceDiff(lines(before), lines(after));
+			let added = 0, removed = 0;
+			for (const line of result.lines) {
+				if (line.aIndex < 0) added++;
+				if (line.bIndex < 0) removed++;
+			}
+			counts = {before, after, added, removed};
+			this.counts.set(diff, counts);
+		}
+		const stats = parent.createSpan({cls: "drift-stats"});
+		if (counts.added) stats.createSpan({cls: "drift-added", text: `+${counts.added}`});
+		if (counts.removed) stats.createSpan({cls: "drift-removed", text: `−${counts.removed}`});
+	}
+
+	render(container: HTMLElement, sections: Map<string, Row>, actions: Actions): void {
+		const tools = container.createDiv({cls: "drift-overview-tools"});
+		const search = tools.createEl("input", {type: "search", placeholder: "Find a file or folder", attr: {"aria-label": "Filter reviews"}});
+		search.value = this.query;
+		const filter = tools.createEl("select", {attr: {"aria-label": "Change type"}});
+		const entries = [...sections].sort(([a], [b]) => groupName(a).localeCompare(groupName(b)) || a.localeCompare(b));
+		const tags = new Map(entries.map(([path, row]) => [path, kinds(row.diff)]));
+		for (const kind of filters) {
+			const count = entries.filter(([path]) => tags.get(path)?.includes(kind)).length;
+			filter.createEl("option", {value: kind, text: `${kind} (${count})`});
+		}
+		filter.value = this.filter;
+		const reset = tools.createEl("button", {text: "Clear filters", cls: "diff-view-btn"});
+		const bulk = container.createDiv({cls: "drift-bulk"});
+		const list = container.createDiv({cls: "drift-overview-list"});
+		list.addEventListener("scroll", () => { this.scroll = list.scrollTop; });
+		const draw = () => {
+			reset.disabled = !this.query && this.filter === "All";
+			const term = this.query.trim().toLowerCase();
+			const matches = entries.filter(([path, {diff}]) => tags.get(path)?.includes(this.filter) &&
+				[path, diff.originalPath, ...diff.renameCandidates?.map(item => item.path) ?? []].some(name => name?.toLowerCase().includes(term)));
+			this.paths = matches.map(([path]) => path);
+			const selected = matches.filter(([, row]) => row.selected);
+			const hidden = entries.filter(([, row]) => row.selected).length - selected.length;
+			bulk.empty();
+			list.empty();
+			check(bulk, "Select matching files", matches.map(([, row]) => row), draw);
+			bulk.createSpan({text: `${matches.length} of ${entries.length} ${entries.length === 1 ? "file" : "files"}${selected.length ? ` · ${selected.length} selected` : ""}${hidden ? ` · ${hidden} hidden excluded` : ""}`});
+			const scope = selected.length ? selected : matches;
+			const keep = bulk.createEl("button", {cls: "mod-cta diff-keep-as-is", text: selected.length ? "Keep selected as is…" : "Keep matching as is…"});
+			keep.disabled = !scope.length || (!!hidden && !selected.length);
+			keep.addEventListener("click", () => actions.keep(scope.map(([path]) => path), selected.length ? "Selected matches" : "All matching reviews"));
+			if (hidden || selected.length) {
+				const clear = bulk.createEl("button", {text: "Clear selection"});
+				clear.addEventListener("click", () => { for (const [, row] of entries) row.selected = false; draw(); });
+			}
+			if (!matches.length) list.createDiv({cls: "diff-view-empty", text: "No matching reviews."});
+			const groups = new Map<string, typeof matches>();
+			for (const entry of matches) {
+				const folder = groupName(entry[0]);
+				if (!groups.has(folder)) groups.set(folder, []);
+				groups.get(folder)!.push(entry);
+			}
+			for (const [folder, files] of groups) {
+				const label = folder || "Vault root";
+				const head = list.createDiv({cls: "drift-folder"});
+				check(head, `Select matches in ${label}`, files.map(([, row]) => row), draw);
+				const folded = this.collapsed.has(folder);
+				const title = head.createEl("button", {cls: "drift-name", text: `${folded ? "▸" : "▾"} ${label} · ${files.length}`, attr: {"aria-expanded": String(!folded), title: label}});
+				title.addEventListener("click", () => {
+					if (folded) this.collapsed.delete(folder);
+					else this.collapsed.add(folder);
+					draw();
+				});
+				const folderKeep = head.createEl("button", {cls: "diff-view-btn", text: "Keep folder…"});
+				folderKeep.addEventListener("click", () => actions.keep(files.map(([path]) => path), `Matching files directly in ${label}`));
+				if (folded) continue;
+				for (const [path, row] of files) {
+					const item = list.createDiv({cls: "drift-overview-row"});
+					check(item, `Select ${path}`, [row], draw);
+					const {diff} = row;
+					const name = path.split("/").pop()!;
+					const target = diff.renameCandidates?.[0];
+					const text = diff.originalPath ? `${diff.originalPath} → ${name}` : target ? `${name} → ${target.path}?` : name;
+					const open = item.createEl("button", {cls: "drift-name", text, attr: {title: path}});
+					open.addEventListener("click", () => actions.open(path, this.paths));
+					const status = tags.get(path)!.slice(1);
+					item.createSpan({cls: "drift-kind", text: status[0], attr: {title: status.join(", ")}});
+					if (target) item.createSpan({cls: "drift-stats", text: `${Math.floor(target.score * 100)}%`});
+					else this.summary(item, diff);
+					const review = item.createEl("button", {cls: "diff-view-btn", text: "Review"});
+					review.addEventListener("click", () => actions.open(path, this.paths));
+					const single = item.createEl("button", {cls: "diff-view-btn", text: unresolvedRename(diff) ? "Linked…" : "Keep"});
+					single.disabled = !!(diff.conflicted || diff.savedDrafts?.length || diff.draftContent !== diff.newContent || (diff.missing && !diff.deleted && !unresolvedRename(diff)));
+					single.addEventListener("click", () => {
+						if (unresolvedRename(diff)) diff.onKeepGroup?.();
+						else if (diff.deleted || diff.renameUndo || diff.originalPath) actions.keep([path], path);
+						else actions.accept(path);
+					});
+				}
+			}
+			list.scrollTop = this.scroll;
+		};
+		reset.addEventListener("click", () => {
+			this.query = search.value = "";
+			filter.value = this.filter = "All";
+			this.scroll = 0;
+			draw();
+		});
+		const searchChanged = () => {
+			if (this.query === search.value) return;
+			this.query = search.value;
+			this.scroll = 0;
+			draw();
+		};
+		search.addEventListener("input", searchChanged);
+		search.addEventListener("change", searchChanged);
+		filter.addEventListener("change", () => { this.filter = filter.value as Filter; this.scroll = 0; draw(); });
+		draw();
+	}
+}
