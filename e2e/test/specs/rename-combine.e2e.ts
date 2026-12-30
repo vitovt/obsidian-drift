@@ -23,8 +23,7 @@ describe('Combining rename reviews', () => {
     await ObsidianApp.focusDiffTab();
     await ObsidianApp.waitForDiffSectionCount(2);
     await browser.waitUntil(async () => await $('.drift-move-action').isEnabled());
-    await $('.drift-has-move .drift-more').click();
-    await $('.menu-item-title*=Link and continue editing').click();
+    await ObsidianApp.clickFileMenu('old.md', 'Yes, compare');
     await ObsidianApp.waitForDiffSectionCount(1);
     const read = () => browser.execute(() => {
       // @ts-expect-error Obsidian application global
@@ -48,9 +47,9 @@ describe('Combining rename reviews', () => {
       return !!app.plugins.plugins.drift?.baselineReady;
     }));
     await ObsidianApp.openDiffViewer();
-    await browser.waitUntil(async () => (await $('button=Undo association').isExisting()));
+    await ObsidianApp.waitForDiffSectionCount(1);
     await ObsidianApp.focusDiffTab();
-    await $('button=Undo association').click();
+    await ObsidianApp.clickFileMenu('moved.md', 'Ask again');
     await ObsidianApp.waitForDiffSectionCount(2);
     await browser.execute(() => {
       // @ts-expect-error Obsidian application global
@@ -59,14 +58,13 @@ describe('Combining rename reviews', () => {
       plugin.pendingDiffs.get('moved.md').onDraftChange('target draft');
     });
     await browser.waitUntil(async () => await $('.drift-move-action').isEnabled());
-    await $('.drift-has-move .drift-more').click();
-    await $('.menu-item-title*=Link and continue editing').click();
+    await ObsidianApp.clickFileMenu('old.md', 'Yes, compare');
     const modal = $('.diff-rename-modal'); await modal.waitForDisplayed();
-    const confirm = modal.$('button=Confirm rename');
-    await browser.waitUntil(async () => (await modal.$('button=Use target draft').isExisting()));
+    const confirm = modal.$('button=Yes, compare');
+    await browser.waitUntil(async () => (await modal.$('button=Use my edit of moved.md').isExisting()));
     expect(await confirm.isEnabled()).toBe(false);
     await browser.saveScreenshot('/tmp/drift-rename-resolution.png');
-    await modal.$('button=Use target draft').click();
+    await modal.$('button=Use my edit of moved.md').click();
     expect(await confirm.isEnabled()).toBe(true);
     await confirm.click();
     await modal.waitForExist({reverse: true});
@@ -77,10 +75,10 @@ describe('Combining rename reviews', () => {
       // @ts-expect-error Obsidian application global
       app.plugins.plugins.drift.pendingDiffs.get('moved.md').onDraftChange('edited after linking');
     });
-    await $('button=Undo association').click();
+    await ObsidianApp.clickFileMenu('moved.md', 'Ask again');
     await ObsidianApp.waitForDiffSectionCount(2);
     expect((await read()).find((r: any) => r.path === 'old.md')).toMatchObject({result: 'source draft',
-      saved: [{label: 'Result edited after association', content: 'edited after linking'}]});
+      saved: [{label: 'My edit after the rename answer', content: 'edited after linking'}]});
     await $('button*=Saved drafts').click();
     await $('button=Restore this draft').click();
     expect((await read()).find((r: any) => r.path === 'old.md').result).toBe('edited after linking');
@@ -105,13 +103,13 @@ describe('Combining rename reviews', () => {
     }, a, b);
     await ObsidianApp.focusDiffTab();
     await ObsidianApp.waitForDiffSectionCount(2);
-    // Inspect the link directly from the destination, without finding the source row.
-    await $('button=Review link…').click();
+    // Answer from the new file, without finding the deleted one.
+    await ObsidianApp.clickFileMenu('independent.md', 'Yes, compare');
     const modal = $('.diff-rename-modal'); await modal.waitForDisplayed();
-    await browser.waitUntil(async () => (await modal.$('button=Treat this pair as separate').isExisting()));
-    expect(await modal.$('button=Confirm rename').isEnabled()).toBe(false);
-    expect(await modal.getText()).toContain('different content history');
-    await modal.$('button=Treat this pair as separate').click();
+    await browser.waitUntil(async () => (await modal.$('.diff-rename-options').$('button=No, different files').isExisting()));
+    expect(await modal.$('button=Yes, compare').isEnabled()).toBe(false);
+    expect(await modal.getText()).toContain('Drift cannot join the two files');
+    await modal.$('.diff-rename-options').$('button=No, different files').click();
     await modal.waitForExist({reverse: true});
     await browser.waitUntil(async () => browser.execute(() => {
       // @ts-expect-error Obsidian application global

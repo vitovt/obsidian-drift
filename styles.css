@@ -488,10 +488,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	flex-wrap: wrap;
 }
 
-.diff-rename-match-summary {
-	margin-block: 4px;
-}
-
 .diff-rename-match-score {
 	display: inline-block;
 	padding: 1px 6px;
@@ -603,14 +599,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	margin-top: 12px;
 }
 
-.diff-view-toolbar-renames {
-	flex-basis: 100%;
-	grid-column: 1 / -1;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-
 .diff-rename-batch-heading {
 	font-weight: normal;
 	overflow-wrap: anywhere;
@@ -638,77 +626,11 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	opacity: 0.35;
 }
 
-.diff-keep-modal {
-	overflow-wrap: anywhere;
-}
-
-.diff-keep-summary {
-	color: var(--text-muted);
-	margin-bottom: 8px;
-}
-
-.diff-keep-list {
-	max-height: 36vh;
-	overflow-y: auto;
-}
-
-.diff-keep-list summary {
-	cursor: pointer;
-	font-weight: var(--font-semibold);
-	padding-block: 4px;
-}
-
-.diff-keep-list details > p {
-	margin: 0;
-	padding: 2px 12px 6px;
-	color: var(--text-muted);
-	font-size: var(--font-ui-small);
-}
-
-.diff-keep-extra small {
-	color: var(--text-muted);
-}
-
-.diff-keep-list details > div {
-	padding: 2px 12px;
-	font-size: var(--font-ui-small);
-}
-
-.diff-keep-extra, .diff-keep-actions {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin-top: 12px;
-}
-
-.diff-keep-actions {
-	justify-content: flex-end;
-}
-
 .diff-rename-options {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
 	margin-bottom: 12px;
-}
-
-/* Leave room for the filename alongside the linked-review action. */
-.diff-view-section-header:has(.diff-keep-group) {
-	flex-wrap: wrap;
-	row-gap: 4px;
-}
-
-.diff-view-section-header:has(.diff-keep-group) .diff-view-section-left {
-	flex-basis: 140px;
-}
-
-.diff-view-section-header:has(.diff-keep-group) .diff-view-actions {
-	max-width: 100%;
-	margin-inline-start: auto;
-}
-
-.diff-view-section-header:not(.is-expanded):has(.diff-keep-group) .diff-view-actions .diff-view-btn:disabled {
-	display: none;
 }
 
 .drift-review-bar {
@@ -1113,14 +1035,14 @@ body:has(.diff-view-filepath:hover) .tooltip {
 }
 
 /* The decision stays on the right in either comparison mode. */
-.diff-view-section-header .diff-view-actions > :is(.diff-view-btn-open, .diff-view-btn-reject),
+.diff-view-section-header .diff-view-actions > .diff-view-btn-open,
 .diff-view-section-header.drift-has-move.is-expanded .diff-view-btn-accept,
 .diff-view-section-header:not(.is-expanded) .drift-move-action {
 	display: none;
 }
 
-/* Review shows one file, so it has room for the buttons that the lists keep in the menu. */
-.drift-focused .diff-view-section-header .diff-view-actions > :is(.diff-view-btn-open, .diff-view-btn-reject) {
+/* Review shows one file, so it has room for the button that the lists keep in the menu. */
+.drift-focused .diff-view-section-header .diff-view-actions > .diff-view-btn-open {
 	display: inline-flex;
 }
 
@@ -1143,7 +1065,15 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	display: none;
 }
 
-.drift-move-badge, .drift-move-score:not(:empty) {
+.drift-rename-question {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-block: 4px;
+}
+
+.drift-move-badge {
 	border: 1px solid currentColor;
 	border-radius: 4px;
 	padding: 1px 5px;

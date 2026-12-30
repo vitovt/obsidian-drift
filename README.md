@@ -4,21 +4,31 @@ Review changes to Markdown notes in one place inside Obsidian. Drift compares th
 
 ![Drift demo](demo.gif)
 
-## Selecting reviews and confirming renames
+## Select files
 
 Use the checkbox beside a file to limit the bulk actions to selected files. With no selection, they apply to all files. The compact selection icon beside Expand/Collapse selects all files when none or some are selected; when all are selected, it clears every checkbox. Its icon and tooltip show the next action. Clearing selection returns to the all-files scope. Unresolved rename decisions and other existing safety exclusions still apply; export continues to include all eligible reviews independently of selection.
 
 The **Word wrap** and **Word-level highlighting** icons beside the context selector toggle the same saved options as Settings. Active buttons show which options are enabled, and changes apply to all open diff panels.
 
-Review shows **Restore original** beside the keep button. The **Open file in new tab** button in Review, or **… → Open file in new tab** in Continuous, opens the current file on disk in a new tab without applying or closing its review. It opens the current path of a confirmed rename, and is hidden for missing files. Edited review drafts remain in the comparison until explicitly saved.
+Review shows **Restore original** beside the keep button. The **Open file in new tab** button in Review, or **… → Open file in new tab** in Continuous, opens the current file on disk in a new tab without applying or closing its review. It opens the current path of a renamed file, and is hidden for missing files. Edited review drafts remain in the comparison until explicitly saved.
 
-Possible renames compare the saved original with the proposed destination on disk directly in Review and Continuous. The destination is read-only. Candidate scores measure similarity to the last observed version when the match was found. A destination can match that version exactly while still containing earlier edits since the saved original. If the destination matches the original, Drift shows only the path change. For multiple matches, select one explicitly, even if you prefer the first suggestion.
+## Renamed files
 
-**Keep move** or **Keep move & edits** rechecks the exact comparison and closes the selected pair without writing notes. **Undo keep** restores the pending decision in its original list position and returns to it in Review or Continuous. A stale comparison offers **Refresh comparison**. Drafts, conflicts, competing sources or incompatible histories require further review. The inline preview has a 1 MB limit.
+If a file is not there and Drift finds a similar file, the status is **Renamed?**. The question mark means that you must answer. The comparison shows the old text and the new file on disk. You cannot edit the new file there.
 
-Use **… → Link and continue editing** to associate a compatible move while keeping its comparison open. **Advanced comparison…** opens the detailed dialog. **Treat as separate files** dismisses the suggestions for that source. Changed folder and filename segments are bold with a dashed underline for the old path and a solid underline for the new path. Both paths are selectable. Copy-path icons still copy the full paths. Confirmed renames also show the old and current paths in the file header.
+| Answer | What happens |
+| --- | --- |
+| **Yes, keep** | Both files leave the list. Files on disk do not change. **Undo keep** puts them back. |
+| **Yes, compare** | The two files become one file in the list. Then you can edit, restore or keep it. |
+| **No, different files** | Drift does not suggest this pair again. Each file has its own status. |
+| **Choose another file…** | You choose the new name yourself. |
+| **Ask again** | You change your answer. Files on disk do not change. |
 
-**Undo association** reopens the rename decision; it does not move files. New confirmations save the pre-association review snapshots, so undo remains available after restart and later content updates. Edited drafts are preserved; editor undo/redo history remains session-only. Older renames without saved association history show a disabled Undo button with an explanation. Undo is blocked if the associated file is missing, the paths have changed, or another file/review occupies the source path. Deletion actions remain disabled until you confirm a rename again or choose **Treat as separate files**, including after a restart. Once treated separately, **Restore file** restores the old path and **Keep deletion** leaves that path deleted; neither changes the other file.
+**Yes, keep** and **No, different files** are above the comparison, for the old file and for the new file. The other answers are in the **…** menu. If two or more files are similar, first choose the new name. If the file changed during the comparison, the button is **Compare again**.
+
+**Yes, keep** is not possible while you have an edit that is not in the file, or if the file changed again. Then the button is **Yes, compare**. Drift compares files up to 1 MB. The changed parts of a name are bold. Icons beside the names copy the full paths.
+
+**Ask again** also works after a restart. Your edits are safe, but the undo history of the editor is not saved. It is not in the menu if the rename is from an older version of Drift that did not save the two files.
 
 ## Settings layout
 
@@ -106,20 +116,18 @@ Confirmed Obsidian rename events move existing reviews to the new path, preservi
 
 External tools can deliver a rename as deletion plus creation, in either order. Drift compares a missing file's **last known contents** with recent creations. It checks identical contents and then overlap of word-sequence fingerprints. Original and edited Result are preserved separately.
 
-- A review shows its best candidate and either **Identical contents** or a **content similarity** percentage. This is evidence, not certainty.
-- Select **Advanced comparison…** to preview **Last known contents → Candidate**. A sole candidate is previewed automatically. Alternatives are ordered by similarity.
-- **Confirm rename** links the review to the already-existing destination. It does not move or modify files. A destination content review can be combined when its Original equals the source's last reviewed version and both histories are current. The combined review keeps the source Original and the destination Result; content changes remain pending. Independent destination histories and lifecycle reviews are protected.
-- If a source draft needs rebasing or both reviews have edited drafts, the preview requires an explicit choice: source draft, target draft, current file, or an edited combined result. Both draft bases and originals can be inspected. A changed preview must be refreshed before retrying confirmation.
-- **Undo association** restores both pre-association reviews, including their drafts, after restart as well as in the current session. Starting a latest-version comparison preserves association history and its initial Original. Editor undo/redo history is session-only. It does not move files.
-- **Saved drafts…** exposes a custom combined result or later draft edits preserved when undo restores two earlier reviews. Restoring an alternative also retains the draft it replaces. These versions remain available until that review is resolved. Confirmed native moves keep the active undo binding at the current path; earlier association history is retained through successive links.
-- **Treat as separate files** dismisses automatic suggestions for that missing review. **Look for matches again** reverses the dismissal. **Link to existing file…** / **Select another file…** allow manual selection for every missing review, even with rename and deletion tracking disabled. Missing reviews retain their Original and draft across restart. **Find matches in vault** searches existing Markdown files, including paths already in checkpoints; it is cancellable and reads current contents. Search skips files larger than 256 KiB and bounds fuzzy matching with the automatic fingerprint limits; manual selection remains available for larger files.
-- A destination review offers **Review link…** for each source, **Treat this pair as separate**, and **Review this file separately**. The last action rejects its incoming suggestions without accepting either file's changes. Pair rejections survive refresh, restart and native target moves; other candidates remain available. **Look for matches again** clears rejections, and manual selection can still link a rejected pair. Incompatible previews explain the reason and offer pair separation instead of an unusable confirmation.
+- The number, for example **93% similar** or **100% same text**, compares the last text that Drift saw with the new file. It is a sign, not a proof.
+- **Yes, compare** joins the two files in the list. The old version comes from the missing file. The new version is the file on disk. If you edited one or both files in Drift, a popup asks which text to use.
+- Drift cannot join two files if the new file has other changes in the list, for example its own rename. Then a popup tells you the reason, and **Yes, keep** and **No, different files** work.
+- **Choose another file…** works for every missing file, also if rename tracking is off. **Find similar files** reads all Markdown files in the vault, except files larger than 256 KiB. You can choose a larger file yourself.
+- After **Ask again**, Drift saves your later edits of the joined file. **Saved drafts…** shows them until the file leaves the list.
 
-Unresolved sources and candidate reviews are excluded from **Keep / Restore** bulk actions and export, with a visible omission count. Resolve or dismiss the association first. Disabling matching does not silently accept saved associations. Duplicate/template notes require confirmation even when their contents are identical.
+Files with the question **Renamed?** are not part of **Keep**, **Restore** and export for many files.
 
-For a deliberate folder move, select the missing-file reviews and choose **Confirm selected renames…**. The dialog groups old → new paths by folder and shows current content similarity. Confirming links eligible pairs without accepting their content changes; each association keeps its own **Undo association**, including after restart. Multiple candidates, competing sources, edited drafts, conflicts and incompatible destination histories require individual review. Files and review versions are checked again before every association. Failures are reported per file while independent pairs continue; closing the dialog stops after the current file.
+To answer for many files, use the **…** menu above the list. It uses the selected files, or all shown files:
 
-**Treat selected as separate…** rejects suggestions only for the selected missing-file reviews. It keeps originals and drafts and accepts no deletions. Afterwards, use **Keep N selected** if you want to acknowledge those deletions, or **Look for matches again** to resume matching.
+- **Yes, keep N renames…** shows all pairs of old and new names, by folder. One click keeps them, and one **Undo keep** puts them back. Pairs with a question stay in the list: two or more similar files, an edit, or a file that changed.
+- **No, different files (N)…** also shows the files first. It does not keep the deletions.
 
 Select a checkbox, then **Shift + click** another checkbox to select or clear the range between them in the current review order. The last checkbox determines whether the range is selected or cleared.
 
@@ -206,17 +214,11 @@ Resolving the expanded file at the top of the list advances to the next pending 
 
 ### Accept a folder
 
-Overview and Continuous show the same status and the same main button for each file. **Keep current**, **Keep deletion**, **Keep new file** and **Close review** act immediately. A file that needs a decision shows only **Review**. Select **…** for file actions, including opening the note, restoring and reviewing linked renames.
+Overview and Continuous show the same status and the same main button for each file. **Keep current**, **Keep deletion**, **Keep new file** and **Close review** act immediately. A file that needs a decision shows only **Review**. Select **…** for the other file actions.
 
 **Keep folder (N)** keeps the files in one folder. It works immediately, and you can undo it for one minute. It does not include subfolders. Files with a question stay in the list, so N is the number of files that Drift will keep. This button ignores the checkboxes. In Overview it is on the folder row. In Continuous it is in the **…** menu of each file.
 
 To work with subfolders too, use **Select folder** in the toolbar. If subfolders have files, the list shows two choices: "Work" and "Work and subfolders". Your choice replaces the checkbox selection. Then use the buttons above the list.
-
-### Resolve linked reviews
-
-From either side of a possible rename, select **Close linked reviews without deciding…** to see the whole connected group, even across folders. One confirmation closes the group together if all its reviews are eligible. This action is independent of the checkbox selection.
-
-If **Advanced comparison…** finds incompatible histories, the same action appears above the comparison. To preserve both histories instead, select **Treat this pair as separate**. Drift dismisses only that match and opens the destination review. Other possible links can still be reviewed. Use **Confirm rename** for compatible histories when you want to associate the paths and continue reviewing the content.
 
 ## Review modes
 

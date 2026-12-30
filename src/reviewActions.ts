@@ -2,7 +2,29 @@ import {hasDraft, renameOnly, unresolvedRename, noContentChanges, type ReviewSna
 
 type Review = ReviewSnapshot & {missing?: boolean};
 
-export function reviewLabels(diff: Review): {keep: string; restore: string} {
+/** The answers to the question "Renamed?". Each answer has the same name in every view. */
+export const renameAnswers = {
+	keep: "Yes, keep",
+	compare: "Yes, compare",
+	no: "No, different files",
+	choose: "Choose another file…",
+	again: "Ask again",
+};
+
+export const renameHints = {
+	keep: "Files on disk do not change.",
+	compare: "The two files become one file in the list.",
+	no: "Drift does not suggest this pair again. Files on disk do not change.",
+	choose: "Choose the new name of this file.",
+};
+
+/** The two buttons above a comparison. A missing label means that the button is not necessary. */
+export function reviewLabels(diff: Review): {keep?: string; restore?: string} {
+	if (unresolvedRename(diff)) {
+		// If two files are similar to this one, each of them has its own buttons.
+		if ((diff.renameSources?.length ?? 0) > 1) return {};
+		return {keep: diff.renameCandidates?.length || diff.renameSources?.length ? renameAnswers.keep : undefined, restore: renameAnswers.no};
+	}
 	return {
 		keep: noContentChanges(diff) ? "Close review" : diff.deleted ? "Keep deletion" : diff.missing ? "Restore result" : diff.draftContent !== diff.newContent ? "Save result" : diff.created ? "Keep new file" : renameOnly(diff) ? "Keep rename" : "Keep current",
 		restore: diff.created ? "Trash new file" : diff.deleted ? diff.deletionOnly ? "Restore file" : "Restore original" : renameOnly(diff) ? "Restore original path" : "Restore original",
@@ -10,11 +32,16 @@ export function reviewLabels(diff: Review): {keep: string; restore: string} {
 }
 
 export function keepHint(diff: Review): string {
+	if (unresolvedRename(diff)) return renameHints.keep;
 	if (noContentChanges(diff)) return "Close this unchanged review.";
 	if (diff.deleted) return "Keep this file deleted and close its review.";
 	if (diff.missing) return "Recreate the missing file with the result shown.";
 	if (hasDraft(diff)) return "Write your edited result to disk and close this review.";
 	return "Accept the current path and contents without writing to disk.";
+}
+
+export function restoreHint(diff: Review): string {
+	return unresolvedRename(diff) ? renameHints.no : reviewLabels(diff).restore ?? "";
 }
 
 export function readyToKeep(diff: Review): boolean {
@@ -42,6 +69,11 @@ export function summarizeReviews(reviews: Iterable<Review>) {
 export function reviewDecision(diff: Review): readonly unknown[] {
 	return [diff.oldContent, diff.newContent, diff.draftContent, diff.originalPath, diff.created, diff.deleted, diff.missing, diff.conflicted, unresolvedRename(diff),
 		JSON.stringify(diff.savedDrafts), JSON.stringify(diff.renameUndo)];
+}
+
+/** "1 file", "2 files". */
+export function count(value: number, noun = "file"): string {
+	return `${value} ${noun}${value === 1 ? "" : "s"}`;
 }
 
 export type BulkScope = "all" | "matching" | "selected";

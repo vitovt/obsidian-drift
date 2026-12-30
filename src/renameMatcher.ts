@@ -4,7 +4,7 @@ import type {PendingDiff} from "./DiffView";
 import type {ExternalDiffSettings} from "./settings";
 import {associationPreview, AssociationChoiceError, planAssociation, rebuildRenameSources} from "./renameAssociation";
 import type {RecordKeep} from "./undoKeep";
-import {type MovePreview, RenameAssociationOperations, RenameContentChangedError, type AssociationOptions} from "./renameAssociationOperations";
+import {fileGone, type MovePreview, RenameAssociationOperations, RenameContentChangedError, type AssociationOptions} from "./renameAssociationOperations";
 import {fingerprint, similarity, MAX_MATCH_TEXT, type Fingerprint} from "./renameSimilarity";
 import {moveRenameCandidates} from "./renameCandidateMoves";
 
@@ -86,7 +86,7 @@ export class RenameMatcher {
 		for (const [path, candidate] of this.created) {
 			if (Date.now() - candidate.observed > RETENTION_MS || !(vault.getAbstractFileByPath(path) instanceof TFile)) this.created.delete(path);
 		}
-		this.status = settings.enabled && settings.trackFileRenames && sources.length ? `Checking ${sources.length} missing files for rename matches…` : "";
+		this.status = settings.enabled && settings.trackFileRenames && sources.length ? `Looking for renamed files (${sources.length})…` : "";
 		this.host.changed();
 		for (const candidate of this.created.values()) {
 			if (candidate.print === undefined) candidate.print = fingerprint(candidate.text);
@@ -155,7 +155,7 @@ export class RenameMatcher {
 			}
 		}
 		const after = JSON.stringify([...reviews.values()].map(diff => [diff.renameCandidates ?? [], diff.renameSources ?? []]));
-		this.status = this.limited ? "Some files exceed automatic matching limits. Use Select renamed file to search manually." : "";
+		this.status = this.limited ? "Some files are too large to check. You can choose a file." : "";
 		if (before !== after || sources.length || this.limited) this.host.changed();
 	}
 
@@ -204,7 +204,7 @@ export class RenameMatcher {
 		const candidate = this.created.get(targetPath);
 		const suggestion = diff.renameCandidates?.find(item => item.path === targetPath);
 		if (!suggestion) {
-			throw new Error("This match is no longer available. Review the match again.");
+			throw new Error(fileGone);
 		}
 		// Exact suggestions can be revalidated against the source after cache eviction.
 		const expected = suggestion.score === 1 ? diff.matchContent ?? diff.newContent : candidate?.text;

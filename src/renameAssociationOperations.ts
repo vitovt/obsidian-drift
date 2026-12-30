@@ -3,7 +3,13 @@ import type {PendingDiff} from "./DiffView";
 import type {RecordKeep} from "./undoKeep";
 import {hasDraft, snapshotReview, type RenameUndo} from "./reviewDraft";
 import {markPresent} from "./reviewTransitions";
-import {associationPreview, previewCurrent, planAssociation, rebuildRenameSources, AssociationChoiceError, type AssociationPreview} from "./renameAssociation";
+import {renameAnswers} from "./reviewActions";
+import {associationPreview, previewCurrent, planAssociation, rebuildRenameSources, AssociationChoiceError, chooseText, type AssociationPreview} from "./renameAssociation";
+
+export const fileChanged = "The file changed. Compare again.";
+export const fileGone = "This file is not there now. Choose another file.";
+export const fileTooLarge = "This file is too large to compare (more than 1 MB).";
+const cannotAsk = "Drift cannot ask again, because the files changed.";
 
 interface Host {
 	vault: Vault;
@@ -15,7 +21,7 @@ interface Host {
 }
 
 export class RenameContentChangedError extends Error {
-	constructor() { super("The files or drafts changed. Open a new preview before confirming."); }
+	constructor() { super(fileChanged); }
 }
 
 export interface MovePreview {
@@ -28,13 +34,11 @@ export interface MovePreview {
 	reason?: string;
 }
 
-function moveObstacle(source: PendingDiff, target: PendingDiff | undefined, content: string): string | undefined {
-	if (hasDraft(source) || target && hasDraft(target)) return "Review saved drafts before linking.";
-	if (source.conflicted || target?.conflicted) return "Resolve the content conflict before linking.";
-	if (target?.created && target.newContent === content && !target.originalPath && !target.renameUndo &&
-		!target.deleted && !target.missing && !target.renameCandidates?.length && !target.renameDecisionPending) return;
-	const plan = planAssociation(source, target, content);
-	return plan.kind === "combine" ? undefined : plan.reason;
+/** Keep accepts both files as they are, so their histories do not matter. An edit that is not in a file does. */
+function moveObstacle(source: PendingDiff, target: PendingDiff | undefined): string | undefined {
+	if (hasDraft(source) || target && hasDraft(target)) return `Your edit is not in the file. Select "${renameAnswers.compare}" to use it.`;
+	if (source.conflicted || target?.conflicted) return `The file changed again. Select "${renameAnswers.compare}".`;
+	return undefined;
 }
 
 export interface AssociationOptions {
@@ -55,30 +59,33 @@ export class RenameAssociationOperations {
 
 	dispose(): void { this.disposed = true; }
 
-	private moveReason(source: PendingDiff, path: string, content: string): string | undefined {
+	private moveReason(source: PendingDiff, path: string): string | undefined {
 		for (const review of this.host.reviews.values()) {
 			if (review !== source && review.renameCandidates?.some(candidate => candidate.path === path)) {
-				return "Another source also matches this destination. Review the links first.";
+				return `Two files are similar to ${path}. Answer for each file.`;
 			}
 		}
-		return moveObstacle(source, this.host.reviews.get(path), content);
+		return moveObstacle(source, this.host.reviews.get(path));
 	}
 
 	async previewMove(source: PendingDiff, targetPath: string): Promise<MovePreview> {
 		const {vault, reviews} = this.host;
 		const sourcePath = source.path!;
 		const file = vault.getAbstractFileByPath(targetPath);
-		if (!(file instanceof TFile) || file.extension !== "md") throw new Error("Destination unavailable.");
-		if (file.stat?.size > 1024 * 1024 || source.oldContent.length > 1024 * 1024) throw new Error("File exceeds the 1 MB preview limit.");
+		if (!(file instanceof TFile) || file.extension !== "md") throw new Error(fileGone);
+		if (file.stat?.size > 1024 * 1024 || source.oldContent.length > 1024 * 1024) throw new Error(fileTooLarge);
 		const versions = associationPreview(source, reviews.get(targetPath));
 		const candidates = JSON.stringify(source.renameCandidates ?? []);
 		const content = await vault.read(file);
 		if (this.disposed || reviews.get(sourcePath) !== source || vault.getAbstractFileByPath(sourcePath) ||
 			file.path !== targetPath || vault.getAbstractFileByPath(targetPath) !== file ||
 			!previewCurrent(versions, source, reviews.get(targetPath)) ||
-			!source.renameCandidates?.some(item => item.path === targetPath) ||
 			candidates !== JSON.stringify(source.renameCandidates)) throw new RenameContentChangedError();
-		return {sourcePath, targetPath, file, content, versions, candidates, reason: this.moveReason(source, targetPath, content)};
+		const reason = this.moveReason(source, targetPath);
+		// Without an edit, the list must show the text that is on disk now.
+		const target = reviews.get(targetPath);
+		if (!reason && target && target.newContent !== content) throw new RenameContentChangedError();
+		return {sourcePath, targetPath, file, content, versions, candidates, reason};
 	}
 
 	async keepMove(move: MovePreview, record: RecordKeep, current: () => boolean): Promise<void> {
@@ -92,21 +99,20 @@ export class RenameAssociationOperations {
 		await this.run(sourcePath, targetPath, async () => {
 			const {vault, reviews} = this.host;
 			const target = vault.getAbstractFileByPath(targetPath);
-			if (!(target instanceof TFile) || target.extension !== "md" || targetPath === sourcePath) throw new Error("Select an existing Markdown file at a different path.");
+			if (!(target instanceof TFile) || target.extension !== "md" || targetPath === sourcePath) throw new Error(fileGone);
 			const preview = options.preview ?? associationPreview(diff, reviews.get(targetPath));
 			const current = await vault.read(target);
 			if (this.disposed || reviews.get(sourcePath) !== diff || vault.getAbstractFileByPath(sourcePath) ||
 				target.path !== targetPath || vault.getAbstractFileByPath(targetPath) !== target ||
 				this.host.busy(sourcePath) || this.host.busy(targetPath) ||
-				!previewCurrent(preview, diff, reviews.get(targetPath))) throw new Error("The files or drafts changed. Open a new preview before confirming.");
+				!previewCurrent(preview, diff, reviews.get(targetPath))) throw new Error(fileChanged);
 			if (current !== expected) throw new RenameContentChangedError();
 			options.validate?.();
 			const other = reviews.get(targetPath);
 			if (options?.keep) {
 				const {move, record} = options.keep;
 				if (target !== move.file || move.candidates !== JSON.stringify(diff.renameCandidates) ||
-					!diff.renameCandidates?.some(item => item.path === targetPath) || !(diff.missing || diff.deleted) ||
-					this.moveReason(diff, targetPath, current)) throw new RenameContentChangedError();
+					!(diff.missing || diff.deleted) || this.moveReason(diff, targetPath)) throw new RenameContentChangedError();
 				// Finalize the selected pair together, preserving the original decisions for Undo.
 				reviews.delete(sourcePath);
 				reviews.delete(targetPath);
@@ -120,7 +126,7 @@ export class RenameAssociationOperations {
 			}
 			const plan = planAssociation(diff, other, current);
 			if (plan.kind === "blocked") throw new Error(plan.reason);
-			if (options.result !== undefined && !options.preview) throw new Error("Preview both reviews before choosing a combined result.");
+			if (options.result !== undefined && !options.preview) throw new Error(chooseText);
 			if (plan.kind === "choose" && options.result === undefined && (other || options.preview)) throw new AssociationChoiceError(plan.reason);
 			const result = options.result ?? (plan.kind === "combine" ? plan.result : diff.draftContent);
 			const before = snapshotReview(diff), beforeTarget = other && snapshotReview(other);
@@ -160,19 +166,19 @@ export class RenameAssociationOperations {
 
 	async undo(diff: PendingDiff): Promise<void> {
 		const saved = diff.renameUndo;
-		if (!saved) throw new Error("Undo data is not available for this older association.");
+		if (!saved) throw new Error(cannotAsk);
 		const {sourcePath, targetPath} = saved;
 		await this.run(sourcePath, targetPath, async () => {
 			const {vault, reviews} = this.host;
 			const target = vault.getAbstractFileByPath(targetPath);
-			if (!(target instanceof TFile)) throw new Error("The associated file is missing. Restore it before undoing the association.");
+			if (!(target instanceof TFile)) throw new Error(cannotAsk);
 			const preview = associationPreview(diff);
 			const latest = await vault.read(target);
 			if (this.disposed || reviews.get(targetPath) !== diff || diff.path !== targetPath || diff.renameUndo !== saved ||
 				vault.getAbstractFileByPath(sourcePath) || reviews.has(sourcePath) ||
 				vault.getAbstractFileByPath(targetPath) !== target || target.path !== targetPath ||
 				this.host.busy(sourcePath) || this.host.busy(targetPath) || !previewCurrent(preview, diff)) {
-				throw new Error("The paths or reviews changed. Resolve them before undoing this association.");
+				throw new Error(cannotAsk);
 			}
 			const draft = diff.draftContent, editor = diff.editorState;
 			const alternatives = diff.savedDrafts ?? [];
@@ -186,10 +192,10 @@ export class RenameAssociationOperations {
 			diff.editorState = this.undoEditors.get(saved)?.source;
 			if (changedDraft && !saved.target) { diff.draftContent = draft; diff.editorState = editor; }
 			if (changedDraft && saved.target && draft !== diff.draftContent && draft !== saved.target.draftContent) {
-				diff.savedDrafts = [...(diff.savedDrafts ?? []), {label: "Result edited after association", content: draft}];
+				diff.savedDrafts = [...(diff.savedDrafts ?? []), {label: "My edit after the rename answer", content: draft}];
 			}
 			if (combinedIsAlternative && !diff.savedDrafts?.some(item => item.content === combined)) {
-				(diff.savedDrafts ??= []).push({label: "Combined result", content: combined});
+				(diff.savedDrafts ??= []).push({label: "My combined text", content: combined});
 			}
 			for (const alternative of alternatives) {
 				if (!diff.savedDrafts?.some(item => item.content === alternative.content)) (diff.savedDrafts ??= []).push(alternative);
@@ -221,7 +227,7 @@ export class RenameAssociationOperations {
 	}
 
 	private async run(source: string, target: string, action: () => Promise<void>): Promise<void> {
-		if ([source, target].some(path => this.active.has(path) || this.host.busy(path))) throw new Error("The files changed or a review operation is already in progress. Wait and open a new preview.");
+		if ([source, target].some(path => this.active.has(path) || this.host.busy(path))) throw new Error(fileChanged);
 		this.active.add(source); this.active.add(target);
 		try { await action(); }
 		finally { this.active.delete(source); this.active.delete(target); }

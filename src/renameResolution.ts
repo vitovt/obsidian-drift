@@ -19,28 +19,31 @@ export function renderRenameResolution(container: HTMLElement, source: PendingDi
 		container.createEl("p", {text: plan.reason, cls: "diff-rename-status is-error"});
 		return "blocked";
 	}
-	if (target) container.createEl("p", {text: "This will combine two pending reviews. The original comes from the missing file; both previous reviews remain available by undoing the association. Content changes remain pending."});
+	if (target) container.createEl("p", {text: "Both files have changes in the list."});
 	if (plan.kind === "combine") return "combine";
 	container.createEl("p", {text: plan.reason});
-	showText(container, "Source original", source.oldContent);
-	showText(container, "Source draft base", source.newContent);
-	if (source.matchContent !== undefined && source.matchContent !== source.newContent) showText(container, "Source last observed version", source.matchContent);
-	showText(container, "Source draft", source.draftContent);
+	const name = (path?: string) => path?.split("/").pop() ?? "";
+	// Files in different folders can have the same name. Then only the full path is clear.
+	const same = name(source.path) === name(target?.path);
+	const x = (same ? source.path : name(source.path)) ?? "", y = (same ? target?.path : name(target?.path)) ?? "";
+	showText(container, `${x}: old version`, source.oldContent);
+	showText(container, `${x}: version that I edited`, source.newContent);
+	if (source.matchContent !== undefined && source.matchContent !== source.newContent) showText(container, `${x}: last version`, source.matchContent);
+	showText(container, `${x}: my edit`, source.draftContent);
 	if (target) {
-		showText(container, "Target original", target.oldContent);
-		showText(container, "Target draft base", target.newContent);
-		showText(container, "Target draft", target.draftContent);
+		showText(container, `${y}: old version`, target.oldContent);
+		showText(container, `${y}: version that I edited`, target.newContent);
+		showText(container, `${y}: my edit`, target.draftContent);
 	}
-	const label = container.createEl("label", {text: "Combined result (editable)"});
-	const result = label.createEl("textarea", {cls: "diff-rename-draft", attr: {"aria-label": "Combined result"}});
+	const label = container.createEl("label", {text: "Text to use (you can edit)"});
+	const result = label.createEl("textarea", {cls: "diff-rename-draft", attr: {"aria-label": "Text to use"}});
 	result.value = current;
 	const controls = container.createDiv();
-	for (const [text, content] of [["Use source draft", source.draftContent],
-		...(target ? [["Use target draft", target.draftContent]] : []), ["Use current file", current]]) {
+	for (const [text, content] of [[`Use my edit of ${x}`, source.draftContent],
+		...(target ? [[`Use my edit of ${y}`, target.draftContent]] : []), ["Use the new version", current]]) {
 		const button = controls.createEl("button", {text});
 		button.addEventListener("click", () => { result.value = content!; choose(content!); });
 	}
 	result.addEventListener("input", () => choose(result.value));
-	container.createEl("p", {text: "Choose a version above or edit the result to enable confirmation. Saving it to the file is a separate review action."});
 	return "choose";
 }

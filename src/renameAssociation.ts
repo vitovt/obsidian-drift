@@ -1,4 +1,5 @@
 import type {PendingDiff} from "./DiffView";
+import {renameAnswers} from "./reviewActions";
 
 /** Text references are compared directly; no hashing or encoding note contents. */
 function version(review: PendingDiff): readonly unknown[] {
@@ -28,24 +29,27 @@ export function previewCurrent(preview: AssociationPreview, source: PendingDiff,
 export type AssociationPlan = {kind: "combine"; result: string; from: "source" | "target" | "disk"}
 	| {kind: "choose" | "blocked"; reason: string};
 
+export const chooseText = "Choose or write the text to use. The file does not change yet.";
+
 /** Compatibility concerns review history, never proof of file identity. */
 export function planAssociation(source: PendingDiff, target: PendingDiff | undefined, current: string): AssociationPlan {
 	const sourceEdited = source.draftContent !== source.newContent;
 	if (!target) {
-		if (sourceEdited && (source.conflicted || source.newContent !== current)) return {kind: "choose", reason: "The source draft was edited against an older file version. Choose or edit the combined result before linking."};
+		if (sourceEdited && (source.conflicted || source.newContent !== current)) return {kind: "choose", reason: chooseText};
 		return {kind: "combine", result: sourceEdited ? source.draftContent : current, from: sourceEdited ? "source" : "disk"};
 	}
+	const blocked = `Drift cannot join the two files, because ${target.path} also has changes in the list. "${renameAnswers.keep}" and "${renameAnswers.no}" work.`;
 	if (target.created || target.deleted || target.missing || target.originalPath || target.renameUndo || target.renameDecisionPending || target.renameCandidates?.length) {
-		return {kind: "blocked", reason: "The selected file has its own unfinished review of a creation, deletion or rename. Keep the current files or separate the pair to review the destination."};
+		return {kind: "blocked", reason: blocked};
 	}
 	const lastObserved = source.matchContent ?? source.newContent;
 	if (target.oldContent !== source.newContent && target.oldContent !== lastObserved) {
-		return {kind: "blocked", reason: "The selected file has its own unfinished review with a different content history. Keep the current files or separate the pair to review the destination."};
+		return {kind: "blocked", reason: blocked};
 	}
 	const targetEdited = target.draftContent !== target.newContent;
 	if (lastObserved !== source.newContent || source.conflicted || target.conflicted || target.newContent !== current ||
 		sourceEdited && (targetEdited || source.newContent !== current)) {
-		return {kind: "choose", reason: "Both reviews will be preserved for undo. Choose or edit the combined result before linking; the file on disk will not change."};
+		return {kind: "choose", reason: chooseText};
 	}
 	return {kind: "combine", result: targetEdited ? target.draftContent : sourceEdited ? source.draftContent : current,
 		from: targetEdited ? "target" : sourceEdited ? "source" : "disk"};

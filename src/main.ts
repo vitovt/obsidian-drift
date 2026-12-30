@@ -12,9 +12,9 @@ import {EXPORT_TEXT_VIEW, ExportTextView} from "./export/ExportTextView";
 import {formatExportFilename} from "./export/filename";
 import {validContextLines} from "./export/unifiedDiff";
 import type {KeepHost} from "./keepAsIs";
-import {KeepAsIsModal} from "./keepAsIsModal";
 import {RenameBatchModal} from "./renameBatchModal";
-import {previewCurrent} from "./renameAssociation";
+import {planAssociation, previewCurrent} from "./renameAssociation";
+import {fileChanged} from "./renameAssociationOperations";
 import {RenameMatcher} from "./renameMatcher";
 import {RenameReviewModal} from "./renameReviewModal";
 import {InternalOperations} from "./internalOperations";
@@ -128,7 +128,10 @@ export default class ExternalDiffPlugin extends Plugin {
 
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
 			() => this.renameMatcher?.status ?? "", () => this.saveSettings(),
-			(paths, action) => new RenameBatchModal(this.app, this.app.vault, this.pendingDiffs, this.renameMatcher, paths, action).open(),
+			(paths, action) => new RenameBatchModal(this.app, this.pendingDiffs, this.renameMatcher, paths, action, reviews => {
+				this.recordKeep(reviews);
+				if (!this.pendingDiffs.size) this.getExistingDiffView()?.leaf.detach();
+			}).open(),
 			this.recordKeep, () => this.keepHost(), () => this.undoOffer));
 		this.registerView(EXPORT_TEXT_VIEW, leaf => new ExportTextView(leaf));
 
@@ -734,10 +737,6 @@ export default class ExternalDiffPlugin extends Plugin {
 		return view;
 	}
 
-	private keepAsIs(paths: string[], question: string, linked = false): void {
-		new KeepAsIsModal(this.app, this.keepHost(), paths, question, linked).open();
-	}
-
 	private keepHost(): KeepHost {
 		return {
 			vault: this.app.vault, reviews: this.pendingDiffs, baselines: this.baselines,
@@ -765,9 +764,12 @@ export default class ExternalDiffPlugin extends Plugin {
 			onCloseUnchanged: () => this.operations.closeUnchanged(diff.path!, diff),
 			onReject: () => this.operations.completeReview(diff.path!, diff, diff.oldContent),
 			onKeepDeletion: () => this.operations.keepDeletion(diff.path!, diff),
-			onKeepGroup: target => {
-				if (this.pendingDiffs.get(diff.path!) !== diff) return;
-				this.keepAsIs(target ? [diff.path!, target] : [diff.path!], "Close linked reviews without deciding?", true);
+			onKeepRename: async target => {
+				const source = target ? diff : this.pendingDiffs.get(diff.renameSources?.[0] ?? "");
+				if (!source) return;
+				const move = await this.renameMatcher.previewMove(source, target ?? diff.path!);
+				if (move.reason) throw new Error(move.reason);
+				await source.onKeepMove!(move, () => true);
 			},
 			onShowReview: target => this.getExistingDiffView()?.showReview(target),
 			onFindRename: target => new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher, target).open(),
@@ -775,15 +777,13 @@ export default class ExternalDiffPlugin extends Plugin {
 			onKeepMove: async (move, current) => {
 				await this.renameMatcher.keepMove(move, (reviews, destination) => {
 					this.recordKeep(reviews, destination);
-					this.getExistingDiffView()?.advanceMove(move.sourcePath, this.pendingDiffs);
+					const view = this.getExistingDiffView();
+					for (const path of [move.sourcePath, move.targetPath]) view?.advanceMove(path, this.pendingDiffs);
 				}, () => !this.disposed && this.baselineReady && current());
 				if (!this.pendingDiffs.size) this.getExistingDiffView()?.leaf.detach();
 			},
 			onUndoRename: () => this.renameMatcher.undo(diff),
-			onReviewRenameSource: sourcePath => {
-				const source = this.pendingDiffs.get(sourcePath);
-				if (source) new RenameReviewModal(this.app, sourcePath, source, this.renameMatcher, diff.path).open();
-			},
+			onConfirmSource: async source => { await this.pendingDiffs.get(source)?.onConfirmRename?.(diff.path!); },
 			onSeparateRenamePair: source => this.renameMatcher.separatePair(source, diff.path!),
 			onSeparateRenameTarget: () => this.renameMatcher.separateTarget(diff.path!),
 			onSavedDrafts: () => {
@@ -796,22 +796,18 @@ export default class ExternalDiffPlugin extends Plugin {
 				}).open();
 			},
 			onConfirmRename: async (target, move) => {
-				if (move) {
-					if (move.reason || move.versions.target?.created || !previewCurrent(move.versions, diff, this.pendingDiffs.get(target))) {
-						diff.onFindRename?.(target);
-						return;
-					}
+				// Join the pair that is on screen. If the user must choose a text, the popup asks.
+				const other = this.pendingDiffs.get(target);
+				if (move && previewCurrent(move.versions, diff, other) && planAssociation(diff, other, move.content).kind === "combine") {
 					await this.renameMatcher.confirm(move.sourcePath, diff, target, move.content, {
 						preview: move.versions,
 						validate: () => {
 							if (move.candidates !== JSON.stringify(diff.renameCandidates) || this.app.vault.getAbstractFileByPath(target) !== move.file) {
-								throw new Error("The candidates changed. Review the destination again.");
+								throw new Error(fileChanged);
 							}
 						},
 					});
-					return;
-				}
-				if (!await this.renameMatcher.confirmCandidate(diff.path!, diff, target)) {
+				} else if (move || !await this.renameMatcher.confirmCandidate(diff.path!, diff, target)) {
 					new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher, target).open();
 				}
 			},

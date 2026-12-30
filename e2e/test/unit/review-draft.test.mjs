@@ -28,7 +28,7 @@ export function setIcon() {}
 export function setTooltip() {}
 `;
 const result = await build({
-  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export {DEFAULT_SETTINGS} from './src/settings'; export * from './src/reviewDraft'; export {isIgnored} from './src/ignoreList'; export * from './src/renameAssociation'; export * from './src/renameBatch'; export * from './src/keepAsIs'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
+  stdin: {contents: `export {default as Plugin} from './src/main'; export {EditorSaves} from './src/editorSaves'; export {ProgrammaticEdits} from './src/programmaticEdits'; export {DEFAULT_SETTINGS} from './src/settings'; export * from './src/reviewDraft'; export {isIgnored} from './src/ignoreList'; export * from './src/renameAssociation'; export * from './src/renameBatch'; export * from './src/keepAsIs'; export {folderChoices} from './src/reviewFolders'; export {restoreSavedDraft} from './src/savedDraftModal'; export {TFile} from 'obsidian'; export {FileLifecycle} from './src/fileLifecycle'; export {DiffView} from './src/DiffView'; export {InternalOperations} from './src/internalOperations'; export {RenameMatcher} from './src/renameMatcher'; export {RenameReviewModal} from './src/renameReviewModal'; export * from './src/renameSimilarity'; export * from './src/renameSearch'; export {renderRenameSuggestions} from './src/renameSuggestions'; export * from './src/checkpoint'; export * from './src/reviewActions'; export {selectExportEntries} from './src/export/reviewEntries';`, resolveDir: process.cwd()},
   bundle: true, write: false, platform: 'node', format: 'esm',
   plugins: [{name: 'mock-obsidian', setup(b) {
     b.onResolve({filter: /^obsidian$/}, () => ({path: 'obsidian', namespace: 'mock'}));
@@ -37,7 +37,7 @@ const result = await build({
     b.onLoad({filter: /.*/, namespace: 'mock'}, () => ({contents: mock, loader: 'js'}));
   }}],
 });
-const {planKeep, applyKeep, prepareRenameBatch, applyRenameBatchRow, DEFAULT_SETTINGS, isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
+const {applyKeep, folderChoices, prepareRenameBatch, applyRenameBatchRow, DEFAULT_SETTINGS, isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 
 function setup(disk = 'external') {
@@ -629,7 +629,7 @@ test('uncached exact confirmation retains path, review and busy guards', async (
         files.delete('new.md'); file.path = 'elsewhere.md'; files.set(file.path, file); return matchText;
       };
       if (reason === 'occupied') assert.equal(await matcher.confirmCandidate('old.md', diff, 'new.md'), false);
-      else await assert.rejects(matcher.confirmCandidate('old.md', diff, 'new.md'), /changed|unfinished review/);
+      else await assert.rejects(matcher.confirmCandidate('old.md', diff, 'new.md'), /changed|cannot join/);
       assert.equal(diff.path, 'old.md'); assert.equal(diff.oldContent, matchText);
       assert.equal(io.writes, 0);
     } finally { matcher.dispose(); }
@@ -842,7 +842,7 @@ test('confirmation rechecks preview contents and refuses another edited review',
     contents.set('new.md', matchText);
     const other = plugin.makeDiffCallbacks('new.md', 'initial', matchText);
     other.draftContent = 'precious other draft'; plugin.pendingDiffs.set('new.md', other);
-    await assert.rejects(matcher.confirm('old.md', diff, 'new.md', matchText), /unfinished review/);
+    await assert.rejects(matcher.confirm('old.md', diff, 'new.md', matchText), /cannot join/);
     assert.equal(plugin.pendingDiffs.get('old.md'), diff); assert.equal(other.draftContent, 'precious other draft');
     assert.equal(io.writes, 0);
   } finally { matcher.dispose(); }
@@ -923,7 +923,7 @@ test('rename confirmation requires a refreshed preview after errors', async () =
   modal.close = () => { closed = true; };
 
   await modal.confirm();
-  assert.match(message, /Preview a candidate/);
+  assert.match(message, /First choose a file/);
   assert.equal(modal.confirmButton.disabled, false);
 
   modal.selected = {path: 'new.md', content: 'preview'};
@@ -1519,7 +1519,7 @@ test('manual missing-file linking preserves drafts and refuses independent histo
     created('new.md', 'remote revision');
     const other = plugin.makeDiffCallbacks('new.md', 'independent original', 'remote revision');
     plugin.pendingDiffs.set('new.md', other);
-    await assert.rejects(matcher.confirm('old.md', diff, 'new.md', 'remote revision'), /unfinished review/);
+    await assert.rejects(matcher.confirm('old.md', diff, 'new.md', 'remote revision'), /cannot join/);
     assert.equal(plugin.pendingDiffs.get('new.md'), other);
     plugin.pendingDiffs.delete('new.md');
     await matcher.confirm('old.md', diff, 'new.md', 'remote revision');
@@ -1535,7 +1535,7 @@ test('missing-file controls offer manual linking without rename tracking', () =>
     return {addEventListener() {}};
   }};
   renderRenameSuggestions(container, {missing: true}, false);
-  assert.deepEqual(buttons, ['Link to existing file…']);
+  assert.deepEqual(buttons, ['Choose another file…']);
 });
 
 test('explicit vault search finds known paths, ranks exact matches, and cancels', async () => {
@@ -1662,7 +1662,7 @@ test('association locks both paths across simultaneous confirmations', async () 
     let release;
     plugin.app.vault.read = () => new Promise(resolve => { release = () => resolve(current); });
     const pending = matcher.confirm('old.md', source, 'new.md', current);
-    await assert.rejects(matcher.confirm('old.md', source, 'new.md', current), /already in progress/);
+    await assert.rejects(matcher.confirm('old.md', source, 'new.md', current), /Compare again/);
     release(); await pending;
     assert.equal(plugin.pendingDiffs.size, 1);
   } finally { matcher.dispose(); }
@@ -1692,7 +1692,7 @@ test('source and two-draft histories require explicit resolution and preserve bo
       await matcher.refresh();
       assert.equal(planAssociation(source, target, current).kind, 'choose');
       assert.equal(await matcher.confirmCandidate('old.md', source, 'new.md'), false);
-      await assert.rejects(matcher.confirm('old.md', source, 'new.md', current), /Choose or edit/);
+      await assert.rejects(matcher.confirm('old.md', source, 'new.md', current), /Choose or write/);
       assert.equal(plugin.pendingDiffs.size, 2);
       const preview = matcher.preview(source, 'new.md');
       await matcher.confirm('old.md', source, 'new.md', current, {preview, result: 'explicit combined work'});
@@ -1736,7 +1736,7 @@ test('conflicted destination drafts must be reconciled against current disk cont
     const {source, target, current} = occupiedMatch(state, {targetDraft: 'target work'});
     const latest = current + '\nexternal change'; contents.set('new.md', latest); target.conflicted = true;
     const preview = matcher.preview(source, 'new.md');
-    await assert.rejects(matcher.confirm('old.md', source, 'new.md', latest), /Choose or edit/);
+    await assert.rejects(matcher.confirm('old.md', source, 'new.md', latest), /Choose or write/);
     await matcher.confirm('old.md', source, 'new.md', latest, {preview, result: 'resolved latest draft'});
     assert.equal(source.newContent, latest); assert.equal(source.conflicted, false);
     await matcher.undo(source);
@@ -1754,7 +1754,7 @@ test('independent originals and destination lifecycle histories cannot be overri
       if (field === 'original') target.oldContent = 'unrelated original';
       else target[field] = field === 'originalPath' ? 'another.md' : field === 'renameUndo' ? {sourcePath: 'a.md', targetPath: 'new.md', source: {...target}} : true;
       const preview = matcher.preview(source, 'new.md');
-      await assert.rejects(matcher.confirm('old.md', source, 'new.md', current, {preview, result: 'forced choice'}), /unfinished review/);
+      await assert.rejects(matcher.confirm('old.md', source, 'new.md', current, {preview, result: 'forced choice'}), /cannot join/);
       assert.equal(plugin.pendingDiffs.get('new.md'), target); assert.equal(plugin.pendingDiffs.get('old.md'), source);
     } finally { matcher.dispose(); }
   }
@@ -2054,7 +2054,7 @@ test('ignore list excludes automatic candidates and deletion reviews', async () 
 });
 
 
-test('batch rename links only selected compatible pairs and preserves originals and restart undo', async () => {
+test('many renames keep only the selected pairs and return all their reviews for one undo', async () => {
   const state = matcherSetup(); const {matcher, plugin, deleted, created, io, contents} = state;
   try {
     const first = deleted('old/first.md'); first.oldContent = 'Earliest original';
@@ -2064,20 +2064,15 @@ test('batch rename links only selected compatible pairs and preserves originals 
     first.renameCandidates = [{path: 'new/first.md', score: 1}];
     second.renameCandidates = [{path: 'new/second.md', score: .98}];
     untouched.renameCandidates = [{path: 'new/untouched.md', score: 1}];
-    const rows = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old/first.md', 'old/second.md'], 'confirm');
+    const rows = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['old/first.md', 'old/second.md'], 'keep');
     assert.equal(rows.length, 2); assert.ok(rows.every(row => !row.reason));
     assert.equal(rows[0].score, 1); assert.ok(rows[1].score < 1);
-    for (const row of rows) await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm');
-    assert.equal(plugin.pendingDiffs.get('new/first.md'), first);
-    assert.equal(first.oldContent, 'Earliest original');
-    assert.equal(second.newContent, contents.get('new/second.md'));
-    assert.equal(plugin.pendingDiffs.get('old/untouched.md'), untouched);
-    assert.equal(io.writes, 0);
-    const saved = JSON.parse(JSON.stringify(plugin.serializePendingDiffs()));
-    plugin.pendingDiffs.clear(); await plugin.restorePendingDiffs(saved);
-    await matcher.undo(plugin.pendingDiffs.get('new/first.md'));
-    assert.equal(plugin.pendingDiffs.get('old/first.md').oldContent, 'Earliest original');
-    assert.equal(plugin.pendingDiffs.has('new/second.md'), true);
+    const kept = [];
+    for (const row of rows) await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'keep', reviews => kept.push(...reviews));
+    assert.deepEqual(kept, [first, second]);
+    assert.deepEqual([...plugin.pendingDiffs.keys()], ['old/untouched.md']);
+    assert.equal(plugin.baselines.get('new/second.md'), contents.get('new/second.md'));
+    assert.equal(plugin.baselines.has('old/first.md'), false);
     assert.equal(io.writes, 0);
   } finally { matcher.dispose(); }
 });
@@ -2088,12 +2083,12 @@ test('batch rename rejects ambiguous candidates and competing sources, including
     created('one.md'); created('two.md');
     const a = deleted('a.md'), b = deleted('b.md');
     a.renameCandidates = [{path: 'one.md', score: 1}, {path: 'two.md', score: 1}];
-    let [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md'], 'confirm');
-    assert.match(row.reason, /single match/);
+    let [row] = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['a.md'], 'keep');
+    assert.match(row.reason, /two or more similar files/);
     a.renameCandidates = [{path: 'one.md', score: 1}]; b.renameCandidates = [{path: 'one.md', score: .9}];
-    [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md'], 'confirm');
-    assert.match(row.reason, /Another missing-file/);
-    await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm'));
+    [row] = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['a.md'], 'keep');
+    assert.match(row.reason, /Two files are similar to one\.md/);
+    await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'keep', () => {}));
     assert.equal(plugin.pendingDiffs.get('a.md'), a);
   } finally { matcher.dispose(); }
 });
@@ -2106,27 +2101,27 @@ test('batch rename leaves source and target edited drafts for individual review'
       source.renameCandidates = [{path: 'new.md', score: .98}];
       if (side !== 'target') source.draftContent = 'Source draft';
       if (side !== 'source') target.draftContent = 'Target draft';
-      const [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old.md'], 'confirm');
-      assert.match(row.reason, /edited draft/);
+      const [row] = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['old.md'], 'keep');
+      assert.match(row.reason, /edit is not in the file/);
       assert.equal(plugin.pendingDiffs.size, 2);
     } finally { matcher.dispose(); }
   }
 });
 
-test('batch rename combines compatible target reviews but protects unrelated history', async () => {
-  for (const compatible of [true, false]) {
+test('keep accepts a pair with any history, but not a new file that changed after its review', async () => {
+  for (const change of ['none', 'history', 'disk']) {
     const state = matcherSetup(); const {matcher, plugin} = state;
     try {
       const {source, target} = occupiedMatch(state);
       source.renameCandidates = [{path: 'new.md', score: .98}];
-      if (!compatible) target.oldContent = 'Unrelated original';
-      const [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old.md'], 'confirm');
-      if (!compatible) { assert.match(row.reason, /different content history/); continue; }
+      if (change === 'history') target.oldContent = 'Unrelated original';
+      if (change === 'disk') target.newContent = target.draftContent = 'Older text';
+      const [row] = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['old.md'], 'keep');
+      if (change === 'disk') { assert.match(row.reason, /changed/); continue; }
       assert.equal(row.reason, undefined);
-      await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm');
-      assert.equal(source.renameUndo.target.oldContent, matchText);
-      await matcher.undo(source);
-      assert.equal(plugin.pendingDiffs.get('new.md').oldContent, matchText);
+      let kept;
+      await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'keep', reviews => { kept = reviews; });
+      assert.deepEqual(kept, [source, target]); assert.equal(plugin.pendingDiffs.size, 0);
     } finally { matcher.dispose(); }
   }
 });
@@ -2137,14 +2132,14 @@ test('batch rename rechecks file contents, drafts, candidates, and competing cla
     try {
       const source = deleted('old.md'); created('new.md');
       source.renameCandidates = [{path: 'new.md', score: 1}];
-      const [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old.md'], 'confirm');
+      const [row] = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['old.md'], 'keep');
       if (change === 'disk') contents.set('new.md', 'New external changes');
       if (change === 'draft') source.draftContent = 'New draft';
       if (change === 'candidate') source.renameCandidates.push({path: 'other.md', score: .9});
       if (change === 'competition') deleted('another.md').renameCandidates = [{path: 'new.md', score: 1}];
       if (change === 'move') files.delete('new.md');
       if (change === 'source-present') files.set('old.md', new TFile('old.md'));
-      await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm'));
+      await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'keep', () => {}));
       assert.equal(plugin.pendingDiffs.get('old.md'), source);
       assert.equal(source.originalPath, undefined);
     } finally { matcher.dispose(); }
@@ -2158,15 +2153,15 @@ test('batch rename detects changes during preparation and continues after an ind
     a.renameCandidates = [{path: 'new-a.md', score: 1}]; b.renameCandidates = [{path: 'new-b.md', score: 1}];
     const read = plugin.app.vault.read;
     plugin.app.vault.read = async file => { a.draftContent = 'Draft during read'; return read(file); };
-    const [stale] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md'], 'confirm');
+    const [stale] = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['a.md'], 'keep');
     assert.match(stale.reason, /changed/);
     plugin.app.vault.read = read; a.draftContent = a.newContent;
-    const rows = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md', 'b.md'], 'confirm');
+    const rows = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['a.md', 'b.md'], 'keep');
     contents.set('new-a.md', 'Changed after preview');
-    await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, rows[0], 'confirm'));
-    await applyRenameBatchRow(matcher, plugin.pendingDiffs, rows[1], 'confirm');
-    assert.equal(plugin.pendingDiffs.get('a.md'), a);
-    assert.equal(plugin.pendingDiffs.get('new-b.md'), b);
+    await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, rows[0], 'keep', () => {}));
+    await applyRenameBatchRow(matcher, plugin.pendingDiffs, rows[1], 'keep', () => {});
+    assert.deepEqual([...plugin.pendingDiffs.values()], [a]);
+    assert.ok(b);
   } finally { matcher.dispose(); }
 });
 
@@ -2176,8 +2171,8 @@ test('batch separation rejects only selected source links without accepting dele
     const {source, target} = occupiedMatch(state, {sourceDraft: 'Source draft', targetDraft: 'Target draft'});
     source.renameCandidates = [{path: 'new.md', score: .98}]; target.renameSources = ['old.md'];
     const other = deleted('other.md'); created('other-new.md'); other.renameCandidates = [{path: 'other-new.md', score: 1}];
-    const [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old.md'], 'separate');
-    await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'separate');
+    const [row] = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['old.md'], 'separate');
+    await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'separate', () => assert.fail('nothing is kept'));
     assert.equal(source.renameDismissed, true); assert.deepEqual(source.renameCandidates, []);
     assert.equal(source.draftContent, 'Source draft'); assert.equal(target.draftContent, 'Target draft');
     assert.deepEqual(target.renameSources, []);
@@ -2187,7 +2182,7 @@ test('batch separation rejects only selected source links without accepting dele
   } finally { matcher.dispose(); }
 });
 
-test('a folder-sized batch links all 46 pairs without writing Markdown or closing reviews', async () => {
+test('a folder-sized batch keeps all 46 pairs without writing Markdown', async () => {
   const {matcher, plugin, deleted, created, io} = matcherSetup();
   try {
     const paths = [];
@@ -2196,11 +2191,10 @@ test('a folder-sized batch links all 46 pairs without writing Markdown or closin
       const source = deleted(path); created(target);
       source.renameCandidates = [{path: target, score: 1}]; paths.push(path);
     }
-    const rows = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, paths, 'confirm');
+    const rows = await prepareRenameBatch(matcher, plugin.pendingDiffs, paths, 'keep');
     assert.equal(rows.length, 46); assert.ok(rows.every(row => !row.reason));
-    for (const row of rows) await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm');
-    assert.equal(plugin.pendingDiffs.size, 46);
-    assert.ok([...plugin.pendingDiffs.values()].every(review => review.renameUndo && review.originalPath));
+    for (const row of rows) await applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'keep', () => {});
+    assert.equal(plugin.pendingDiffs.size, 0);
     assert.equal(io.writes, 0);
   } finally { matcher.dispose(); }
 });
@@ -2211,12 +2205,12 @@ test('batch checking skips conflicted sources and stale low-similarity suggestio
     const a = deleted('a.md'), b = deleted('b.md'); created('new-a.md'); created('new-b.md', 'Entirely unrelated text');
     a.conflicted = true;
     a.renameCandidates = [{path: 'new-a.md', score: 1}]; b.renameCandidates = [{path: 'new-b.md', score: .9}];
-    let rows = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md', 'b.md'], 'confirm');
-    assert.match(rows[0].reason, /conflict/); assert.match(rows[1].reason, /no longer support/);
+    let rows = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['a.md', 'b.md'], 'keep');
+    assert.match(rows[0].reason, /changed again/); assert.match(rows[1].reason, /changed/);
     let reads = 0;
     const read = plugin.app.vault.read;
     plugin.app.vault.read = async file => { reads++; return read(file); };
-    rows = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['a.md', 'b.md'], 'confirm', () => reads === 0);
+    rows = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['a.md', 'b.md'], 'keep', () => reads === 0);
     assert.equal(reads, 1); assert.equal(rows.length, 1);
   } finally { matcher.dispose(); }
 });
@@ -2228,14 +2222,14 @@ test('batch confirmation rejects new competing claims or candidate changes durin
     try {
       const source = deleted('old.md'); created('new.md');
       source.renameCandidates = [{path: 'new.md', score: 1}];
-      const [row] = await prepareRenameBatch(plugin.app.vault, plugin.pendingDiffs, ['old.md'], 'confirm');
+      const [row] = await prepareRenameBatch(matcher, plugin.pendingDiffs, ['old.md'], 'keep');
       const read = plugin.app.vault.read;
       plugin.app.vault.read = async file => {
         if (change === 'competition') deleted('competitor.md').renameCandidates = [{path: 'new.md', score: 1}];
         else source.renameCandidates = [];
         return read(file);
       };
-      await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'confirm'), /Another missing-file|changed/);
+      await assert.rejects(applyRenameBatchRow(matcher, plugin.pendingDiffs, row, 'keep', () => {}), /changed/);
       assert.equal(plugin.pendingDiffs.get('old.md'), source);
       assert.equal(source.renameUndo, undefined);
     } finally { matcher.dispose(); }
@@ -2256,61 +2250,60 @@ function keepFixture() {
   return {host, diff, source, io, files, plugin};
 }
 
-test('keep as is requires opt-in for connected reviews and updates checkpoints without writes', async () => {
-  const {host, io} = keepFixture();
-  const groups = planKeep(host, ['note.md']);
-  assert.deepEqual(groups[0].extra, ['old.md']);
-  assert.equal(await applyKeep(host, groups), 0);
-  assert.equal(await applyKeep(host, groups, true), 2);
+test('keep closes the ready files and updates checkpoints without writes', async () => {
+  const {host, source, diff, io} = keepFixture();
+  assert.equal(await applyKeep(host, ['note.md', 'old.md']), 0); // A possible rename needs an answer.
+  Object.assign(source, {renameCandidates: []}); diff.renameSources = [];
+  assert.equal(await applyKeep(host, ['note.md', 'old.md', 'unknown.md']), 2);
   assert.equal(host.reviews.size, 0);
   assert.deepEqual([...host.baselines], [['note.md', 'external']]);
   assert.equal(io.writes, 0);
-  assert.equal(await applyKeep(host, groups, true), 0);
 });
 
-test('keep as is protects entire groups with edited, saved or undo drafts, conflicts or recovery', async () => {
-  for (const fields of [{draftContent: 'draft'}, {savedDrafts: [{content: 'saved'}]}, {conflicted: true},
+test('keep leaves files with an edit, a conflict or an unseen deletion', async () => {
+  for (const fields of [{draftContent: 'draft'}, {savedDrafts: [{content: 'saved'}]}, {conflicted: true}, {missing: true},
       {renameUndo: {resultDraft: 'custom combination', source: {draftContent: 'disk', newContent: 'disk'}}},
       {renameUndo: {source: {draftContent: 'draft', newContent: 'disk'}}}]) {
     const {host, diff} = keepFixture();
-    Object.assign(diff, fields);
-    const groups = planKeep(host, [...host.reviews.keys()]);
-    assert.equal(groups[0].blocked.length, 1);
-    assert.equal(await applyKeep(host, groups, true), 0);
-    assert.equal(host.reviews.size, 2);
+    host.reviews.delete('old.md');
+    Object.assign(diff, {renameSources: []}, fields);
+    assert.equal(await applyKeep(host, ['note.md']), 0);
+    assert.equal(host.reviews.size, 1);
   }
-  const {host, source} = keepFixture();
-  Object.assign(source, {deleted: false, renameCandidates: []});
-  assert.equal(planKeep(host, ['old.md'])[0].blocked.length, 1);
 });
 
-test('keep as is skips stale groups without affecting independent reviews', async () => {
+test('keep skips files that change during the check without affecting other files', async () => {
   for (const change of ['draft', 'disk', 'reappear', 'unreadable', 'link', 'busy', 'replace']) {
     const {host, source, diff, io, files, plugin} = keepFixture();
-    host.reviews.set('deleted.md', {...source, path: 'deleted.md', renameCandidates: []});
-    const groups = planKeep(host, [...host.reviews.keys()]);
-    if (change === 'draft') diff.draftContent = 'editing';
-    if (change === 'disk') io.disk = 'changed';
-    if (change === 'reappear') files.set('old.md', new TFile('old.md'));
-    if (change === 'unreadable') host.vault.read = async () => { throw Error('unreadable'); };
-    if (change === 'link') host.reviews.set('more.md', {...source, path: 'more.md'});
-    if (change === 'busy') host.busy = path => path === 'old.md';
-    if (change === 'replace') host.reviews.set('note.md', plugin.makeDiffCallbacks('note.md', 'a', 'external'));
-    assert.equal(await applyKeep(host, groups), 1, change);
-    assert.ok(host.reviews.has('old.md') && host.reviews.has('note.md'));
+    Object.assign(source, {renameCandidates: []}); diff.renameSources = [];
+    host.reviews.set('gone.md', {...source, path: 'gone.md'});
+    const read = host.vault.read;
+    host.vault.read = async file => {
+      if (change === 'unreadable') throw Error('unreadable');
+      if (change === 'draft') diff.draftContent = 'editing';
+      if (change === 'disk') io.disk = 'changed';
+      if (change === 'reappear') files.set('old.md', new TFile('old.md'));
+      if (change === 'link') diff.renameSources = ['more.md'];
+      if (change === 'busy') host.busy = path => path === 'note.md';
+      if (change === 'replace') host.reviews.set('note.md', plugin.makeDiffCallbacks('note.md', 'a', 'external'));
+      return read(file);
+    };
+    assert.equal(await applyKeep(host, ['note.md', 'old.md', 'gone.md']), 2, change);
+    assert.deepEqual([...host.reviews.keys()], [change === 'reappear' ? 'old.md' : 'note.md'], change);
     assert.equal(io.writes, 0);
   }
 });
 
-test('keep as is follows shared destinations and rechecks drafts after async reads', async () => {
-  const {host, source} = keepFixture();
-  host.reviews.delete('note.md');
-  host.reviews.set('another.md', {...source, path: 'another.md'});
-  const groups = planKeep(host, ['old.md']);
-  assert.deepEqual(groups[0].extra, ['another.md']);
-  host.vault.read = async () => { source.draftContent = 'new draft'; return 'external'; };
-  assert.equal(await applyKeep(host, groups, true), 0);
-  assert.equal(host.reviews.size, 2);
+test('a folder is offered with its subfolders only if they have files', () => {
+  assert.deepEqual(folderChoices(['Work/a.md', 'Work/Sub/b.md', 'Deep/Only/c.md', 'Workshop/d.md', 'root.md']), [
+    {label: 'Vault root', paths: ['root.md']},
+    {label: 'Deep and subfolders', paths: ['Deep/Only/c.md']},
+    {label: 'Deep/Only', paths: ['Deep/Only/c.md']},
+    {label: 'Work', paths: ['Work/a.md']},
+    {label: 'Work and subfolders', paths: ['Work/a.md', 'Work/Sub/b.md']},
+    {label: 'Work/Sub', paths: ['Work/Sub/b.md']},
+    {label: 'Workshop', paths: ['Workshop/d.md']},
+  ]);
 });
 
 test('folder rules narrow content tracking and advance checkpoints without dropping drafts', () => {

@@ -1,17 +1,18 @@
-import {TFile, type Vault} from "obsidian";
 import type {PendingDiff} from "./DiffView";
-import {associationPreview, previewCurrent, planAssociation, type AssociationPreview} from "./renameAssociation";
+import {associationPreview, previewCurrent, type AssociationPreview} from "./renameAssociation";
+import {RenameContentChangedError, type MovePreview} from "./renameAssociationOperations";
 import type {RenameMatcher} from "./renameMatcher";
 import {fingerprint, similarity} from "./renameSimilarity";
+import type {RecordKeep} from "./undoKeep";
 
-export type BatchRenameAction = "confirm" | "separate";
+export type BatchRenameAction = "keep" | "separate";
 export interface RenameBatchRow {
 	sourcePath: string;
 	source: PendingDiff;
 	targetPath?: string;
 	preview: AssociationPreview;
 	candidates: string;
-	content?: string;
+	move?: MovePreview;
 	score?: number;
 	reason?: string;
 }
@@ -22,19 +23,8 @@ export function batchRenameSource(diff: PendingDiff): boolean {
 
 function candidateState(diff: PendingDiff): string { return JSON.stringify(diff.renameCandidates ?? []); }
 
-function pairProblem(reviews: Map<string, PendingDiff>, row: RenameBatchRow): string | undefined {
-	const source = reviews.get(row.sourcePath);
-	if (source !== row.source || !previewCurrent(row.preview, source, reviews.get(row.targetPath ?? "")) ||
-		candidateState(source) !== row.candidates || !batchRenameSource(source)) return "The review or suggested links changed. Reopen this dialog.";
-	if (!row.targetPath || source.renameCandidates?.length !== 1) return "Select a single match in Review match first.";
-	if ([...reviews].some(([path, other]) => path !== row.sourcePath && other.renameCandidates?.some(candidate => candidate.path === row.targetPath))) {
-		return "Another missing-file review also suggests this destination. Review the links individually.";
-	}
-	return undefined;
-}
-
-/** Capture only the selected pairs. Reading and checking never accepts a review. */
-export async function prepareRenameBatch(vault: Vault, reviews: Map<string, PendingDiff>, paths: string[], action: BatchRenameAction, active: () => boolean = () => true): Promise<RenameBatchRow[]> {
+/** Capture only the selected pairs. Reading and checking never closes a review. */
+export async function prepareRenameBatch(matcher: RenameMatcher, reviews: Map<string, PendingDiff>, paths: string[], action: BatchRenameAction, active: () => boolean = () => true): Promise<RenameBatchRow[]> {
 	const rows: RenameBatchRow[] = [];
 	for (const sourcePath of [...new Set(paths)]) {
 		if (!active()) break;
@@ -44,56 +34,36 @@ export async function prepareRenameBatch(vault: Vault, reviews: Map<string, Pend
 		const row: RenameBatchRow = {sourcePath, source, targetPath,
 			preview: associationPreview(source, reviews.get(targetPath ?? "")), candidates: candidateState(source)};
 		rows.push(row);
-		if (!batchRenameSource(source)) { row.reason = "Not an unresolved missing-file review."; continue; }
+		if (!batchRenameSource(source)) { row.reason = "The files changed. Compare again."; continue; }
 		if (action === "separate") continue;
-		row.reason = pairProblem(reviews, row);
-		if (row.reason || !targetPath) continue;
-		const target = vault.getAbstractFileByPath(targetPath);
-		if (vault.getAbstractFileByPath(sourcePath) || !(target instanceof TFile) || target.extension !== "md") {
-			row.reason = "The source is present or the destination is missing. Review the paths again."; continue;
-		}
+		if (!targetPath || source.renameCandidates?.length !== 1) { row.reason = "There are two or more similar files. Choose one."; continue; }
 		try {
-			const current = await vault.read(target);
-			row.reason = pairProblem(reviews, row);
+			const move = await matcher.previewMove(source, targetPath);
+			row.reason = move.reason;
 			if (row.reason) continue;
-			if (vault.getAbstractFileByPath(sourcePath) || target.path !== targetPath || vault.getAbstractFileByPath(targetPath) !== target) {
-				row.reason = "The files moved or reappeared while checking. Reopen this dialog."; continue;
-			}
-			const other = reviews.get(targetPath);
-			if (source.conflicted || other?.conflicted) { row.reason = "A content conflict needs individual review."; continue; }
-			if (source.draftContent !== source.newContent || other && other.draftContent !== other.newContent) {
-				row.reason = "An edited draft needs individual review."; continue;
-			}
-			const plan = planAssociation(source, other, current);
-			if (plan.kind !== "combine") { row.reason = plan.reason; continue; }
-			row.content = current;
+			row.move = move;
 			const text = source.matchContent ?? source.newContent;
-			if (text === current) row.score = 1;
+			if (text === move.content) row.score = 1;
 			else {
-				const a = fingerprint(text), b = fingerprint(current);
+				const a = fingerprint(text), b = fingerprint(move.content);
 				row.score = a && b ? similarity(a, b) : 0;
-				if (row.score < 0.8) row.reason = "The current contents no longer support this suggestion. Review the match individually.";
+				if (row.score < 0.8) row.reason = "The files changed. Compare again.";
 			}
-		} catch (error) { row.reason = error instanceof Error ? error.message : "Could not read the destination."; }
+		} catch (error) { row.reason = error instanceof Error ? error.message : "Drift cannot read this file. Nothing changed."; }
 	}
 	return rows;
 }
 
-/** Each row uses the same guarded, persistent, undoable association as a single confirmation. */
-export async function applyRenameBatchRow(matcher: RenameMatcher, reviews: Map<string, PendingDiff>, row: RenameBatchRow, action: BatchRenameAction): Promise<void> {
+/** Each row uses the same checks as the answer for one file. */
+export async function applyRenameBatchRow(matcher: RenameMatcher, reviews: Map<string, PendingDiff>, row: RenameBatchRow, action: BatchRenameAction, record: RecordKeep): Promise<void> {
 	if (row.reason) throw new Error(row.reason);
-	if (action === "separate") {
-		const source = reviews.get(row.sourcePath);
-		if (source !== row.source || !previewCurrent(row.preview, source, reviews.get(row.targetPath ?? "")) ||
-			candidateState(source) !== row.candidates || !batchRenameSource(source)) throw new Error("The review changed. Reopen this dialog.");
-		matcher.keepSeparate(source);
+	if (action === "keep") {
+		if (!row.move) throw new RenameContentChangedError();
+		await matcher.keepMove(row.move, record, () => true);
 		return;
 	}
-	const problem = pairProblem(reviews, row);
-	if (problem) throw new Error(problem);
-	if (row.content === undefined || !row.targetPath) throw new Error("Preview this pair before confirming.");
-	await matcher.confirm(row.sourcePath, row.source, row.targetPath, row.content, {preview: row.preview, validate: () => {
-		const changed = pairProblem(reviews, row);
-		if (changed) throw new Error(changed);
-	}});
+	const source = reviews.get(row.sourcePath);
+	if (source !== row.source || !previewCurrent(row.preview, source, reviews.get(row.targetPath ?? "")) ||
+		candidateState(source) !== row.candidates || !batchRenameSource(source)) throw new RenameContentChangedError();
+	matcher.keepSeparate(source);
 }

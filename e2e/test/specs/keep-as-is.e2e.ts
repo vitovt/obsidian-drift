@@ -20,37 +20,38 @@ async function seedGroup() {
   await ObsidianApp.waitForDiffSectionCount(3);
 }
 
-describe("Close without deciding", () => {
-  it("closes the group without touching drafts or notes", async () => {
+const pending = () => browser.execute(() => {
+  // @ts-expect-error Obsidian global
+  return [...app.plugins.plugins.drift.pendingDiffs.keys()];
+});
+
+describe("Yes, keep", () => {
+  it("keeps both files from the new file, leaves drafts and notes, and undoes the pair", async () => {
     await ObsidianApp.setReviewSettings({trackFileRenames: true, trackFileDeletions: true});
     await ObsidianApp.createNoteViaApi("target.md", "current");
     await ObsidianApp.createNoteViaApi("draft.md", "disk");
     await seedGroup();
-    await (await $$(".diff-keep-group"))[1]!.click();
-    expect(await $(".diff-keep-confirm").getText()).toBe("Close 2 reviews");
-    await $(".diff-keep-confirm").click();
+    const target = (await $$(".diff-view-section"))[1]!;
+    expect(await target.$(".diff-view-rename-suggestions").getText()).toBe("Was old/source.md renamed to this file?");
+    expect(await target.$(".diff-view-btn-reject").getText()).toBe("No, different files");
+    await target.$("button=Yes, keep").click();
     await ObsidianApp.waitForDiffSectionCount(1);
+    expect(await pending()).toEqual(["draft.md"]);
     expect(await ObsidianApp.readFileFromVault("target.md")).toBe("current");
     expect(await ObsidianApp.readFileFromVault("draft.md")).toBe("disk");
     expect((await ObsidianApp.getMergeViewContent())?.b).toBe("my draft");
-    expect(await browser.execute(() => {
-      // @ts-expect-error Obsidian global
-      return !!app.vault.getAbstractFileByPath("old/source.md");
-    })).toBe(false);
+    await $(".drift-undo-bar button").click();
+    await ObsidianApp.waitForDiffSectionCount(3);
+    expect(await pending()).toEqual(["old/source.md", "target.md", "draft.md"]);
   });
 
-  it("offers one group decision from both rows and a blocked rename preview", async () => {
+  it("works from the deleted file and from the popup when the files cannot be joined", async () => {
     await seedGroup();
-    expect((await $$(".diff-view-section .diff-keep-group")).length).toBe(2);
-    await $('[aria-label="Collapse all files"]').click();
-    await $(".drift-more").click();
-    await $(".menu-item-title*=Close linked reviews").click();
-    expect(await $(".diff-keep-confirm").getText()).toBe("Close 2 reviews");
-    await $(".diff-keep-modal").$("button=Cancel").click();
-    await $(".diff-view-section-left").click();
-    await $("button=Review options…").click();
-    await $(".diff-rename-options .diff-keep-group").waitForDisplayed();
-    expect(await $(".diff-rename-modal").getText()).toContain("different content history");
+    await $(".drift-move-action").waitForEnabled();
+    expect(await $(".drift-move-action").getText()).toBe("Yes, keep");
+    await ObsidianApp.clickFileMenu("old/source.md", "Yes, compare");
+    await $(".diff-rename-options button").waitForDisplayed();
+    expect(await $(".diff-rename-modal").getText()).toContain("Drift cannot join the two files, because target.md also has changes");
     expect(await browser.execute(() => {
       const area = document.querySelector(".diff-rename-modal .modal-content")!;
       const footer = document.querySelector(".diff-rename-footer")!;
@@ -61,13 +62,13 @@ describe("Close without deciding", () => {
       return before.top >= area.getBoundingClientRect().bottom - 1 && before.top === after.top && after.bottom <= innerHeight;
     })).toBe(true);
     await browser.saveScreenshot("/tmp/drift-rename-footer.png");
-    await $(".diff-rename-options .diff-keep-group").click();
-    expect(await $(".diff-keep-confirm").getText()).toBe("Close 2 reviews");
-    await $(".diff-keep-confirm").click();
+    await $(".diff-rename-options").$("button=Yes, keep").click();
     await ObsidianApp.waitForDiffSectionCount(1);
-    expect(await $(".drift-compact-name strong").getText()).toBe("draft.md");
-    await $(".diff-view-section").$("button=Review").click();
-    expect((await ObsidianApp.getMergeViewContent())?.b).toBe("my draft");
+    expect(await pending()).toEqual(["draft.md"]);
+    await seedGroup();
+    await $(".drift-move-action").waitForEnabled();
+    await $(".drift-move-action").click();
+    await ObsidianApp.waitForDiffSectionCount(1);
     expect(await ObsidianApp.readFileFromVault("target.md")).toBe("current");
   });
 });

@@ -22,9 +22,9 @@ describe("Inline move review", () => {
       (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
     });
     await ObsidianApp.focusDiffTab();
-    await $("button=Keep move & edits").waitForDisplayed();
+    await $("button=Yes, keep").waitForDisplayed();
     expect((await ObsidianApp.getMergeViewContent())?.b).toContain("Approved");
-    expect(await $(".drift-move-line").getText()).toContain("Matches last version");
+    expect(await $(".drift-move-line").getText()).toContain("The name and the text changed.");
     expect(await $(".diff-rename-paths strong").getText()).toBe("runs");
     expect(await $(".diff-rename-path:last-child strong").getText()).toBe("history");
     expect(await $(".diff-view-revert-btn").isExisting()).toBe(false);
@@ -39,12 +39,12 @@ describe("Inline move review", () => {
       };
     });
     await $(".drift-move-action").click();
-    await $("button=Refresh comparison").click();
-    await $("button=Keep move & edits").click();
+    await $("button=Compare again").click();
+    await $("button=Yes, keep").click();
     await $(".drift-undo-keep").waitForDisplayed();
     expect(await $(".diff-view-filepath").getText()).toBe("next.md");
     await $(".drift-undo-keep").click();
-    await $("button=Keep move & edits").waitForDisplayed();
+    await $("button=Yes, keep").waitForDisplayed();
     expect(await $(".diff-review-navigation .drift-counter").getText()).toBe("File 1 / 2");
     await $("button=Continuous").click();
     await ObsidianApp.waitForDiffSectionCount(2);
@@ -54,10 +54,10 @@ describe("Inline move review", () => {
       plugin.pendingDiffs.get("Projects/runs/Report.md").renameCandidates.push({path:"other.md",score:1});
       plugin.getExistingDiffView().syncFiles(plugin.pendingDiffs);
     });
-    await $("button=Choose match").waitForDisplayed();
-    await $('[aria-label="Choose destination"]').selectByAttribute("value", "other.md");
-    await $("button=Keep move").waitForDisplayed();
-    expect(await $(".drift-move-line").getText()).toContain("Only the path changed");
+    await $("button=Choose the new name").waitForDisplayed();
+    await $('[aria-label="Choose the new name"]').selectByAttribute("value", "other.md");
+    await $("button=Yes, keep").waitForDisplayed();
+    expect(await $(".drift-move-line").getText()).toContain("Only the name changed");
     expect(await $(".drift-has-move").parentElement().$(".cm-mergeView").isExisting()).toBe(false);
     await browser.saveScreenshot("/tmp/drift-stage8-continuous.png");
     await browser.execute(() => {
@@ -66,7 +66,7 @@ describe("Inline move review", () => {
       plugin.pendingDiffs.delete("next.md");
       plugin.getExistingDiffView().syncFiles(plugin.pendingDiffs);
     });
-    expect(await $('[aria-label="Choose destination"]').getValue()).toBe("other.md");
+    expect(await $('[aria-label="Choose the new name"]').getValue()).toBe("other.md");
     await browser.execute(() => {
       // @ts-expect-error Obsidian global
       const plugin = app.plugins.plugins.drift;
@@ -74,7 +74,7 @@ describe("Inline move review", () => {
       plugin.pendingDiffs.set(path, plugin.makeDiffCallbacks(path, "old", plugin.baselines.get(path)));
       plugin.getExistingDiffView().syncFiles(plugin.pendingDiffs);
     });
-    await $("button=Keep move").click();
+    await $("button=Yes, keep").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await ObsidianApp.readFileFromVault("Projects/history/Report.md")).toContain("Approved");
     await $(".drift-undo-keep").click();

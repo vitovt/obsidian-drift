@@ -299,10 +299,20 @@ class ObsidianApp {
     await this.focusDiffTab();
     await this.waitForSectionIndex(sectionIndex);
     const sections = await this.getDiffSections();
-    const btn = await sections[sectionIndex]!.$(".drift-more");
+    const btn = await sections[sectionIndex]!.$(".diff-view-btn-reject");
     await btn.scrollIntoView();
     await btn.click();
-    await $(".menu-item-title*=Restore original").click();
+  }
+
+  /** Selects an item in the … menu of a file, in any view. */
+  async clickFileMenu(filePath: string, label: string) {
+    await browser.execute((name: string) => {
+      const title = [...document.querySelectorAll<HTMLElement>(".drift-compact-title, .drift-overview-row .drift-name")].find(el => el.title === name);
+      const more = title?.closest(".diff-view-section-header, .drift-overview-row")?.querySelector<HTMLElement>(".drift-more");
+      if (!more) throw new Error(`No menu for ${name}`);
+      more.click();
+    }, filePath);
+    await $(`.menu-item-title*=${label}`).click();
   }
 
   /** Selects an item in the menu for many files. */

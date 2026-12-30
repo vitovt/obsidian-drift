@@ -9,11 +9,16 @@ import {candidateLabel} from "./renameSimilarity";
 import {renamePath, renamePaths} from "./renamePaths";
 import {previewCurrent, type AssociationPreview} from "./renameAssociation";
 import {renderRenameResolution} from "./renameResolution";
+import {fileGone, fileTooLarge, RenameContentChangedError} from "./renameAssociationOperations";
+import {answer} from "./renameSuggestions";
+import {renameAnswers, renameHints} from "./reviewActions";
+
+const chooseFirst = "First choose a file.";
 
 class RenameFilePicker extends FuzzySuggestModal<TFile> {
 	constructor(app: App, private source: string, private select: (file: TFile) => void) {
 		super(app);
-		this.setPlaceholder("Select the renamed Markdown file");
+		this.setPlaceholder("Choose the new name of the file");
 	}
 	getItems(): TFile[] { return this.app.vault.getMarkdownFiles().filter(file => file.path !== this.source); }
 	getItemText(file: TFile): string { return file.path; }
@@ -43,41 +48,40 @@ export class RenameReviewModal extends Modal {
 
 	onOpen(): void {
 		this.modalEl.addClass("diff-rename-modal");
-		this.titleEl.setText("Link to existing file");
-		renamePath(this.contentEl.createDiv({cls: "diff-rename-paths"}), "From", this.path, true);
-		this.contentEl.createEl("p", {text: "Matches compare the last observed source text with each candidate. The main review compares the saved original with the destination."});
+		this.titleEl.setText(`Was ${this.path.split("/").pop()} renamed?`);
+		renamePath(this.contentEl.createDiv({cls: "diff-rename-paths"}), "Old name", this.path, true);
 		const candidates = this.diff.renameCandidates ?? [];
-		if (!candidates.length) this.contentEl.createEl("p", {text: "No automatic match found. You can select a file manually."});
+		if (!candidates.length) this.contentEl.createEl("p", {text: "Drift found no similar file. You can choose a file."});
 		for (const candidate of candidates) {
 			const setting = new Setting(this.contentEl);
-			renamePath(setting.nameEl, "To", candidate.path, true, this.path);
+			renamePath(setting.nameEl, "New name", candidate.path, true, this.path);
 			setting
 				.setDesc(candidateLabel(candidate.score))
-				.addButton(button => button.setButtonText("Preview").setTooltip("Compare this destination with the last observed file.").onClick(() => { void this.select(candidate.path); }));
+				.addButton(button => button.setButtonText("Compare").setTooltip("Compare the two files.").onClick(() => { void this.select(candidate.path); }));
 		}
 		this.searchResults = this.contentEl.createDiv();
 		new Setting(this.contentEl)
-			.addButton(button => button.setButtonText("Find matches in vault").setTooltip("Search the vault for files with similar text.").onClick(() => { void this.search(); }))
-			.addButton(button => button.setButtonText("Cancel search").setTooltip("Stop looking for additional matches.").onClick(() => { this.searchGeneration++; this.searchResults.setText("Search cancelled."); }))
-			.addButton(button => button.setButtonText("Select another file…").setTooltip("Pick a destination manually and preview it.").onClick(() => {
+			.addButton(button => button.setButtonText("Find similar files").setTooltip("Look for files with similar text.").onClick(() => { void this.search(); }))
+			.addButton(button => button.setButtonText("Stop").setTooltip("Stop the search.").onClick(() => { this.searchGeneration++; this.searchResults.setText("Stopped."); }))
+			.addButton(button => button.setButtonText(renameAnswers.choose).setTooltip(renameHints.choose).onClick(() => {
 				new RenameFilePicker(this.app, this.path, file => { void this.select(file.path); }).open();
 			}))
-			.addButton(button => button.setButtonText("Treat as separate files").setTooltip("Dismiss suggested links without changing any files.").onClick(() => { this.matcher.keepSeparate(this.diff); this.close(); }));
-		if (this.diff.draftContent !== this.diff.newContent) this.contentEl.createEl("p", {text: "Your edited result and undo history will be preserved. The preview compares the last known contents with the selected file."});
+			.addButton(button => button.setButtonText(renameAnswers.no).setTooltip(renameHints.no).onClick(() => { this.matcher.keepSeparate(this.diff); this.close(); }));
+		if (this.diff.draftContent !== this.diff.newContent) this.contentEl.createEl("p", {text: "Your edit is safe."});
 		this.paths = this.contentEl.createDiv();
 		this.previewEl = this.contentEl.createDiv({cls: "diff-rename-preview"});
 		this.resolutionEl = this.contentEl.createDiv();
 		const footer = this.footer = this.modalEl.createDiv({cls: "diff-rename-footer"});
 		this.status = footer.createDiv({cls: "diff-rename-status", attr: {"aria-live": "polite"}});
-		this.status.setText("Preview a candidate before confirming the rename.");
+		this.status.setText(chooseFirst);
 		this.options = footer.createDiv({cls: "diff-rename-options"});
 		new Setting(footer)
-			.addButton(button => button.setButtonText("Cancel").setTooltip("Close this preview without confirming a rename.").onClick(() => this.close()))
-			.addButton(button => button.setButtonText("Refresh preview").setTooltip("Read the selected file again and recheck the link.").onClick(() => {
+			.addButton(button => button.setButtonText("Cancel").setTooltip("Nothing changes.").onClick(() => this.close()))
+			.addButton(button => button.setButtonText("Compare again").setTooltip("Read the file again.").onClick(() => {
 				if (this.requestedPath) void this.select(this.requestedPath);
 			}))
 			.addButton(button => {
-				button.setButtonText("Confirm rename").setTooltip("Link these paths and keep any content changes open for review.").setCta().onClick(() => { void this.confirm(); });
+				button.setButtonText(renameAnswers.compare).setTooltip(renameHints.compare).setCta().onClick(() => { void this.confirm(); });
 				this.confirmButton = button.buttonEl;
 				this.confirmButton.disabled = true;
 			});
@@ -88,21 +92,21 @@ export class RenameReviewModal extends Modal {
 	private async search(): Promise<void> {
 		const generation = ++this.searchGeneration;
 		const cancelled = () => this.closed || generation !== this.searchGeneration;
-		this.searchResults.setText("Searching vault…");
+		this.searchResults.setText("Searching…");
 		try {
 			const matches = await searchRenameFiles(this.app.vault, this.path,
 				this.diff.matchContent ?? this.diff.newContent, cancelled,
-				(checked, total) => { if (!cancelled()) this.searchResults.setText(`Checking ${checked} of ${total} files…`); });
+				(checked, total) => { if (!cancelled()) this.searchResults.setText(`Checked ${checked} of ${total} files`); });
 			if (cancelled()) return;
 			this.searchResults.empty();
-			this.searchResults.createEl("p", {text: matches.length ? "Possible matches — preview before linking." : "No matches found. Large or unreadable files may be skipped; select a file manually."});
+			this.searchResults.createEl("p", {text: matches.length ? "Similar files" : "Drift found no similar file. You can choose a file."});
 			for (const match of matches) {
 				new Setting(this.searchResults).setName(match.path)
 					.setDesc(candidateLabel(match.score))
-					.addButton(button => button.setButtonText("Preview").setTooltip("Compare this destination with the last observed file.").onClick(() => { void this.select(match.path); }));
+					.addButton(button => button.setButtonText("Compare").setTooltip("Compare the two files.").onClick(() => { void this.select(match.path); }));
 			}
 		} catch (error) {
-			if (!cancelled()) this.showError(error, "Could not search the vault.");
+			if (!cancelled()) this.showError(error, "This did not work. Nothing changed. Try again.");
 		}
 	}
 
@@ -120,23 +124,23 @@ export class RenameReviewModal extends Modal {
 		this.previewEl.after(this.resolutionEl);
 		this.confirmButton.toggle(true);
 		this.status.removeClass("is-error");
-		this.status.setText("Loading preview…");
+		this.status.setText("Reading the file…");
 		try {
 			const file = this.app.vault.getAbstractFileByPath(path);
-			if (!(file instanceof TFile) || file.extension !== "md") throw new Error("The selected Markdown file is no longer available.");
-			if (file.stat.size > 1024 * 1024 || (this.diff.matchContent ?? this.diff.newContent).length > 1024 * 1024) throw new Error("This file exceeds the 1 MB rename preview limit.");
+			if (!(file instanceof TFile) || file.extension !== "md") throw new Error(fileGone);
+			if (file.stat.size > 1024 * 1024 || (this.diff.matchContent ?? this.diff.newContent).length > 1024 * 1024) throw new Error(fileTooLarge);
 			const preview = this.matcher.preview(this.diff, path);
 			const content = await this.app.vault.read(file);
 			if (this.closed || generation !== this.generation) return;
-			if (file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file) throw new Error("The selected file moved. Select it again.");
-			if (!previewCurrent(preview, this.diff, this.matcher.preview(this.diff, path).target)) throw new Error("The reviews changed. Refresh the preview before linking.");
+			if (file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file) throw new Error(fileGone);
+			if (!previewCurrent(preview, this.diff, this.matcher.preview(this.diff, path).target)) throw new RenameContentChangedError();
 			const extensions = [lineNumbers(), EditorView.lineWrapping, EditorState.readOnly.of(true), EditorView.editable.of(false)];
 			this.preview = new MergeView({parent: this.previewEl,
 				a: {doc: this.diff.matchContent ?? this.diff.newContent, extensions}, b: {doc: content, extensions},
 				highlightChanges: true, diffConfig: {scanLimit: 500, timeout: 50}});
 			this.status.empty();
 			renamePaths(this.paths, this.path, path, true);
-			const hint = this.status.createSpan({text: "Confirm rename links this review to the selected file without moving or modifying files."});
+			this.status.createSpan({text: renameHints.keep});
 			this.selected = {path, content, preview};
 			const kind = renderRenameResolution(this.resolutionEl, this.diff, preview, content, result => {
 				if (this.selected?.preview !== preview || this.selected.valid === false || this.confirming) return;
@@ -146,24 +150,21 @@ export class RenameReviewModal extends Modal {
 			if (kind === "blocked") {
 				this.previewEl.before(this.resolutionEl);
 				this.confirmButton.toggle(false);
-				hint.setText("Separating this pair opens the destination review and keeps both histories.");
 				const actions = this.options;
 				const current = () => {
 					if (previewCurrent(preview, this.diff, this.matcher.preview(this.diff, path).target)) return true;
-					this.showError("The reviews changed. Refresh the preview.", "Refresh the preview.");
+					this.showError(new RenameContentChangedError());
 					return false;
 				};
-				if (this.diff.onKeepGroup) {
-					const keep = actions.createEl("button", {cls: "mod-cta diff-keep-group", text: "Close linked reviews without deciding…"});
-					keep.title = "Check the linked group before keeping the current files and paths.";
-					keep.addEventListener("click", () => {
-						if (!current()) return;
-						this.close();
-						this.diff.onKeepGroup?.(path);
-					});
-				}
-				const separate = actions.createEl("button", {text: "Treat this pair as separate"});
-				separate.title = "Dismiss only this link and keep both files unchanged.";
+				const keep = actions.createEl("button", {cls: "mod-cta", text: renameAnswers.keep});
+				keep.title = renameHints.keep;
+				keep.addEventListener("click", () => {
+					if (!current()) return;
+					this.close();
+					answer(this.diff.onKeepRename?.(path));
+				});
+				const separate = actions.createEl("button", {text: renameAnswers.no});
+				separate.title = renameHints.no;
 				separate.addEventListener("click", () => {
 					if (!current()) return;
 					this.matcher.separatePair(this.path, path);
@@ -173,14 +174,14 @@ export class RenameReviewModal extends Modal {
 			}
 			this.confirmButton.disabled = kind !== "combine";
 		} catch (error) {
-			if (!this.closed && generation === this.generation) this.showError(error, "Could not load preview.");
+			if (!this.closed && generation === this.generation) this.showError(error, "Drift cannot read this file. Nothing changed.");
 		}
 	}
 
 	private async confirm(): Promise<void> {
 		if (this.confirmButton.disabled || this.selected?.valid === false) return;
 		if (!this.selected) {
-			this.showError("Preview a candidate before confirming the rename.", "Select a file first.");
+			this.showError(chooseFirst);
 			return;
 		}
 		this.confirmButton.disabled = true;
@@ -193,9 +194,9 @@ export class RenameReviewModal extends Modal {
 			this.close();
 		} catch (error) {
 			if (!this.closed) {
-				this.showError(error, "Could not confirm rename.");
+				this.showError(error);
 				this.selected.valid = false;
-				// A stale preview cannot authorize another attempt; Refresh preview re-enables it.
+				// A stale preview cannot authorize another attempt; "Compare again" re-enables it.
 				this.confirmButton.disabled = true;
 			}
 		} finally {
@@ -203,7 +204,7 @@ export class RenameReviewModal extends Modal {
 		}
 	}
 
-	private showError(error: unknown, fallback: string): void {
+	private showError(error: unknown, fallback = "This did not work. Nothing changed. Try again."): void {
 		this.status.addClass("is-error");
 		this.status.setText(error instanceof Error ? error.message : typeof error === "string" ? error : fallback);
 	}

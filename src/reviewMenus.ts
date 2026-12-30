@@ -1,8 +1,10 @@
-import {Menu, Notice} from "obsidian";
+import {Menu} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {InlineMove} from "./inlineMove";
+import type {BatchRenameAction} from "./renameBatch";
 import type {BulkScope} from "./reviewActions";
-import {reviewLabels} from "./reviewActions";
+import {count, renameAnswers, reviewLabels} from "./reviewActions";
+import {answer} from "./renameSuggestions";
 import {noContentChanges, unresolvedRename} from "./reviewDraft";
 
 export interface FileMenu {
@@ -13,7 +15,7 @@ export interface FileMenu {
 	restore?: () => void;
 	extra: [label: string, run: () => void][];
 	folder?: {count: number; keep(): void};
-	/** The move on screen. Without it, the lists offer only the actions that need no comparison. */
+	/** The pair on screen, if the view shows the comparison. */
 	move?: InlineMove;
 }
 
@@ -21,6 +23,10 @@ export interface BulkMenu {
 	scope: BulkScope;
 	restorable: number;
 	canExport: boolean;
+	/** Deleted files with a similar file, and all files that wait for an answer. */
+	renames: string[];
+	questions: string[];
+	answerRenames(paths: string[], action: BatchRenameAction): void;
 	restore(): void;
 	exportDiff(): void;
 }
@@ -41,23 +47,25 @@ export function showFileMenu(button: HTMLElement, options: FileMenu): void {
 		if (options.open) item("Open file in new tab", "external-link", options.open);
 		if (options.expand) item("Expand comparison", "unfold-vertical", options.expand);
 		if (options.restore && !unresolvedRename(diff) && !noContentChanges(diff)) {
-			item(reviewLabels(diff).restore + "…", diff.created ? "trash" : "undo", options.restore);
+			item(reviewLabels(diff).restore! + "…", diff.created ? "trash" : "undo", options.restore);
 		}
 		for (const [label, run] of options.extra) item(label, "file", run);
 		const {folder} = options;
 		if (folder?.count) item(`Keep folder (${folder.count})`, "folder-check", () => folder.keep());
-		if (!unresolvedRename(diff)) return;
-		if (move) {
-			const target = move.target;
-			item("Advanced comparison…", "git-compare", () => diff.onFindRename?.(target));
-			const preview = move.selected && options.expand === undefined ? move.preview : undefined;
-			if (preview) item("Link and continue editing", "link", () => {
-				if (move.preview !== preview) return;
-				void diff.onConfirmRename?.(target, preview).catch(error => new Notice(String(error)));
-			});
-			item("Treat as separate files", "unlink", () => diff.onKeepSeparate?.());
+		if (unresolvedRename(diff)) {
+			const candidates = diff.renameCandidates ?? [], sources = diff.renameSources ?? [];
+			if (candidates.length) {
+				const target = move?.target ?? candidates[0]!.path;
+				// With two or more similar files, the user must choose first.
+				if (move ? move.selected : candidates.length === 1) {
+					item(renameAnswers.compare, "link", () => answer(diff.onConfirmRename?.(target, move?.preview)));
+				}
+				item(renameAnswers.choose, "file-search", () => diff.onFindRename?.(target));
+			} else if (sources.length === 1) item(renameAnswers.compare, "link", () => answer(diff.onConfirmSource?.(sources[0]!)));
+		} else if (diff.renameUndo) item(renameAnswers.again, "circle-help", () => answer(diff.onUndoRename?.()));
+		else if ((diff.missing || diff.deleted) && (diff.renameDismissed || diff.renameExcluded?.length)) {
+			item(renameAnswers.again, "circle-help", () => diff.onResumeMatching?.());
 		}
-		if (diff.onKeepGroup) item("Close linked reviews without deciding…", "check", () => diff.onKeepGroup?.());
 	});
 }
 
@@ -65,6 +73,9 @@ export function showFileMenu(button: HTMLElement, options: FileMenu): void {
 export function showBulkMenu(button: HTMLElement, options: BulkMenu): void {
 	showBelow(button, item => {
 		if (options.restorable) item(`Restore ${options.scope} originals (${options.restorable})…`, "undo", () => options.restore());
+		const {renames, questions} = options;
+		if (renames.length) item(`Yes, keep ${count(renames.length, "rename")}…`, "check", () => options.answerRenames(renames, "keep"));
+		if (questions.length) item(`${renameAnswers.no} (${questions.length})…`, "unlink", () => options.answerRenames(questions, "separate"));
 		if (options.canExport) item("Export diff…", "download", () => options.exportDiff());
 	});
 }

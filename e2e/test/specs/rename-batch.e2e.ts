@@ -36,80 +36,53 @@ async function seed() {
 }
 
 describe('Batch rename decisions', () => {
-  it('previews selected pairs, cancels safely, and links without accepting changes', async () => {
+  it('shows the pairs, cancels safely, keeps them in one step and undoes them together', async () => {
     await ObsidianApp.setReviewSettings({trackFileRenames: true, trackFileDeletions: true, reviewNewFiles: false});
     await ObsidianApp.createNoteViaApi('first.md', original);
     await ObsidianApp.createNoteViaApi('second.md', current);
     await seed();
-    expect(await $('.diff-view-toolbar .diff-view-btn-accept').isDisplayed()).toBe(false);
-    expect(await $('.diff-view-bulk-counts').getAttribute('title')).toContain('bulk keep, restore and export');
-    await $('.diff-view-batch-renames').click();
-    let modal = $('.diff-rename-batch-modal');
+    expect(await $('.diff-view-toolbar .drift-keep-ready').isDisplayed()).toBe(false);
+    await ObsidianApp.clickBulkMenu('Yes, keep 2 renames');
+    const modal = $('.diff-rename-batch-modal');
     await modal.waitForDisplayed();
-    await browser.waitUntil(async () => (await modal.$('.diff-rename-batch-confirm').isEnabled()));
+    await modal.$('.diff-rename-batch-confirm').waitForEnabled();
     expect(await modal.getText()).toContain('2 ready');
-    expect(await modal.getText()).toContain('Exact last-version match');
-    expect(await modal.getText()).toContain('similar to last version');
+    expect(await modal.getText()).toContain('100% same text');
+    expect(await modal.getText()).toMatch(/\d+% similar/);
     await browser.saveScreenshot('/tmp/drift-rename-batch-preview.png');
     await modal.$('button=Cancel').click();
     await ObsidianApp.waitForDiffSectionCount(3);
-    await $('.diff-view-batch-renames').click();
-    modal = $('.diff-rename-batch-modal');
-    await browser.waitUntil(async () => (await modal.$('.diff-rename-batch-confirm').isEnabled()));
+    await ObsidianApp.clickBulkMenu('Yes, keep 2 renames');
+    await modal.$('.diff-rename-batch-confirm').waitForEnabled();
     // Two rapid activations must run the batch only once.
     await browser.execute(() => {
       const button = document.querySelector('.diff-rename-batch-confirm') as HTMLButtonElement;
       button.click(); button.click();
     });
-    await browser.waitUntil(async () => (await modal.getText()).includes('2 completed'));
+    await browser.waitUntil(async () => (await modal.getText()).includes('2 done'));
     expect(await modal.$('.diff-rename-batch-confirm').isEnabled()).toBe(true);
     await browser.saveScreenshot('/tmp/drift-rename-batch.png');
-    await modal.$('button=Finished').click();
-    await ObsidianApp.waitForDiffSectionCount(2);
-    const state = await browser.execute(() => {
+    await modal.$('button=Close window').click();
+    const paths = () => browser.execute(() => {
       // @ts-expect-error Obsidian global
-      return [...app.plugins.plugins.drift.pendingDiffs].map(([path, review]: [string, any]) => ({path, original: review.oldContent, undo: !!review.renameUndo, target: !!review.renameUndo?.target}));
+      return [...app.plugins.plugins.drift.pendingDiffs.keys()];
     });
-    expect(state).toEqual([
-      {path: 'first.md', original: 'Earliest original', undo: true, target: false},
-      {path: 'second.md', original: 'Earliest original', undo: true, target: true},
-    ]);
+    expect(await paths()).toEqual([]);
+    await $('.drift-undo-keep').click();
+    await browser.waitUntil(async () => (await paths()).length === 3);
     expect(await ObsidianApp.readFileFromVault('first.md')).toBe(original);
-    expect(await ObsidianApp.readFileFromVault('second.md')).toBe(current);
-    await browser.execute(async () => {
-      // @ts-expect-error Obsidian global
-      const plugin = app.plugins.plugins.drift;
-      // @ts-expect-error Obsidian global
-      await app.plugins.disablePlugin('drift');
-      await plugin.saveQueue;
-      // @ts-expect-error Obsidian global
-      await app.plugins.enablePlugin('drift');
-    });
-    await browser.waitUntil(async () => browser.execute(() => {
-      // @ts-expect-error Obsidian global
-      return !!app.plugins.plugins.drift?.baselineReady;
-    }));
-    await ObsidianApp.openDiffViewer();
-    await browser.waitUntil(async () => (await $$('button=Undo association')).length === 2);
-    await ObsidianApp.focusDiffTab();
-    await browser.execute(async () => {
-      // @ts-expect-error Obsidian global
-      const plugin = app.plugins.plugins.drift;
-      await plugin.pendingDiffs.get('second.md').onUndoRename();
-    });
-    await ObsidianApp.waitForDiffSectionCount(3);
     expect(await ObsidianApp.readFileFromVault('second.md')).toBe(current);
   });
 
   it('rejects selected links without accepting deletions, then enables keep selected', async () => {
     await seed();
-    await $('.diff-view-batch-separate').click();
+    await ObsidianApp.clickBulkMenu('No, different files (2)');
     const modal = $('.diff-rename-batch-modal');
     await modal.waitForDisplayed();
     await browser.waitUntil(async () => (await modal.$('.diff-rename-batch-confirm').isEnabled()));
     await modal.$('.diff-rename-batch-confirm').click();
-    await browser.waitUntil(async () => (await modal.getText()).includes('2 completed'));
-    await modal.$('button=Finished').click();
+    await browser.waitUntil(async () => (await modal.getText()).includes('2 done'));
+    await modal.$('button=Close window').click();
     await ObsidianApp.waitForDiffSectionCount(3);
     const state = await browser.execute(() => {
       // @ts-expect-error Obsidian global
@@ -129,12 +102,12 @@ describe('Batch rename decisions', () => {
       // @ts-expect-error Obsidian global
       app.plugins.plugins.drift.pendingDiffs.get('old/first.md').onDraftChange('Precious source draft');
     });
-    await $('.diff-view-batch-renames').click();
+    await ObsidianApp.clickBulkMenu('Yes, keep 2 renames');
     const modal = $('.diff-rename-batch-modal');
     await modal.waitForDisplayed();
     await browser.waitUntil(async () => (await modal.$('.diff-rename-batch-confirm').isEnabled()));
-    expect(await modal.getText()).toContain('1 ready · 1 require individual review');
-    expect(await modal.getText()).toContain('An edited draft needs individual review');
+    expect(await modal.getText()).toContain('1 ready · 1 with a question');
+    expect(await modal.getText()).toContain('Your edit is not in the file');
     await browser.execute(async () => {
       // @ts-expect-error Obsidian global
       const file = app.vault.getAbstractFileByPath('second.md');
@@ -142,9 +115,9 @@ describe('Batch rename decisions', () => {
       await app.vault.modify(file, 'New change while dialog was open');
     });
     await modal.$('.diff-rename-batch-confirm').click();
-    await browser.waitUntil(async () => (await modal.getText()).includes('0 completed · 1 failed'));
+    await browser.waitUntil(async () => (await modal.getText()).includes('0 done · 1 failed'));
     expect(await modal.getText()).toContain('changed');
-    await modal.$('button=Finished').click();
+    await modal.$('button=Close window').click();
     const draft = await browser.execute(() => {
       // @ts-expect-error Obsidian global
       return app.plugins.plugins.drift.pendingDiffs.get('old/first.md').draftContent;

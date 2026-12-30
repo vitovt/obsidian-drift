@@ -29,12 +29,9 @@ export class DiffToolbar extends Component {
 	readonly summary: HTMLElement;
 	private counts: HTMLElement;
 	private selectionButton: HTMLButtonElement;
-	private renameActions?: HTMLElement;
-	private renameButton?: HTMLButtonElement;
-	private separateButton?: HTMLButtonElement;
 	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean, button: HTMLElement) => void,
 		reviewOthers: () => void, keepReady: () => void, openMenu: (button: HTMLElement) => void, toggleSelection: () => void,
-		batch: {confirm: () => void; separate: () => void} | undefined, selectFolder: () => void) {
+		selectFolder: () => void) {
 		super();
 		const toolbar = container.createDiv({cls: "diff-view-toolbar"});
 		const navigation = toolbar.createDiv({cls: "diff-view-toolbar-navigation"});
@@ -62,19 +59,8 @@ export class DiffToolbar extends Component {
 		this.remaining.title = bulkHints.review;
 		this.registerDomEvent(this.remaining, "click", reviewOthers);
 		moreButton(actions, "More bulk actions", openMenu, "drift-bulk-more");
-		if (batch) {
-			this.renameActions = toolbar.createDiv({cls: "diff-view-toolbar-renames"});
-			this.renameButton = this.renameActions.createEl("button", {text: "Confirm selected renames…", cls: "diff-view-batch-renames"});
-			this.renameButton.title = "Preview suggested links before confirming them. Content changes stay open.";
-			this.separateButton = this.renameActions.createEl("button", {text: "Treat selected as separate…", cls: "diff-view-batch-separate"});
-			this.separateButton.title = "Dismiss suggested links and review each file independently.";
-			this.registerDomEvent(this.renameButton, "click", batch.confirm);
-			this.registerDomEvent(this.separateButton, "click", batch.separate);
-			this.setRenameCount(0);
-		}
 		this.summary = toolbar.createDiv({cls: "drift-review-summary"});
 		this.counts = this.summary.createDiv({cls: "diff-view-bulk-counts", attr: {"aria-live": "polite"}});
-		this.counts.title = "Linked reviews are excluded from bulk keep, restore and export. Preview linked groups together before closing them.";
 	}
 	setCounts(counts: {keep: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0, total = 0): void {
 		const count = selected || total;
@@ -87,10 +73,5 @@ export class DiffToolbar extends Component {
 		this.counts.setText([`${total} pending`, selected && `${selected} selected`, counts.unchanged && `${counts.unchanged} unchanged`,
 			counts.drafts && `${counts.drafts} draft${counts.drafts === 1 ? "" : "s"}`, counts.unresolved && `${counts.unresolved} awaiting rename decisions`,
 			counts.unavailable && `${counts.unavailable} unavailable`].filter(Boolean).join(" · "));
-	}
-	setRenameCount(count: number): void {
-		this.renameActions?.toggle(count > 0);
-		this.renameButton?.setText(`Confirm selected renames… (${count})`);
-		this.separateButton?.setText(`Treat selected as separate… (${count})`);
 	}
 }

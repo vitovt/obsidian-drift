@@ -30,13 +30,7 @@ export function similarity(a: Fingerprint, b: Fingerprint): number {
 	return Math.min(0.999, 2 * overlap / (smaller.size + larger.size));
 }
 
-/** A suggestion is historical. Only a fresh read can establish equality with the original. */
+/** The number has the same form for every value, also for 100%. */
 export function candidateLabel(score: number): string {
-	return score === 1 ? "Exact last-version match" : `${Math.floor(score * 100)}% similar to last version`;
-}
-
-export function comparisonLabel(original: string, last: string, current: string) {
-	if (current === original) return {badge: "Matches original", detail: "Only the path changed."};
-	if (current === last) return {badge: "Matches last version", detail: "The diff shows earlier edits since the saved original."};
-	return {badge: "Content changed", detail: "The destination differs from the original and the last observed version."};
+	return `${Math.floor(score * 100)}% ${score === 1 ? "same text" : "similar"}`;
 }

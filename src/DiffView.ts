@@ -6,13 +6,13 @@ import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
 import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/commands";
 import {Compartment, EditorState} from "@codemirror/state";
 import type {ExternalDiffSettings} from "./settings";
-import {applyKeep, planKeep, type KeepHost} from "./keepAsIs";
-import {keepHint, readyToKeep, reviewLabels, summarizeReviews, reviewDecision, type BulkScope} from "./reviewActions";
+import {applyKeep, type KeepHost} from "./keepAsIs";
+import {keepHint, restoreHint, readyToKeep, reviewLabels, summarizeReviews, reviewDecision, type BulkScope} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
 import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
 import {InlineMove} from "./inlineMove";
 import type {MovePreview} from "./renameAssociationOperations";
-import {renderRenameSuggestions} from "./renameSuggestions";
+import {answer, renderRenameSuggestions} from "./renameSuggestions";
 import {renamePaths, renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
@@ -83,7 +83,8 @@ export interface PendingDiff extends ReviewSnapshot {
 	onCloseUnchanged?: () => Promise<boolean>;
 	onReject: () => Promise<boolean>;
 	onKeepDeletion: () => Promise<boolean>;
-	onKeepGroup?: (target?: string) => void;
+	/** Keep both files of a rename. Without a target, this file is the new one. */
+	onKeepRename?: (target?: string) => Promise<void>;
 	onShowReview?: (target: string) => void;
 	onFindRename?: (target?: string) => void;
 	onPreviewMove?: (target: string) => Promise<MovePreview>;
@@ -93,7 +94,7 @@ export interface PendingDiff extends ReviewSnapshot {
 	onResumeMatching?: () => void;
 	onUndoRename?: () => Promise<void>;
 	onSavedDrafts?: () => void;
-	onReviewRenameSource?: (source: string) => void;
+	onConfirmSource?: (source: string) => Promise<void>;
 	onSeparateRenamePair?: (source: string) => void;
 	onSeparateRenameTarget?: () => void;
 	onDraftChange: (content: string) => void;
@@ -312,23 +313,20 @@ export class DiffView extends ItemView {
 	private updateFileActions(path: string, section: FileSection): void {
 		const {diff} = section;
 		const compact = !section.expanded && this.mode === "Continuous";
-		const action = listAction(diff);
-		const review = compact && action.review;
 		if (compact) section.compact?.();
-		const linked = unresolvedRename(diff);
-		if (section.acceptButton) {
-			section.acceptButton.disabled = !compact && linked && !diff.onKeepGroup;
-			section.acceptButton.classList.toggle("diff-keep-group", !compact && linked);
-		}
-		section.unchangedBadge?.toggle(!compact && noContentChanges(diff));
-		section.rejectButton?.toggle(!linked && !noContentChanges(diff));
 		const labels = reviewLabels(diff);
-		section.acceptButton?.setText(review ? action.text : linked ? "Close linked reviews without deciding…" : labels.keep);
-		section.rejectButton?.setText(labels.restore);
-		if (section.acceptButton) section.acceptButton.title = review ? action.hint : linked
-			? "Close both sides of the possible rename. Drift does not record a rename."
-			: diff.deleted ? `Leave ${path} deleted and close its review. Other files are not changed.` : keepHint(diff);
-		if (section.rejectButton) section.rejectButton.title = diff.deleted ? `Restore the saved original at ${path}. Other files are not changed.` : labels.restore;
+		const action = compact ? listAction(diff) : {text: labels.keep, hint: keepHint(diff)};
+		section.unchangedBadge?.toggle(!compact && noContentChanges(diff));
+		if (section.acceptButton) {
+			section.acceptButton.toggle(!!action.text);
+			section.acceptButton.setText(action.text ?? "");
+			section.acceptButton.title = action.hint;
+		}
+		if (section.rejectButton) {
+			section.rejectButton.toggle(!!labels.restore && !noContentChanges(diff));
+			section.rejectButton.setText(labels.restore ?? "");
+			section.rejectButton.title = restoreHint(diff);
+		}
 	}
 
 	onOpen(): Promise<void> {
@@ -361,7 +359,7 @@ export class DiffView extends ItemView {
 		if (!section?.expanded || (target.closest(".cm-editor") && !section.mergeView?.b.dom.contains(target))) return;
 		const {diff} = section;
 		if (unresolvedRename(diff)) {
-			if (key === "a") { if (section.inline) section.inline.decide(); else diff.onKeepGroup?.(); }
+			if (key === "a") { if (section.inline) section.inline.decide(); else this.acceptFile(path); }
 			return;
 		}
 		if (key === "r") { this.confirmFile(path); return; }
@@ -373,7 +371,7 @@ export class DiffView extends ItemView {
 	private acceptFile(path: string, saveResult = false): void {
 		const diff = this.sections.get(path)?.diff;
 		if (!diff) return;
-		if (unresolvedRename(diff)) { diff.onKeepGroup?.(); return; }
+		if (unresolvedRename(diff)) { if (reviewLabels(diff).keep) answer(diff.onKeepRename?.()); return; }
 		if (saveResult || (diff.deleted && (hasDraft(diff) || diff.conflicted)) || (diff.missing && !diff.deleted) || diff.savedDrafts?.length ||
 			(diff.renameUndo && hasDraft({...diff, draftContent: diff.newContent}))) {
 			this.confirmFile(path, "accept", saveResult);
@@ -385,7 +383,7 @@ export class DiffView extends ItemView {
 		if (!diff || unresolvedRename(diff) || noContentChanges(diff)) return;
 		const restore = operation === "restore";
 		const labels = reviewLabels(diff);
-		const action = restore ? labels.restore : saveResult ? "Restore result" : labels.keep;
+		const action = (restore ? labels.restore : saveResult ? "Restore result" : labels.keep)!;
 		const decision = reviewDecision(diff);
 		const destination = restore && diff.originalPath ? path + " → " + diff.originalPath : path;
 		const message = restore ? "This changes the file and discards any drafts."
@@ -422,7 +420,7 @@ export class DiffView extends ItemView {
 			diff, extra, move: section.inline,
 			open: !single && this.app.vault.getAbstractFileByPath(path) instanceof TFile ? () => { void this.openReviewedFile(path, section); } : undefined,
 			expand: section.expanded && this.mode !== "Overview" ? undefined : expand,
-			restore: single ? undefined : () => this.confirmFile(path),
+			restore: section.expanded && this.mode !== "Overview" ? undefined : () => this.confirmFile(path),
 			folder: this.mode === "Continuous" ? this.folderToKeep(path) : undefined,
 		});
 	}
@@ -437,6 +435,9 @@ export class DiffView extends ItemView {
 		const counts = summarizeReviews(entries.map(([, section]) => section.diff));
 		showBulkMenu(button, {
 			scope, restorable: counts.restore,
+			renames: entries.filter(([, {diff}]) => batchRenameSource(diff) && diff.renameCandidates?.length).map(([path]) => path),
+			questions: entries.filter(([, {diff}]) => batchRenameSource(diff)).map(([path]) => path),
+			answerRenames: (paths, action) => this.batchRename?.(paths, action),
 			canExport: [...this.sections.values()].some(({diff}) => !unresolvedRename(diff) &&
 				(diff.oldContent !== diff.draftContent || !!diff.deleted || !!diff.originalPath || !!diff.created)),
 			restore: () => this.confirmRestoreAll(entries, scope),
@@ -568,7 +569,7 @@ export class DiffView extends ItemView {
 			header.classList.toggle("drift-has-move", candidate);
 			if (candidate) {
 				filename.createEl("strong", {text: path.split("/").pop()});
-				filename.createSpan({cls: "drift-move-badge", text: "Possible rename"});
+				filename.createSpan({cls: "drift-move-badge", text: "Renamed?"});
 			} else if (section.diff.originalPath) {
 				renamePaths(filename, section.diff.originalPath, path);
 			} else renderFilename(filename, path);
@@ -601,7 +602,13 @@ export class DiffView extends ItemView {
 				if (!section.expanded && listAction(section.diff).review) left.click();
 				else this.acceptFile(path);
 			});
-			rejectBtn.addEventListener("click", (e) => { e.stopPropagation(); this.confirmFile(path); });
+			rejectBtn.addEventListener("click", (e) => {
+				e.stopPropagation();
+				const {diff} = section;
+				if (!unresolvedRename(diff)) this.confirmFile(path);
+				else if (diff.missing || diff.deleted) diff.onKeepSeparate?.();
+				else diff.onSeparateRenameTarget?.();
+			});
 
 			const key = this.layoutKey(path, section.diff);
 			if (candidate && section.inline && section.suggestions && section.mergeContainer && section.layoutKey === key) {
@@ -737,8 +744,6 @@ export class DiffView extends ItemView {
 					if (section.checkbox) section.checkbox.checked = selectAll;
 				}
 				this.updateBulkCounts();
-			}, this.batchRename && {
-				confirm: () => this.openRenameBatch("confirm"), separate: () => this.openRenameBatch("separate"),
 			}, () => new ReviewFolderPicker(this.app, [...this.sections.keys()], paths => {
 				this.selectionAnchor = undefined;
 				for (const [path, section] of this.sections) {
@@ -1008,14 +1013,8 @@ export class DiffView extends ItemView {
 		} else this.reviewNavigation?.open([...this.sections.keys()].indexOf(path));
 	}
 
-	private openRenameBatch(action: BatchRenameAction): void {
-		const paths = [...this.sections].filter(([, section]) => section.selected && batchRenameSource(section.diff)).map(([path]) => path);
-		if (paths.length) this.batchRename?.(paths, action);
-	}
-
 	private updateBulkCounts(): void {
 		if (!this.toolbar) return;
-		this.toolbar?.setRenameCount([...this.sections.values()].filter(section => section.selected && batchRenameSource(section.diff)).length);
 		const selected = [...this.sections.values()].filter(section => section.selected).length;
 		this.toolbar?.setCounts(summarizeReviews(this.bulkEntries().map(([, section]) => section.diff)), selected, this.sections.size);
 	}
@@ -1041,9 +1040,7 @@ export class DiffView extends ItemView {
 		});
 		if (!eligible.length || !this.keepHost) return;
 		const host = this.keepHost();
-		const groups = planKeep(host, eligible).filter(group => group.files.length === 1 &&
-			group.reviews.every(({path, review}) => this.sections.get(path)?.diff === review));
-		const closed = await applyKeep(host, groups);
+		const closed = await applyKeep(host, eligible.filter(path => host.reviews.get(path) === this.sections.get(path)?.diff));
 		if (closed < eligible.length) new Notice(`Kept ${closed} of ${eligible.length} files. The others changed. They stay in the list.`);
 	}
 

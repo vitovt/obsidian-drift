@@ -21,7 +21,7 @@ export function renamePath(container: HTMLElement, label: string, path: string, 
 	item.createSpan({text: label, cls: "drift-path-label"});
 	renderFilename(item, path, from);
 	if (!copy) return;
-	const button = item.createEl("button", {cls: "clickable-icon", attr: {"aria-label": `Copy ${label.toLowerCase()} path`}});
+	const button = item.createEl("button", {cls: "clickable-icon"});
 	setIcon(button, "copy");
 	setTooltip(button, `Copy path: ${path}`);
 	button.addEventListener("click", () => {
@@ -31,6 +31,6 @@ export function renamePath(container: HTMLElement, label: string, path: string, 
 
 export function renamePaths(container: HTMLElement, from: string, to: string, copy = false): void {
 	const row = container.createDiv({cls: "diff-rename-paths"});
-	renamePath(row, "From", from, copy, to);
-	renamePath(row, "To", to, copy, from);
+	renamePath(row, "Old name", from, copy, to);
+	renamePath(row, "New name", to, copy, from);
 }

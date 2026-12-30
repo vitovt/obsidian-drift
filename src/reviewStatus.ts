@@ -48,6 +48,6 @@ export function renderStatus(parent: HTMLElement, diff: PendingDiff, lineCounts:
 
 /** The main button of a file in a list. Files that need a decision never close from the list. */
 export function listAction(diff: PendingDiff): {text: string; hint: string; review: boolean} {
-	return readyToKeep(diff) ? {text: reviewLabels(diff).keep, hint: keepHint(diff), review: false}
+	return readyToKeep(diff) ? {text: reviewLabels(diff).keep!, hint: keepHint(diff), review: false}
 		: {text: "Review", hint: "Open the comparison. This file needs your decision.", review: true};
 }
