@@ -19,7 +19,7 @@ export class DiffToolbar extends Component {
 	private renameActions?: HTMLElement;
 	private renameButton?: HTMLButtonElement;
 	private separateButton?: HTMLButtonElement;
-	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean) => void,
+	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean, button: HTMLElement) => void,
 		reviewRemaining: () => void, closeUnchanged: () => void, accept: () => void, reject: () => void, exportDiff: () => void, toggleSelection: () => void,
 		batch: {confirm: () => void; separate: () => void} | undefined,
 		selectFolder: () => void, keepAsIs: () => void) {
@@ -33,7 +33,7 @@ export class DiffToolbar extends Component {
 			const button = navigation.createEl("button", {cls: "clickable-icon", attr: {"aria-label": label}});
 			setIcon(button, icon);
 			setTooltip(button, label);
-			this.registerDomEvent(button, "click", () => expand(expanded));
+			this.registerDomEvent(button, "click", () => expand(expanded, button));
 		}
 		this.selectionButton = navigation.createEl("button", {cls: "clickable-icon diff-view-toggle-selection", attr: {"aria-label": "Select all files", "aria-pressed": "false"}});
 		setIcon(this.selectionButton, "list-checks");

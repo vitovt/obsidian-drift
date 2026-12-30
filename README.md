@@ -223,7 +223,7 @@ If **Advanced comparison…** finds incompatible histories, the same action appe
 
 Open a file from **Overview** or select **Review** in the top bar to work on a single file with the file actions, pane labels, Undo and Redo pinned above the diff. Select **Overview** or **Continuous** to return to that list. Reopening the same comparison restores your scroll position. **Skip** leaves the review pending and wraps at the end. **Previous file** and **Next file** move without accepting changes. Resolving a file advances to the next pending review.
 
-**Continuous** shows the original expandable list with the existing bulk actions, export, and sticky headers. Switching views preserves drafts and session undo history.
+**Continuous** shows the original expandable list with the existing bulk actions, export, and sticky headers. Switching views preserves drafts and session undo history. With more than 20 pending reviews, files start collapsed so that the list opens quickly. Files you expand stay expanded when you switch views. **Expand all files** then asks for confirmation, because many open comparisons can be slow and use a lot of memory. Collapsing a file frees its editors; drafts and undo history stay, but unchanged blocks that you opened fold again.
 
 **Overview** groups pending files by their immediate folder. Filter by path or change type. The line counts compare Original and Result and are omitted for comparisons over 128 Ki characters. A possible rename shows its similarity score instead. Select a filename or **Review** to step through the matching files. Returning to **Overview** retains your search, filter, selection, collapsed folders and scroll position.
 

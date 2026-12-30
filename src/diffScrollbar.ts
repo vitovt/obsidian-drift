@@ -16,6 +16,8 @@ export class DiffScrollbar extends Component {
 			"aria-label": "Scroll both diff panes horizontally", "tabindex": "0",
 		}});
 		this.track = this.dom.createDiv({cls: "diff-view-horizontal-track"});
+		// Show it only after measuring. Hiding it later would shorten the list and move an aligned header.
+		this.dom.hide();
 		const win = this.dom.win;
 		this.registerDomEvent(this.dom, "scroll", () => {
 			sync(this.dom, [merge.a.scrollDOM, merge.b.scrollDOM], isEnabled());

@@ -1156,9 +1156,14 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	border: 1px solid currentColor;
 }
 
-.drift-modes button[aria-busy="true"] {
+.drift-modes button[aria-busy="true"],
+.diff-view-toolbar-navigation button[aria-busy="true"] {
 	position: relative;
 	cursor: progress;
+}
+
+.diff-view-toolbar-navigation button[aria-busy="true"] > svg {
+	visibility: hidden;
 }
 
 .drift-loading {

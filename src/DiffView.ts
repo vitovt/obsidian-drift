@@ -22,7 +22,7 @@ import type {RequestKeep} from "./keepAsIsModal";
 import {reviewKey} from "./reviewKeys";
 import {ReviewNavigation} from "./reviewNavigation";
 import {Overview} from "./overview";
-import {initialMode, reviewBar, reviewDisplay, type ViewMode} from "./viewModes";
+import {initialMode, reviewBar, reviewDisplay, whileLoading, type ViewMode} from "./viewModes";
 import {alignSection, rememberPosition, visibleIndex} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
 import {ReviewControls} from "./reviewControls";
@@ -69,6 +69,9 @@ function lineDiff(a: string, b: string): readonly Change[] {
 	return changes;
 }
 
+/** Each comparison needs two editors, so longer lists start collapsed. */
+const LARGE_REVIEW = 20;
+
 export const DIFF_VIEW_TYPE = "external-diff-view";
 
 export interface PendingDiff extends ReviewSnapshot {
@@ -101,6 +104,8 @@ interface FileSection {
 	checkbox?: HTMLInputElement;
 	diff: PendingDiff;
 	expanded: boolean;
+	/** Continuous has already chosen whether this file starts collapsed. */
+	placed?: boolean;
 	displaysDeletion?: boolean;
 	mergeView: MergeView | null;
 	mergeContainer: HTMLElement | null;
@@ -234,7 +239,7 @@ export class DiffView extends ItemView {
 		const restore = rememberPosition(this.scrollArea, this.sections);
 		const previous = this.sections.get(path);
 		if (previous) this.destroyMergeView(previous);
-		this.sections.set(path, {diff, selected: previous?.selected, expanded: previous?.expanded ?? true, unchanged: previous?.unchanged, mergeView: null, mergeContainer: null});
+		this.sections.set(path, {diff, selected: previous?.selected, expanded: previous?.expanded ?? true, placed: previous?.placed, unchanged: previous?.unchanged, mergeView: null, mergeContainer: null});
 		this.render(restore);
 	}
 
@@ -267,7 +272,7 @@ export class DiffView extends ItemView {
 			const previous = prior?.section;
 			if (prior && prior.path !== path) moved.set(prior.path, path);
 			old.delete(diff);
-			this.sections.set(path, previous ?? {diff, selected: oldByPath.get(path)?.selected, expanded: oldByPath.get(path)?.expanded ?? true, unchanged: oldByPath.get(path)?.unchanged, mergeView: null, mergeContainer: null});
+			this.sections.set(path, previous ?? {diff, selected: oldByPath.get(path)?.selected, expanded: oldByPath.get(path)?.expanded ?? true, placed: oldByPath.get(path)?.placed, unchanged: oldByPath.get(path)?.unchanged, mergeView: null, mergeContainer: null});
 		}
 		for (const {section} of old.values()) this.destroyMergeView(section);
 		if (this.activePath) this.activePath = moved.get(this.activePath) ?? this.activePath;
@@ -463,9 +468,14 @@ export class DiffView extends ItemView {
 		if (focusedMode) {
 			if (!this.activePath || !paths.includes(this.activePath)) this.activePath = paths[0];
 		} else this.renderToolbar(container);
+		if (!focusedMode) for (const section of this.sections.values()) {
+			if (!section.placed && this.sections.size > LARGE_REVIEW) section.expanded = false;
+			section.placed = true;
+		}
 		const frame = container.createDiv({cls: "drift-scroll-frame"});
 		const scrollArea = frame.createDiv({cls: "diff-view-scroll"});
 		const counts = folderCounts(this.sections.keys());
+		scrollArea.hide(); // One layout after all editors exist instead of one for each.
 
 		for (const [path, section] of this.sections) {
 			if (focusedMode && path !== this.activePath) {
@@ -516,7 +526,7 @@ export class DiffView extends ItemView {
 			left.addEventListener("click", () => {
 				if (focusedMode || !left.doc.getSelection()?.isCollapsed) return;
 				const pinned = block.getBoundingClientRect().top < scrollArea.getBoundingClientRect().top;
-				this.setExpanded(path, section, !section.expanded);
+				this.fold(path, section, !section.expanded);
 				if (section.expanded || pinned) alignSection(scrollArea, block);
 			});
 			section.unchangedBadge = header.createSpan({text: "No changes", cls: "diff-view-unchanged-badge"});
@@ -565,10 +575,10 @@ export class DiffView extends ItemView {
 				section.mergeContainer = block.createDiv({cls: "diff-view-merge cm-s-obsidian mod-cm6"});
 			}
 			if (candidate) {
-				const inline: InlineMove = new InlineMove(section.diff, section.suggestions, actions, move => {
+				const inline: InlineMove = new InlineMove(section.diff, section.suggestions, actions, () => {
 					this.destroyMergeView(section);
 					section.mergeContainer?.empty();
-					if (move && move.content !== section.diff.oldContent) this.createMergeView(path, section);
+					this.showMove(path, section);
 					this.reviewNavigation?.refresh();
 				}, () => section.inline === inline && !!section.header?.isConnected && this.sections.get(path) === section);
 				section.inline = inline;
@@ -584,6 +594,7 @@ export class DiffView extends ItemView {
 			}
 			this.setExpanded(path, section, focusedMode || section.expanded);
 		}
+		scrollArea.show();
 		this.updateBulkCounts();
 		const active = this.activePath;
 		const displayed = focusedMode && active ? new Map([[active, this.sections.get(active)!]]) : this.sections;
@@ -663,11 +674,13 @@ export class DiffView extends ItemView {
 
 	private renderToolbar(container: HTMLElement): void {
 		this.toolbar = this.addChild(new DiffToolbar(container, this.sections.size > 1,
-			value => {
-				const area = this.scrollArea;
-				const restorePosition = rememberPosition(area, this.sections);
-				for (const [path, section] of this.sections) this.setExpanded(path, section, value);
-				if (area) restorePosition?.(area);
+			(value, button) => {
+				if (!value || this.sections.size <= LARGE_REVIEW) { this.foldAll(value); return; }
+				const count = [...this.sections.values()].filter(section => !section.expanded).length;
+				if (!count) return;
+				new ConfirmActionModal(this.app, `Expand ${count} ${count === 1 ? "comparison" : "comparisons"}?`,
+					"This can be slow and use a lot of memory. You can also expand files one at a time.",
+					"Continue", () => whileLoading(button, () => this.foldAll(true))).open();
 			}, () => {
 				const paths = this.bulkEntries().filter(([, section]) => !readyToKeep(section.diff)).map(([path]) => path);
 				if (paths[0]) { this.queue = paths; this.focusFile(paths[0]); }
@@ -710,6 +723,23 @@ export class DiffView extends ItemView {
 		this.omissionStatus?.toggle(!!matching);
 	}
 
+	private foldAll(expanded: boolean): void {
+		const area = this.scrollArea;
+		const restore = rememberPosition(area, this.sections);
+		// Each editor measures itself when created. Hide the list to avoid a full layout for every file.
+		area?.hide();
+		try { for (const [path, section] of this.sections) this.fold(path, section, expanded); }
+		finally { area?.show(); }
+		if (area) restore?.(area);
+	}
+
+	/** Free the editors of a file the reader collapses. The draft and its undo history stay in the review.
+	 * Do not call this from an editor update: it would destroy the editor during its own transaction. */
+	private fold(path: string, section: FileSection, expanded: boolean): void {
+		this.setExpanded(path, section, expanded);
+		if (!expanded && section.mergeView) this.destroyMergeView(section);
+	}
+
 	private setExpanded(path: string, section: FileSection, expanded: boolean): void {
 		section.expanded = expanded;
 		this.updateFileActions(path, section);
@@ -718,11 +748,18 @@ export class DiffView extends ItemView {
 		section.chevron?.classList.toggle("is-expanded", expanded);
 		section.mergeContainer?.toggle(expanded);
 		if (!expanded) return;
-		if (section.inline) section.inline.start();
-		else if (!section.mergeView) this.createMergeView(path, section);
+		if (section.inline) {
+			section.inline.start();
+			if (!section.mergeView) this.showMove(path, section);
+		} else if (!section.mergeView) this.createMergeView(path, section);
 		section.mergeView?.a.requestMeasure();
 		section.mergeView?.b.requestMeasure();
 		section.scrollbar?.refresh();
+	}
+
+	private showMove(path: string, section: FileSection): void {
+		const move = section.inline?.preview;
+		if (move && section.expanded && move.content !== section.diff.oldContent) this.createMergeView(path, section);
 	}
 
 	private destroyMergeView(section: FileSection): void {
