@@ -3,7 +3,7 @@ import type {PendingDiff} from "./DiffView";
 import {moreButton} from "./compactReview";
 import {unresolvedRename} from "./reviewDraft";
 import {bulkHints, compareLabel, count, readyToKeep} from "./reviewActions";
-import {planKeep} from "./keepAsIs";
+import {keepPlanner} from "./keepAsIs";
 import {keepFolderLabel, keepHintFor, keepManyLabel, keepScopes, keepTree, type KeepScope} from "./keepModal";
 import {folderAndSubfolders, parentFolder} from "./reviewFolders";
 import {compareFile, compareHint, listAction, renderStatus, reviewStatuses, reviewStatusNames} from "./reviewStatus";
@@ -92,7 +92,7 @@ export class Overview {
 		const search = tools.createEl("input", {type: "search", placeholder: "Find a file or folder", attr: {"aria-label": "Find"}});
 		search.value = this.query;
 		const filter = tools.createEl("select", {attr: {"aria-label": "Status"}});
-		const reviews = new Map([...sections].map(([path, {diff}]) => [path, diff]));
+		const plan = keepPlanner(new Map([...sections].map(([path, {diff}]) => [path, diff])));
 		const entries = [...sections].sort(([a], [b]) => parentFolder(a).localeCompare(parentFolder(b)) || a.localeCompare(b));
 		for (const [, row] of entries) this.versions.set(row.diff, this.version(row.diff));
 		const tags = new Map(entries.map(([path, row]) => [path, kinds(row.diff)]));
@@ -148,7 +148,7 @@ export class Overview {
 			const blocked = !!hidden && !selected.length;
 			const range = selected.length ? keepScopes.selected : everything ? keepScopes.all : keepScopes.shown;
 			const chosenPaths = scope.map(([path]) => path);
-			const label = keepManyLabel(planKeep(reviews, chosenPaths), range);
+			const label = keepManyLabel(plan(chosenPaths), range);
 			const others = scope.filter(([, row]) => !readyToKeep(row.diff)).map(([path]) => path);
 			if (!blocked && label) {
 				const keep = bulk.createEl("button", {cls: "diff-view-btn mod-cta drift-keep-ready", text: label});
@@ -187,7 +187,7 @@ export class Overview {
 					draw();
 				});
 				const own = files.map(([path]) => path);
-				const keepText = keepFolderLabel(planKeep(reviews, own), !everything);
+				const keepText = keepFolderLabel(plan(own), !everything);
 				if (keepText) {
 					const keep = head.createEl("button", {cls: "diff-view-btn drift-folder-keep", text: keepText});
 					keep.title = keepHintFor(keepText);

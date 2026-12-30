@@ -43,6 +43,11 @@ function obstacle(review: PendingDiff): string | undefined {
 }
 
 export function planKeep(reviews: ReadonlyMap<string, PendingDiff>, paths: Iterable<string>): KeepPlan {
+	return keepPlanner(reviews)(paths);
+}
+
+/** Read the matches once, then plan many folders of the same list. */
+export function keepPlanner(reviews: ReadonlyMap<string, PendingDiff>): (paths: Iterable<string>) => KeepPlan {
 	const claims = new Map<string, number>();
 	for (const review of reviews.values()) {
 		for (const {path} of review.renameCandidates ?? []) claims.set(path, (claims.get(path) ?? 0) + 1);
@@ -56,23 +61,25 @@ export function planKeep(reviews: ReadonlyMap<string, PendingDiff>, paths: Itera
 		if ((path !== from && path !== to) || claims.get(to) !== 1 || target?.missing || target?.deleted || target?.renameCandidates?.length) return;
 		return {from, to, score, listed: !!target};
 	};
-	const plan: KeepPlan = {files: [], renames: [], unclear: [], stay: []};
-	const paired = new Set<string>();
-	for (const path of new Set(paths)) {
-		const review = reviews.get(path);
-		if (!review) continue;
-		const reason = obstacle(review);
-		if (reason) { plan.stay.push({path, reason}); continue; }
-		if (!unresolvedRename(review)) { plan.files.push(path); continue; }
-		const rename = match(path, review);
-		if (!rename) { plan.unclear.push(path); continue; }
-		const other = path === rename.from ? rename.to : rename.from;
-		const partner = reviews.get(other);
-		const blocked = partner && obstacle(partner);
-		if (blocked) plan.stay.push({path, reason: `it belongs to ${other}, and ${blocked}`});
-		else if (!paired.has(rename.from)) { paired.add(rename.from); plan.renames.push(rename); }
-	}
-	return plan;
+	return paths => {
+		const plan: KeepPlan = {files: [], renames: [], unclear: [], stay: []};
+		const paired = new Set<string>();
+		for (const path of new Set(paths)) {
+			const review = reviews.get(path);
+			if (!review) continue;
+			const reason = obstacle(review);
+			if (reason) { plan.stay.push({path, reason}); continue; }
+			if (!unresolvedRename(review)) { plan.files.push(path); continue; }
+			const rename = match(path, review);
+			if (!rename) { plan.unclear.push(path); continue; }
+			const other = path === rename.from ? rename.to : rename.from;
+			const partner = reviews.get(other);
+			const blocked = partner && obstacle(partner);
+			if (blocked) plan.stay.push({path, reason: `it belongs to ${other}, and ${blocked}`});
+			else if (!paired.has(rename.from)) { paired.add(rename.from); plan.renames.push(rename); }
+		}
+		return plan;
+	};
 }
 
 /** The click also does something that the button does not say, so a dialog must show it first. */
