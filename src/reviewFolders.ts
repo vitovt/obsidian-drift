@@ -32,7 +32,7 @@ export function folderAction(container: HTMLElement, path: string, counts: Map<s
 	const button = container.createEl("button", {cls: "clickable-icon diff-keep-folder", attr: {"aria-label": title}});
 	setIcon(button, "folder-check");
 	setTooltip(button, title);
-	button.addEventListener("click", () => keep(folder, scope));
+	button.addEventListener("click", () => keep(folder, folder ? `folder “${folder}” and its subfolders` : "files directly in “Vault root”"));
 	return button;
 }
 

@@ -658,6 +658,17 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	padding-block: 4px;
 }
 
+.diff-keep-list details > p {
+	margin: 0;
+	padding: 2px 12px 6px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.diff-keep-extra small {
+	color: var(--text-muted);
+}
+
 .diff-keep-list details > div {
 	padding: 2px 12px;
 	font-size: var(--font-ui-small);

@@ -705,7 +705,7 @@ export class DiffView extends ItemView {
 				this.updateBulkCounts();
 			}).open(), () => {
 				const entries = this.bulkEntries();
-				this.requestKeep?.(entries.map(([path]) => path), entries.some(([, section]) => section.selected) ? "Selected reviews" : "All pending reviews");
+				this.requestKeep?.(entries.map(([path]) => path), entries.some(([, section]) => section.selected) ? "selected files" : "all files");
 			}));
 		this.updateExportAvailability();
 

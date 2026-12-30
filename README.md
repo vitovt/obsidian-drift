@@ -203,7 +203,7 @@ Resolving the expanded file at the top of the list advances to the next pending 
 
 Select **Keep as is…** to close pending reviews when you trust the current files, paths and deletions. With checkboxes selected, **Keep selected as is…** starts with only those reviews. The confirmation shows which comparisons will be discarded. This does not change note contents, restore deleted files or record a rename association.
 
-Drift handles connected rename suggestions together, including multiple missing notes pointing to the same file. Linked reviews outside the selection require explicit opt-in. Edited and saved drafts, conflicts and missing files needing recovery keep their groups open. A changed or unreadable file also leaves its group open. Other eligible groups can still close.
+Drift handles connected rename suggestions together, including multiple missing notes pointing to the same file. Both sides of a possible rename must close together. If one side is outside the files that you keep, the preview shows the pair under **Can’t close on their own**. Select **Also close linked reviews** to include the other side; this does not confirm the rename. Edited and saved drafts, conflicts and missing files needing recovery keep their groups open. A changed or unreadable file also leaves its group open. Other eligible groups can still close.
 
 ### Accept a folder
 

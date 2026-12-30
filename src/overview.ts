@@ -173,7 +173,7 @@ export class Overview {
 			const keep = bulk.createEl("button", {cls: "diff-keep-as-is", text: `Keep ${label} as is (${scope.length})…`});
 			keep.title = "Preview which reviews and linked files will close without changing files on disk.";
 			keep.disabled = !scope.length || blocked;
-			keep.addEventListener("click", () => actions.keep(scope.map(([path]) => path), selected.length ? "Selected matches" : "All matching reviews"));
+			keep.addEventListener("click", () => actions.keep(scope.map(([path]) => path), selected.length ? "selected files" : everything ? "all files" : "matching files"));
 			if (hidden || selected.length) {
 				const clear = bulk.createEl("button", {text: "Clear selection"});
 				clear.title = "Deselect all files, including hidden selections.";
@@ -204,7 +204,7 @@ export class Overview {
 				});
 				const folderKeep = head.createEl("button", {cls: "diff-view-btn", text: `Keep folder (${files.length})…`});
 				folderKeep.title = "Preview the files and linked reviews in this folder before closing them.";
-				folderKeep.addEventListener("click", () => actions.keep(files.map(([path]) => path), `Matching files directly in ${label}`));
+				folderKeep.addEventListener("click", () => actions.keep(files.map(([path]) => path), `${everything ? "files" : "matching files"} directly in “${label}”`));
 				if (folded) continue;
 				for (const [path, row] of files) {
 					const item = group.createDiv({cls: "drift-overview-row"});

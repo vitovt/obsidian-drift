@@ -33,9 +33,14 @@ describe("Keep as is", () => {
     await $(".diff-view-select").click();
     await $(".diff-keep-as-is").click();
     expect(await $(".diff-keep-confirm").isEnabled()).toBe(false);
-    expect(await $(".diff-keep-modal").getText()).toContain("target.md");
+    const text = await $(".diff-keep-modal").getText();
+    expect(text).toContain("Can’t close on its own (1)");
+    expect(text).toContain("old/source.md (deleted) → possibly target.md");
+    expect(text).toContain("Also close 1 linked review in other folders");
+    expect(text).toContain("0 of 1 review can close. Select the option below");
+    await browser.saveScreenshot("/tmp/drift-keep-dialog.png");
     await $(".diff-keep-extra input").click();
-    expect(await $(".diff-keep-confirm").getText()).toContain("(2)");
+    expect(await $(".diff-keep-confirm").getText()).toBe("Close 2 reviews");
     await $(".diff-keep-confirm").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await ObsidianApp.readFileFromVault("target.md")).toBe("current");
@@ -53,7 +58,7 @@ describe("Keep as is", () => {
     await $('[aria-label="Collapse all files"]').click();
     await $(".drift-more").click();
     await $(".menu-item-title*=Keep linked reviews").click();
-    expect(await $(".diff-keep-confirm").getText()).toContain("(2)");
+    expect(await $(".diff-keep-confirm").getText()).toBe("Close 2 reviews");
     await $(".diff-keep-modal").$("button=Cancel").click();
     await $(".diff-view-section-left").click();
     await $("button=Review options…").click();
@@ -70,7 +75,7 @@ describe("Keep as is", () => {
     })).toBe(true);
     await browser.saveScreenshot("/tmp/drift-rename-footer.png");
     await $(".diff-rename-options .diff-keep-group").click();
-    expect(await $(".diff-keep-confirm").getText()).toContain("(2)");
+    expect(await $(".diff-keep-confirm").getText()).toBe("Close 2 reviews");
     await $(".diff-keep-confirm").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await $(".drift-compact-name strong").getText()).toBe("draft.md");
@@ -102,7 +107,7 @@ describe("Folder acceptance", () => {
     await $(".diff-keep-modal").$("button=Cancel").click();
     const folders = await $$(".diff-keep-folder");
     await browser.execute(el => (el as unknown as HTMLButtonElement).click(), folders[3]!);
-    expect(await $(".diff-keep-confirm").getText()).toContain("(1)");
+    expect(await $(".diff-keep-confirm").getText()).toBe("Close 1 review");
     await $(".diff-keep-modal").$("button=Cancel").click();
     await $(".drift-more").click();
     await $(".menu-item-title*=Keep folder").click();

@@ -763,7 +763,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			onKeepDeletion: () => this.operations.keepDeletion(diff.path!, diff),
 			onKeepGroup: target => {
 				if (this.pendingDiffs.get(diff.path!) !== diff) return;
-				this.keepAsIs(target ? [diff.path!, target] : [diff.path!], "Linked reviews", true);
+				this.keepAsIs(target ? [diff.path!, target] : [diff.path!], "linked reviews", true);
 			},
 			onShowReview: target => this.getExistingDiffView()?.showReview(target),
 			onFindRename: target => new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher, target).open(),
