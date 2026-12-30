@@ -42,12 +42,6 @@ export class ReviewNavigation extends Component {
 		this.previousFile = button("Previous file", "chevron-left", () => this.move(-1));
 		this.fileCount = bar.createSpan({cls: "drift-counter"});
 		this.nextFile = button("Next file", "chevron-right", () => this.move(1));
-		{
-			const skip = bar.createEl("button", {cls: "diff-view-btn", text: "Skip"});
-			skip.title = "Leave this review open and go to the next file.";
-			skip.disabled = (focus?.count ?? sections.size) < 2;
-			this.registerDomEvent(skip, "click", () => this.skip());
-		}
 		this.previousChange = button("Previous change", "arrow-up", () => this.jump(-1));
 		this.previousChange.addClass("drift-first-change");
 		this.changeCount = bar.createSpan({cls: "drift-counter"});
@@ -76,12 +70,6 @@ export class ReviewNavigation extends Component {
 
 	currentPath(): string | undefined {
 		return [...this.sections.keys()][this.state().file];
-	}
-
-	skip(): void {
-		if (this.focus) {
-			if (this.focus.count > 1) this.focus.go((this.focus.index + 1) % this.focus.count);
-		} else if (this.sections.size > 1) this.open((this.state().file + 1) % this.sections.size);
 	}
 
 	move(step: number): void {

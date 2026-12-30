@@ -3,7 +3,6 @@ export const reviewKeys = {
 	k: "Previous file",
 	n: "Next change",
 	p: "Previous change",
-	s: "Skip file",
 	a: "Keep current",
 	r: "Confirm restore",
 	"ctrl/cmd+enter": "Save edited result",

@@ -348,7 +348,6 @@ export class DiffView extends ItemView {
 				case "k": navigation.move(-1); break;
 				case "n": navigation.jump(1); break;
 				case "p": navigation.jump(-1); break;
-				case "s": navigation.skip(); break;
 				case "escape": this.switchMode(this.reviewParent); break;
 				default: this.keyboardDecision(navigation, key, event.target as HTMLElement);
 			}

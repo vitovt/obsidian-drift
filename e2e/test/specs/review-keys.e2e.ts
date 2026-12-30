@@ -1,7 +1,7 @@
 import ObsidianApp from "../pageobjects/ObsidianApp";
 
 describe("Review shortcuts", () => {
-  it("navigates files, skips and returns without acting on filter text", async () => {
+  it("navigates files and returns without acting on filter text", async () => {
     await browser.execute(async () => {
       // @ts-expect-error Obsidian global
       const plugin = app.plugins.plugins.drift;
@@ -19,7 +19,7 @@ describe("Review shortcuts", () => {
     expect(await search.getValue()).toBe("jknpsar");
     await $("button=Clear filters").click();
     await $(".drift-overview-row .drift-name").click();
-    for (const [key, file] of [["j", "two.md"], ["k", "one.md"], ["s", "two.md"], ["s", "one.md"]]) {
+    for (const [key, file] of [["j", "two.md"], ["k", "one.md"], ["s", "one.md"]]) {
       await browser.keys(key);
       expect(await $(".diff-view-filepath").getText()).toBe(file);
     }

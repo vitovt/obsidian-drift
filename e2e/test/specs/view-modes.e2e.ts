@@ -20,7 +20,7 @@ async function seed(paths: string[]) {
 }
 
 describe("Review modes", () => {
-  it("shows one editor, skips, advances and preserves draft history across modes", async () => {
+  it("shows one editor, moves, advances and preserves draft history across modes", async () => {
     await seed(["first.md", "second.md", "third.md"]);
     expect(await $(".drift-modes [aria-pressed=true]").getText()).toBe("Continuous");
     await browser.saveScreenshot("/tmp/drift-continuous-stage3.png");
@@ -53,7 +53,7 @@ describe("Review modes", () => {
     await $("button=Overview").click();
     await $('.drift-modes [aria-label="Review"]').click();
     await browser.waitUntil(async () => browser.execute(() => document.querySelector(".diff-view-scroll")!.scrollTop > 100));
-    await $("button=Skip").click();
+    await $('[aria-label="Next file"]').click();
     expect(await $(".diff-view-filepath").getText()).toBe("second.md");
     await $(".diff-view-btn-accept").click();
     await browser.waitUntil(async () => (await $(".diff-view-filepath").getText()) === "third.md");
@@ -113,7 +113,7 @@ describe("Review modes", () => {
     await $(".drift-overview-row .drift-name").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await $(".diff-view-filepath").getText()).toBe("Work/a.md");
-    await $("button=Skip").click();
+    await $('[aria-label="Next file"]').click();
     expect(await $(".diff-view-filepath").getText()).toBe("Work/b.md");
     await $("button=Overview").click();
     expect(await $('[aria-label="Filter reviews"]').getValue()).toBe("work/");
