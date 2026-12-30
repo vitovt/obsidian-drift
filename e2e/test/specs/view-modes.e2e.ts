@@ -29,6 +29,13 @@ describe("Review modes", () => {
     await ObsidianApp.waitForDiffSectionCount(1);
     expect((await $$(".cm-mergeView")).length).toBe(1);
     expect(await $(".diff-view-section-header .diff-view-review-labels").isDisplayed()).toBe(true);
+    const openTabs = () => browser.execute(() =>
+      // @ts-expect-error Obsidian global
+      app.workspace.getLeavesOfType("markdown").filter((leaf: any) => leaf.view.file?.path === "first.md").length);
+    const tabs = await openTabs();
+    await $(".diff-view-btn-open").click();
+    await browser.waitUntil(async () => (await openTabs()) === tabs + 1);
+    await ObsidianApp.focusDiffTab();
     await browser.execute(() => {
       // @ts-expect-error Obsidian global
       const editor = app.workspace.getLeavesOfType("external-diff-view")[0].view.sections.get("first.md").mergeView.b;

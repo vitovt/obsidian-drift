@@ -1110,6 +1110,11 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	display: none;
 }
 
+/* Review shows one file, so it has room for the button that Continuous keeps in the menu. */
+.drift-focused .diff-view-section-header .diff-view-actions > .diff-view-btn-open {
+	display: inline-flex;
+}
+
 .diff-view-section-header.is-expanded .diff-view-actions {
 	margin-inline-start: auto;
 }
