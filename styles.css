@@ -1179,3 +1179,9 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	padding: 8px 0;
 	border-top: 2px solid var(--background-modifier-border);
 }
+
+/* The current file of the list. "File 3 of 7", Previous and Next use this file. */
+.diff-view-section.is-current > .diff-view-section-header {
+	box-shadow: inset 4px 0 0 var(--interactive-accent);
+	background-image: linear-gradient(var(--background-modifier-active-hover), var(--background-modifier-active-hover));
+}

@@ -16,7 +16,8 @@ export class ChangeScrollbar extends Component {
 	private dirty = true;
 	private correction?: number;
 
-	constructor(private area: HTMLElement, private sections: Map<string, Section>, refresh: () => void) {
+	constructor(private area: HTMLElement, private sections: Map<string, Section>, refresh: () => void,
+		private select: (mark: ChangeMark) => void) {
 		super();
 		const track = this.track = area.parentElement!.createDiv({cls: "drift-change-track", attr: {
 			role: "scrollbar", tabindex: "0", "aria-label": "Map of changes", "aria-orientation": "vertical",
@@ -90,20 +91,28 @@ export class ChangeScrollbar extends Component {
 		});
 	}
 
-	// Offscreen editors have estimated line heights until CodeMirror measures
-	// them in the viewport. Follow that measurement, stopping on user input.
 	private jumpTo(mark: ChangeMark): void {
 		const {section, index} = mark;
 		const merge = section.mergeView;
 		const chunk = merge?.chunks[index];
-		let frames = 5;
-		const align = () => {
-			this.correction = undefined;
-			if (!merge || merge !== section.mergeView || merge.chunks[index] !== chunk || !section.expanded) return;
+		this.settle(() => {
+			if (!merge || merge !== section.mergeView || merge.chunks[index] !== chunk || !section.expanded) return false;
 			revealChange(this.area, section, index);
-			if (--frames) this.correction = this.area.win.requestAnimationFrame(align);
+			return true;
+		});
+		this.select(mark);
+	}
+
+	// Offscreen editors have estimated line heights until CodeMirror measures
+	// them in the viewport. Follow that measurement, stopping on user input.
+	settle(align: () => boolean): void {
+		if (this.correction !== undefined) this.area.win.cancelAnimationFrame(this.correction);
+		let frames = 5;
+		const step = () => {
+			this.correction = undefined;
+			if (align() && --frames) this.correction = this.area.win.requestAnimationFrame(step);
 		};
-		align();
+		step();
 	}
 
 	invalidate(): void { this.dirty = true; }

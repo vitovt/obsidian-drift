@@ -85,7 +85,7 @@ describe('Review header actions', () => {
     expect(await ObsidianApp.readFileFromVault('renamed.md')).toBe('First current contents');
   });
 
-  it('aligns an expanded header with the top of the list, including the last short review', async () => {
+  it('aligns an expanded header with the top of the list, and shows the last file without blank space below', async () => {
     await browser.execute(async () => {
       // @ts-expect-error Obsidian global
       const plugin = app.plugins.plugins.drift;
@@ -106,12 +106,16 @@ describe('Review header actions', () => {
       return Math.abs(header.getBoundingClientRect().top - scroll.getBoundingClientRect().top);
     });
     const sections = await $$('.diff-view-section');
-    await sections[10].$('.diff-view-section-left').click();
+    await sections[3].$('.diff-view-section-left').click();
     await browser.waitUntil(async () => (await alignment()) < 2);
     // Closing a review must not jump to another header.
-    await sections[10].$('.diff-view-section-left').click();
+    await sections[3].$('.diff-view-section-left').click();
     await sections[19].$('.diff-view-section-left').click();
-    await browser.waitUntil(async () => (await alignment()) < 2);
+    await browser.waitUntil(async () => browser.execute(() => {
+      const scroll = document.querySelector('.diff-view-scroll')!.getBoundingClientRect();
+      const last = document.querySelector('.diff-view-section:last-child')!;
+      return last.classList.contains('is-current') && Math.abs(last.getBoundingClientRect().bottom - scroll.bottom) < 2;
+    }));
     expect(await sections[19].$('.diff-view-btn-accept').isDisplayed()).toBe(true);
     expect(await sections[19].$('.drift-more').isDisplayed()).toBe(true);
   });

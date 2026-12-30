@@ -7,11 +7,17 @@ export function visibleIndex(area: HTMLElement, sections: ScrollSection[]): numb
 	return sections.findIndex(section => (section.header?.parentElement?.getBoundingClientRect().bottom ?? top) > top + 0.5);
 }
 
-/** Align even a short final section without leaving permanent blank space after the list. */
+export function onScreen(area: HTMLElement, block: HTMLElement): boolean {
+	const view = area.getBoundingClientRect(), box = block.getBoundingClientRect();
+	return box.bottom > view.top + 0.5 && box.top < view.bottom - 0.5;
+}
+
+/** Move a section to the top. A list always fills the screen, so its last files can stay lower.
+ * A single file can have space below it, so that each change can move to the top. */
 export function alignSection(area: HTMLElement, block: HTMLElement, offset = 0): void {
 	const top = area.scrollTop + block.getBoundingClientRect().top - area.getBoundingClientRect().top + offset;
 	area.setCssProps({"--diff-view-scroll-tail": "0px"});
-	const tail = Math.max(0, Math.ceil(top + area.clientHeight - area.scrollHeight));
+	const tail = area.childElementCount > 1 ? 0 : Math.max(0, Math.ceil(top + area.clientHeight - area.scrollHeight));
 	if (tail) area.setCssProps({"--diff-view-scroll-tail": `${tail}px`});
 	area.scrollTop = top;
 }

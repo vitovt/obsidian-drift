@@ -23,7 +23,7 @@ import {reviewKey} from "./reviewKeys";
 import {ReviewNavigation} from "./reviewNavigation";
 import {Overview} from "./overview";
 import {initialMode, reviewBar, reviewDisplay, whileLoading, type ViewMode} from "./viewModes";
-import {alignSection, rememberPosition, visibleIndex} from "./reviewScroll";
+import {alignSection, rememberPosition} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
 import {editableVersion, ReviewControls} from "./reviewControls";
 import {hasDraft, unresolvedRename, renameOnly, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
@@ -476,6 +476,7 @@ export class DiffView extends ItemView {
 	}
 
 	private renderMode(restore?: (area: HTMLElement) => void): void {
+		const chosen = this.reviewNavigation?.chosen;
 		if (this.reviewNavigation) this.removeChild(this.reviewNavigation);
 		if (this.toolbar) this.removeChild(this.toolbar);
 		this.omissionStatus = undefined;
@@ -588,7 +589,8 @@ export class DiffView extends ItemView {
 				if (focusedMode || !left.doc.getSelection()?.isCollapsed) return;
 				const pinned = block.getBoundingClientRect().top < scrollArea.getBoundingClientRect().top;
 				this.fold(path, section, !section.expanded);
-				if (section.expanded || pinned) alignSection(scrollArea, block);
+				if (section.expanded || pinned) this.reviewNavigation?.align(block);
+				if (section.expanded) this.reviewNavigation?.show(path);
 			});
 			section.unchangedBadge = header.createSpan({text: "No difference", cls: "diff-view-unchanged-badge"});
 
@@ -659,7 +661,7 @@ export class DiffView extends ItemView {
 		}, focusedMode && active ? {
 			index: paths.indexOf(active), count: paths.length,
 			go: index => { if (paths[index]) this.focusFile(paths[index]); },
-		} : undefined));
+		} : undefined, focusedMode ? undefined : chosen));
 		if (restore) restore(scrollArea);
 		else if (focusedMode) {
 			const position = this.reviewPosition;
@@ -690,7 +692,7 @@ export class DiffView extends ItemView {
 			const area = this.scrollArea;
 			this.continuousPosition = rememberPosition(area, this.sections);
 			this.collapsed = new Set([...this.sections].filter(([, section]) => !section.expanded).map(([path]) => path));
-			if (area) this.activePath = [...this.sections.keys()][visibleIndex(area, [...this.sections.values()])];
+			this.activePath = this.reviewNavigation?.currentPath();
 		}
 	}
 
@@ -713,10 +715,7 @@ export class DiffView extends ItemView {
 		this.mode = mode;
 		this.queue = undefined;
 		this.render(mode === "Continuous" ? this.continuousPosition : undefined);
-		if (mode === "Continuous" && !this.continuousPosition && this.activePath) {
-			const block = this.sections.get(this.activePath)?.header?.parentElement;
-			if (block && this.scrollArea) alignSection(this.scrollArea, block);
-		}
+		if (mode === "Continuous" && this.activePath) this.reviewNavigation?.show(this.activePath);
 	}
 
 	private focusFile(path: string): void {

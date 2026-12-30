@@ -487,3 +487,7 @@ In the first version, **Keep** for many files did not include files with the que
 | The calculation | 1 file + 7 renames × 2 files = 15 files leave the list. 8 from this folder, 7 from Work |
 | Answers | **Keep 1 file + 7 renames** · **Keep only 1 file** · Cancel |
 | After the click | Kept 1 file + 7 renames. **Undo keep** |
+
+## 15. The current file
+
+In **All together** the counter "File 3 of 7" is always the highlighted file. There is no blank space below the last file, because then a long list looks like one file.

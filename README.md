@@ -219,6 +219,8 @@ All views show the same status and the same buttons for a file. Your edits, the 
 
 **List** shows for each file the number of added and removed lines, for example **+3 −1**, or how similar a renamed file is. It does not count lines in files with more than 128,000 characters together. The icons above the list are **Open all folders**, **Close all folders** and **Select all**. **Find** also accepts a folder: type `Work/` to see all files in Work and its subfolders. **Compare** opens the file in **One by one**, with only the files that the filter shows.
 
+In **All together** the current file has a colour and a line at the left side. "File 3 of 7", **Previous file** and **Next file** use this file. A file becomes current if you open it or go to it. If it is no longer on the screen, the first file on the screen is current. The list always fills the screen, so the last files can stay in the lower part.
+
 **All together** starts with hidden comparisons if there are more than 20 files, because many open comparisons are slow. Click a file to show or hide its comparison. **Show all comparisons** asks first if there are more than 20 files. If you hide a comparison, your edit and its undo history stay.
 
 **Settings → Drift → Start with** sets the view at the start. **Automatic** uses **List** for five or more files, and **All together** for fewer. New changes do not change the view of an open tab.
