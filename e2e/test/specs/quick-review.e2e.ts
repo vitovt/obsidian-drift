@@ -23,8 +23,10 @@ describe("Quick review", () => {
     expect(await $(".drift-undo-keep").getText()).toContain("(2)");
     await $("button=Clear filters").click();
     expect((await $$(".drift-overview-row")).length).toBe(3);
-    await $(".drift-undo-keep").click();
+    expect(await $(".drift-undo-bar").getText()).toContain("Closed 2 reviews.");
+    await $(".drift-undo-bar").$("button=Undo").click();
     await browser.waitUntil(async () => (await $$(".drift-overview-row").length) === 5);
+    await $(".drift-undo-bar").waitForExist({reverse: true});
     expect((await $$(".drift-overview-row")).length).toBe(5);
     await browser.saveScreenshot("/tmp/drift-overview7.png");
     await $("button=Review 1 other").click();

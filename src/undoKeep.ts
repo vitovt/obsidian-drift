@@ -6,6 +6,12 @@ import {rebuildRenameSources} from "./renameAssociation";
 
 export type RecordKeep = (reviews: PendingDiff[], destination?: string) => void;
 
+/** The last closed reviews, while they can still be reopened. */
+export interface UndoOffer {
+	count: number;
+	run(): void;
+}
+
 export interface KeepPosition {
 	order: string[];
 	mode: ViewMode;
@@ -16,7 +22,8 @@ export interface KeepPosition {
 /** A single short-lived batch, independent of the lifetime of the review tab. */
 export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff>, baselines: Map<string, string>,
 	busy: (path: string) => boolean, make: (path: string, before: string, after: string) => PendingDiff,
-	position: () => KeepPosition | undefined, refresh: (path: string, previous?: KeepPosition) => Promise<void>): RecordKeep {
+	position: () => KeepPosition | undefined, refresh: (path: string, previous?: KeepPosition) => Promise<void>,
+	announce: (offer?: UndoOffer) => void): RecordKeep {
 	const status = plugin.addStatusBarItem();
 	const button = status.createEl("button", {cls: "drift-undo-keep"});
 	button.title = "Reopen the last kept reviews and return to the first restored file.";
@@ -27,6 +34,7 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 		window.clearTimeout(timer);
 		undo = undefined;
 		status.hide();
+		announce();
 	};
 	clear();
 	plugin.register(clear);
@@ -101,6 +109,7 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 		button.disabled = false;
 		button.setText(`Undo keep (${reviews.length})`);
 		status.show();
+		announce({count: reviews.length, run: () => { void reopen(); }});
 		timer = window.setTimeout(clear, 60000);
 	};
 }

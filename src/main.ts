@@ -1,5 +1,5 @@
 import {folderMenu} from "./folderPolicyUI";
-import {installKeepUndo, type RecordKeep} from "./undoKeep";
+import {installKeepUndo, type RecordKeep, type UndoOffer} from "./undoKeep";
 import {reviewLifecycle, reviewContent, validRules} from "./folderPolicies";
 import {App, MarkdownView, Modal, Notice, Plugin, Setting, TAbstractFile, TFile} from "obsidian";
 import {EditorView, ViewUpdate} from "@codemirror/view";
@@ -88,6 +88,7 @@ export default class ExternalDiffPlugin extends Plugin {
 	private internalOperations: InternalOperations;
 	private restoringPath: string | null = null;
 	private recordKeep: RecordKeep;
+	private undoOffer?: UndoOffer;
 	private reviewOperations?: ReviewOperations;
 	private creationQueue = new CreationQueue((file, internal) => this.handleCreate(file, internal, true));
 
@@ -120,12 +121,15 @@ export default class ExternalDiffPlugin extends Plugin {
 				const view = await this.openDiffTab();
 				view.syncFiles(this.pendingDiffs);
 				view.revealUndo(path, previous);
+			}, offer => {
+				this.undoOffer = offer;
+				this.getExistingDiffView()?.showUndo();
 			});
 
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
 			() => this.renameMatcher?.status ?? "", () => this.saveSettings(),
 			(paths, action) => new RenameBatchModal(this.app, this.app.vault, this.pendingDiffs, this.renameMatcher, paths, action).open(),
-			(paths, question) => this.keepAsIs(paths, question), this.recordKeep, () => this.keepHost()));
+			(paths, question) => this.keepAsIs(paths, question), this.recordKeep, () => this.keepHost(), () => this.undoOffer));
 		this.registerView(EXPORT_TEXT_VIEW, leaf => new ExportTextView(leaf));
 
 		const syncEditors = () => this.programmaticEdits.sync(

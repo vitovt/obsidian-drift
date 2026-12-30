@@ -1051,6 +1051,17 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	flex-wrap: wrap;
 }
 
+/* Below the list, so that it never moves a button under the pointer. */
+.drift-undo-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+	padding: 6px 12px;
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-small);
+}
+
 /* Structural cues stay visible even when a theme replaces button colors. */
 .diff-view-section-header.is-expanded .drift-compact-title,
 .diff-view-section-header:not(.is-expanded) .diff-view-filepath,

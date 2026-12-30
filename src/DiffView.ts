@@ -1,5 +1,5 @@
 import {contextSelect, updateContextSelect, type ReviewContext} from "./reviewContext";
-import type {KeepPosition, RecordKeep} from "./undoKeep";
+import type {KeepPosition, RecordKeep, UndoOffer} from "./undoKeep";
 import {Scope, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
 import {Change, MergeView} from "@codemirror/merge";
 import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
@@ -151,7 +151,8 @@ export class DiffView extends ItemView {
 	constructor(leaf: WorkspaceLeaf, private settings: ExternalDiffSettings, private matchingStatus: () => string = () => "",
 		private saveDisplaySettings: () => Promise<void> = () => Promise.resolve(),
 		private batchRename?: (paths: string[], action: BatchRenameAction) => void,
-		private requestKeep?: RequestKeep, private recordKeep?: RecordKeep, private keepHost?: () => KeepHost) {
+		private requestKeep?: RequestKeep, private recordKeep?: RecordKeep, private keepHost?: () => KeepHost,
+		private undoOffer?: () => UndoOffer | undefined) {
 		super(leaf);
 		this.context = settings.reviewContextLines;
 		this.wordLevelHighlighting = settings.wordLevelHighlighting;
@@ -445,7 +446,25 @@ export class DiffView extends ItemView {
 		});
 	}
 
+	/** Refresh the undo bar. It stays below the list, so that the list does not move under the pointer. */
+	showUndo(): void {
+		const container = this.containerEl.children[1] as HTMLElement;
+		container.querySelector(".drift-undo-bar")?.remove();
+		const offer = this.undoOffer?.();
+		if (!offer || !this.sections.size) return;
+		const bar = container.createDiv({cls: "drift-undo-bar", attr: {role: "status"}});
+		bar.createSpan({text: `Closed ${offer.count} ${offer.count === 1 ? "review" : "reviews"}.`});
+		const button = bar.createEl("button", {cls: "diff-view-btn", text: "Undo"});
+		button.title = "Open these reviews again. You have one minute.";
+		button.addEventListener("click", () => { button.disabled = true; offer.run(); });
+	}
+
 	private render(restore?: (area: HTMLElement) => void): void {
+		this.renderMode(restore);
+		this.showUndo();
+	}
+
+	private renderMode(restore?: (area: HTMLElement) => void): void {
 		if (this.reviewNavigation) this.removeChild(this.reviewNavigation);
 		if (this.toolbar) this.removeChild(this.toolbar);
 		this.omissionStatus = undefined;

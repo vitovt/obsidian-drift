@@ -244,7 +244,7 @@ On an expanded file, **A** keeps the current version and advances. **Ctrl+Enter*
 
 ### Undo a keep
 
-For 60 seconds after a manual keep, select **Undo keep** in the status bar or run **Drift: Undo last keep**. The latest single or bulk keep can be reopened even after the tab closes. Drift checks the entire batch and leaves it closed if a file has changed or a new review overlaps it. Undo reopens comparisons without writing notes. It expires on reload and does not reverse saves, restorations or trash operations.
+For 60 seconds after a manual keep, select **Undo** below the list, **Undo keep** in the status bar, or run **Drift: Undo last keep**. The latest single or bulk keep can be reopened even after the tab closes. Drift checks the entire batch and leaves it closed if a file has changed or a new review overlaps it. Undo reopens comparisons without writing notes. It expires on reload and does not reverse saves, restorations or trash operations.
 
 ### Folder review policies
 

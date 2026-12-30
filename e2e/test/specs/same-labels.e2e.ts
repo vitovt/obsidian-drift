@@ -49,5 +49,8 @@ describe("Labels in the lists", () => {
     expect(await $(".drift-keep-ready").getText()).toBe("Keep 4 ready");
     expect(await $(".drift-review-remaining").getText()).toBe("Review 3 others");
     await browser.saveScreenshot("/tmp/drift-labels-continuous.png");
+    await $("button=Keep 4 ready").click();
+    await $(".drift-undo-bar").waitForDisplayed();
+    await browser.saveScreenshot("/tmp/drift-labels-undo.png");
   });
 });
