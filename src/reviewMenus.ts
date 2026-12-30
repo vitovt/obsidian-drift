@@ -13,7 +13,7 @@ export interface FileMenu {
 	restore?: () => void;
 	/** Only for a deleted file whose two versions are different. */
 	restoreNew?: () => void;
-	folder?: {count: number; keep(): void};
+	folder?: {label: string; run: () => void}[];
 	/** The pair on screen, if the view shows the comparison. */
 	move?: InlineMove;
 }
@@ -38,6 +38,10 @@ function showBelow(button: HTMLElement, fill: (item: (label: string, icon: strin
 	menu.showAtPosition({x: rect.left, y: rect.bottom});
 }
 
+export function showFolderMenu(button: HTMLElement, label: string, run: () => void): void {
+	showBelow(button, item => item(label, "folder-check", run));
+}
+
 /** The same file actions in every view. */
 export function showFileMenu(button: HTMLElement, options: FileMenu): void {
 	const {diff, move} = options;
@@ -46,8 +50,7 @@ export function showFileMenu(button: HTMLElement, options: FileMenu): void {
 		const {restore} = reviewLabels(diff);
 		if (options.restore && restore && !unresolvedRename(diff)) item(restore + "…", diff.created ? "trash" : "undo", options.restore);
 		if (options.restoreNew) item("Restore new version…", "file-plus", options.restoreNew);
-		const {folder} = options;
-		if (folder?.count) item(`Keep folder (${folder.count})`, "folder-check", () => folder.keep());
+		for (const {label, run} of options.folder ?? []) item(label, "folder-check", run);
 		if (unresolvedRename(diff)) {
 			const candidates = diff.renameCandidates ?? [], sources = diff.renameSources ?? [];
 			if (candidates.length) {

@@ -2,7 +2,10 @@ import {setIcon} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import {moreButton} from "./compactReview";
 import {unresolvedRename} from "./reviewDraft";
-import {bulkHints, compareLabel, count, keepLabel, readyToKeep} from "./reviewActions";
+import {bulkHints, compareLabel, count, readyToKeep} from "./reviewActions";
+import {planKeep} from "./keepAsIs";
+import {keepFolderLabel, keepHintFor, keepManyLabel, keepScopes, keepTree, type KeepScope} from "./keepModal";
+import {folderAndSubfolders, parentFolder} from "./reviewFolders";
 import {compareFile, compareHint, listAction, renderStatus, reviewStatuses, reviewStatusNames} from "./reviewStatus";
 import {iconButton, updateSelectionButton} from "./diffToolbar";
 import {patienceDiff} from "./patienceDiff";
@@ -14,7 +17,8 @@ interface Row {
 
 interface Actions {
 	open(path: string, queue: string[]): void;
-	keepReady(paths: string[]): void;
+	keep(paths: string[], scope: KeepScope): void;
+	folderMenu(button: HTMLElement, label: string, run: () => void): void;
 	fileMenu(button: HTMLElement, path: string): void;
 	bulkMenu(button: HTMLElement, paths: string[]): void;
 	accept(path: string): void;
@@ -37,10 +41,6 @@ function check(parent: HTMLElement, label: string, rows: Row[], update: () => vo
 		update();
 	});
 	return box;
-}
-
-function groupName(path: string): string {
-	return path.substring(0, path.lastIndexOf("/"));
 }
 
 type Counts = {before: string; after: string; added: number; removed: number};
@@ -92,7 +92,8 @@ export class Overview {
 		const search = tools.createEl("input", {type: "search", placeholder: "Find a file or folder", attr: {"aria-label": "Find"}});
 		search.value = this.query;
 		const filter = tools.createEl("select", {attr: {"aria-label": "Status"}});
-		const entries = [...sections].sort(([a], [b]) => groupName(a).localeCompare(groupName(b)) || a.localeCompare(b));
+		const reviews = new Map([...sections].map(([path, {diff}]) => [path, diff]));
+		const entries = [...sections].sort(([a], [b]) => parentFolder(a).localeCompare(parentFolder(b)) || a.localeCompare(b));
 		for (const [, row] of entries) this.versions.set(row.diff, this.version(row.diff));
 		const tags = new Map(entries.map(([path, row]) => [path, kinds(row.diff)]));
 		for (const kind of filters) {
@@ -115,7 +116,7 @@ export class Overview {
 			const hidden = entries.filter(([, row]) => row.selected).length - selected.length;
 			bulk.empty();
 			list.empty();
-			const folders = new Set(matches.map(([path]) => groupName(path)));
+			const folders = new Set(matches.map(([path]) => parentFolder(path)));
 			for (const [icon, label, folded] of [
 				["unfold-vertical", "Open all folders", false],
 				["fold-vertical", "Close all folders", true],
@@ -145,25 +146,27 @@ export class Overview {
 				hidden && `${hidden}${selected.length ? " more" : ""} selected but hidden`].filter(Boolean).join(" · ")});
 			const scope = selected.length ? selected : matches;
 			const blocked = !!hidden && !selected.length;
-			const ready = scope.filter(([, row]) => readyToKeep(row.diff)).map(([path]) => path);
+			const range = selected.length ? keepScopes.selected : everything ? keepScopes.all : keepScopes.shown;
+			const chosenPaths = scope.map(([path]) => path);
+			const label = keepManyLabel(planKeep(reviews, chosenPaths), range);
 			const others = scope.filter(([, row]) => !readyToKeep(row.diff)).map(([path]) => path);
-			if (!blocked && ready.length) {
-				const keep = bulk.createEl("button", {cls: "diff-view-btn mod-cta drift-keep-ready", text: keepLabel(ready.length)});
-				keep.title = bulkHints.keep;
-				keep.addEventListener("click", () => actions.keepReady(ready));
+			if (!blocked && label) {
+				const keep = bulk.createEl("button", {cls: "diff-view-btn mod-cta drift-keep-ready", text: label});
+				keep.title = keepHintFor(label);
+				keep.addEventListener("click", () => actions.keep(chosenPaths, range));
 			}
 			if (!blocked && others.length) {
 				const review = bulk.createEl("button", {cls: "diff-view-btn drift-review-remaining", text: compareLabel(others.length)});
 				review.title = bulkHints.compare;
 				review.addEventListener("click", () => actions.open(others[0]!, others));
 			}
-			const more = moreButton(bulk, "More actions", button => actions.bulkMenu(button, scope.map(([path]) => path)), "drift-bulk-more");
+			const more = moreButton(bulk, "More actions", button => actions.bulkMenu(button, chosenPaths), "drift-bulk-more");
 			more.disabled = !scope.length || blocked;
 			if (blocked) more.title = bulkHints.hidden;
 			if (!matches.length) list.createDiv({cls: "diff-view-empty", text: "No files to show."});
 			const groups = new Map<string, typeof matches>();
 			for (const entry of matches) {
-				const folder = groupName(entry[0]);
+				const folder = parentFolder(entry[0]);
 				if (!groups.has(folder)) groups.set(folder, []);
 				groups.get(folder)!.push(entry);
 			}
@@ -183,11 +186,16 @@ export class Overview {
 					else this.collapsed.add(folder);
 					draw();
 				});
-				const ready = files.filter(([, row]) => readyToKeep(row.diff)).map(([path]) => path);
-				if (ready.length) {
-					const keep = head.createEl("button", {cls: "diff-view-btn drift-folder-keep", text: `Keep ${everything ? "folder" : "shown files"} (${ready.length})`});
-					keep.title = "Files with a question stay in the list. Subfolders are not included.";
-					keep.addEventListener("click", () => actions.keepReady(ready));
+				const own = files.map(([path]) => path);
+				const keepText = keepFolderLabel(planKeep(reviews, own), !everything);
+				if (keepText) {
+					const keep = head.createEl("button", {cls: "diff-view-btn drift-folder-keep", text: keepText});
+					keep.title = keepHintFor(keepText);
+					keep.addEventListener("click", () => actions.keep(own, everything ? keepScopes.folder(folder) : keepScopes.shownFolder(folder)));
+				}
+				const tree = everything ? folderAndSubfolders(this.paths, folder) : [];
+				if (tree.length > own.length) {
+					moreButton(head, "More actions", button => actions.folderMenu(button, keepTree, () => actions.keep(tree, keepScopes.tree(folder))));
 				}
 				if (folded) continue;
 				for (const [path, row] of files) {

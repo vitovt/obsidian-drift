@@ -3,6 +3,7 @@ import type {ViewMode} from "./viewModes";
 import type {PendingDiff} from "./DiffView";
 import {snapshotReview} from "./reviewDraft";
 import {rebuildRenameSources} from "./renameAssociation";
+import {keepSummary, planKeep} from "./keepAsIs";
 import {count} from "./reviewActions";
 
 export const undoHint = "Put these files back in the list. You have one minute.";
@@ -11,7 +12,8 @@ export type RecordKeep = (reviews: PendingDiff[], destination?: string) => void;
 
 /** The last closed reviews, while they can still be reopened. */
 export interface UndoOffer {
-	count: number;
+	/** For example "1 file + 7 renames". */
+	summary: string;
 	run(): void;
 }
 
@@ -66,7 +68,8 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 		for (const review of snapshots) {
 			if (review.originalPath && !expected.has(review.originalPath)) expected.set(review.originalPath, undefined);
 			for (const {path} of review.renameCandidates ?? []) {
-				if ((!destination || destination === path) && !expected.has(path)) expected.set(path, baselines.get(path));
+				// A match that is still in the list has its own checks.
+				if ((!destination || destination === path) && !expected.has(path) && !pending.has(path)) expected.set(path, baselines.get(path));
 			}
 		}
 		const checks = [...expected].map(([path, text]) => {
@@ -112,11 +115,13 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 			rebuildRenameSources(pending);
 			await refresh(snapshots[0]!.path!, previous);
 		};
+		const {files, renames, unclear} = planKeep(new Map(snapshots.map(review => [review.path!, review as PendingDiff])), snapshots.map(review => review.path!));
+		const summary = destination ? count(1, "rename") : keepSummary({files, renames, unclear});
 		undo = reopen;
 		button.disabled = false;
-		kept.setText(`Kept ${count(reviews.length)}. `);
+		kept.setText(`Kept ${summary}. `);
 		show();
-		announce({count: reviews.length, run: () => { void reopen(); }});
+		announce({summary, run: () => { void reopen(); }});
 		timer = window.setTimeout(clear, 60000);
 	};
 }

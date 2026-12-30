@@ -17,8 +17,9 @@ describe("Quick review", () => {
     });
     await ObsidianApp.focusDiffTab();
     await $('[aria-label="Find"]').setValue("same");
-    expect(await $(".drift-keep-ready").getText()).toBe("Keep 2 files");
+    expect(await $(".drift-keep-ready").getText()).toBe("Keep shown files…");
     await $(".drift-keep-ready").click();
+    await $(".drift-keep-modal").$("button=Keep 2 files").click();
     await $(".drift-undo-bar").waitForDisplayed();
     expect(await $(".drift-undo-keep").isDisplayed()).toBe(false);
     await $("button=Show all files").click();
@@ -55,7 +56,9 @@ describe("Quick review", () => {
     await $(".diff-view-toolbar").waitForDisplayed();
     expect(await $(".drift-loading").isExisting()).toBe(false);
     expect((await $$(".diff-view-section-header.is-expanded")).length).toBe(0);
-    await $("button=Keep 4 files").click();
+    await $("button=Keep all…").click();
+    expect(await $(".drift-keep-modal").getText()).toContain("1 file stays in the list");
+    await $(".drift-keep-modal").$("button=Keep 4 files").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await ObsidianApp.readFileFromVault("draft.md")).toBe("current");
   });

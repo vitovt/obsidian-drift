@@ -1140,3 +1140,42 @@ body:has(.diff-view-filepath:hover) .tooltip {
 @media (prefers-reduced-motion: reduce) {
 	.drift-loading { animation: none; }
 }
+
+/* One question for many files. The list scrolls, and the total and the buttons stay visible. */
+.drift-keep-list {
+	max-height: 50vh;
+	overflow-y: auto;
+}
+
+.drift-keep-group {
+	margin-bottom: 16px;
+}
+
+.drift-keep-row {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 4px 0;
+	border-bottom: 1px solid var(--background-modifier-border);
+	overflow-wrap: anywhere;
+}
+
+.drift-keep-row > .drift-keep-note {
+	flex: 0 1 auto;
+	text-align: end;
+}
+
+.drift-keep-row > :first-child {
+	flex: 1 1 60%;
+}
+
+.drift-keep-note {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.drift-keep-total {
+	padding: 8px 0;
+	border-top: 2px solid var(--background-modifier-border);
+}

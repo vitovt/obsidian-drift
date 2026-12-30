@@ -9,6 +9,11 @@ export function folderFiles(all: string[], path: string): string[] {
 	return all.filter(item => parentFolder(item) === parentFolder(path));
 }
 
+/** Empty for the vault root: its subfolders are the full list. */
+export function folderAndSubfolders(all: string[], folder: string): string[] {
+	return folder ? all.filter(item => item.startsWith(folder + "/")) : [];
+}
+
 export interface FolderChoice {
 	label: string;
 	paths: string[];

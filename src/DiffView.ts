@@ -6,7 +6,8 @@ import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
 import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/commands";
 import {Compartment, EditorState} from "@codemirror/state";
 import type {ExternalDiffSettings} from "./settings";
-import {applyKeep, type KeepHost} from "./keepAsIs";
+import {hasQuestions, keptPaths, planKeep, prepareKeep, type KeepHost} from "./keepAsIs";
+import {KeepModal, keepFolderLabel, keepManyLabel, keepScopes, keepTree, type KeepScope} from "./keepModal";
 import {keepHint, restoreHint, readyToKeep, reviewLabels, summarizeReviews, reviewDecision, count} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
 import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
@@ -17,7 +18,7 @@ import {renamePaths, renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
-import {folderFiles, ReviewFolderPicker} from "./reviewFolders";
+import {folderAndSubfolders, folderFiles, parentFolder, ReviewFolderPicker} from "./reviewFolders";
 import {reviewKey} from "./reviewKeys";
 import {ReviewNavigation} from "./reviewNavigation";
 import {Overview} from "./overview";
@@ -29,7 +30,7 @@ import {hasDraft, unresolvedRename, renameOnly, noContentChanges, type ReviewSna
 import {createHorizontalScrollSync, synchronizedScroll} from "./syncScroll";
 import {patienceDiff} from "./patienceDiff";
 import {compactReview, moreButton} from "./compactReview";
-import {showBulkMenu, showFileMenu} from "./reviewMenus";
+import {showBulkMenu, showFileMenu, showFolderMenu} from "./reviewMenus";
 import {listAction} from "./reviewStatus";
 import {wordDiff} from "./wordDiff";
 import {foldUnchangedExtension, applyContext, toggleFold} from "./foldUnchanged";
@@ -420,14 +421,23 @@ export class DiffView extends ItemView {
 			restoreNew: gone && diff.draftContent !== diff.oldContent ? () => this.acceptFile(path, true) : undefined,
 			open: !single && this.app.vault.getAbstractFileByPath(path) instanceof TFile ? () => { void this.openReviewedFile(path, section); } : undefined,
 			restore: section.expanded && this.mode !== "Overview" ? undefined : () => this.confirmFile(path),
-			folder: this.mode === "Continuous" ? this.folderToKeep(path) : undefined,
+			folder: this.mode === "Continuous" ? this.folderActions(path) : undefined,
 		});
 	}
 
-	/** This view has no folder rows, so the folder action is in the menu of each file. */
-	private folderToKeep(path: string) {
-		const paths = folderFiles([...this.sections.keys()], path).filter(name => readyToKeep(this.sections.get(name)!.diff));
-		return {count: paths.length, keep: () => { void this.handleAcceptAll(paths); }};
+	/** This view has no folder rows, so the folder actions are in the menu of each file. */
+	private folderActions(path: string): {label: string; run: () => void}[] {
+		const all = [...this.sections.keys()], folder = parentFolder(path);
+		const own = folderFiles(all, path), tree = folderAndSubfolders(all, folder);
+		const label = keepFolderLabel(planKeep(this.reviews(), own));
+		return [
+			...label ? [{label, run: () => this.keepFiles(own, keepScopes.folder(folder))}] : [],
+			...tree.length > own.length ? [{label: keepTree, run: () => this.keepFiles(tree, keepScopes.tree(folder))}] : [],
+		];
+	}
+
+	private reviews(): Map<string, PendingDiff> {
+		return new Map([...this.sections].map(([path, {diff}]) => [path, diff]));
 	}
 
 	private openBulkMenu(button: HTMLElement, entries: [string, FileSection][]): void {
@@ -454,7 +464,7 @@ export class DiffView extends ItemView {
 		const offer = this.undoOffer?.();
 		if (!offer || !this.sections.size) return;
 		const bar = container.createDiv({cls: "drift-undo-bar", attr: {role: "status"}});
-		bar.createSpan({text: `Kept ${count(offer.count)}.`});
+		bar.createSpan({text: `Kept ${offer.summary}.`});
 		const button = bar.createEl("button", {cls: "diff-view-btn", text: "Undo keep"});
 		button.title = undoHint;
 		button.addEventListener("click", () => { button.disabled = true; offer.run(); });
@@ -498,7 +508,8 @@ export class DiffView extends ItemView {
 			for (const section of this.sections.values()) this.releaseSection(section);
 			this.overview.render(container, bar, this.sections, {
 				open: (path, queue) => { this.queue = queue; this.focusFile(path); },
-				keepReady: paths => { void this.handleAcceptAll(paths); },
+				keep: (paths, scope) => this.keepFiles(paths, scope),
+				folderMenu: (button, label, run) => showFolderMenu(button, label, run),
 				fileMenu: (button, path) => {
 					const section = this.sections.get(path);
 					if (section) this.openFileMenu(button, path, section);
@@ -728,7 +739,7 @@ export class DiffView extends ItemView {
 			}, () => {
 				const paths = this.bulkEntries().filter(([, section]) => !readyToKeep(section.diff)).map(([path]) => path);
 				if (paths[0]) { this.queue = paths; this.focusFile(paths[0]); }
-			}, () => { void this.handleAcceptAll(); }, button => {
+			}, () => this.keepFiles(this.bulkEntries().map(([path]) => path), this.bulkScope()), button => {
 				this.openBulkMenu(button, this.bulkEntries());
 			}, () => {
 				const select = ![...this.sections.values()].some(section => section.selected);
@@ -1009,7 +1020,9 @@ export class DiffView extends ItemView {
 	private updateBulkCounts(): void {
 		if (!this.toolbar) return;
 		const selected = [...this.sections.values()].filter(section => section.selected).length;
-		this.toolbar.setCounts(this.bulkEntries().filter(([, {diff}]) => readyToKeep(diff)).length, selected, this.sections.size);
+		const entries = this.bulkEntries();
+		this.toolbar.setCounts(keepManyLabel(planKeep(this.reviews(), entries.map(([path]) => path)), this.bulkScope()),
+			entries.filter(([, {diff}]) => !readyToKeep(diff)).length, selected, this.sections.size);
 	}
 
 	private bulkEntries(): [string, FileSection][] {
@@ -1030,16 +1043,24 @@ export class DiffView extends ItemView {
 		].filter(line => typeof line === "string"), `Restore ${count(counts.restore)}`, () => { void this.handleRejectAll(approved); }).open();
 	}
 
-	/** Verify the scoped batch against disk, then refresh once and record a single Undo. */
-	private async handleAcceptAll(paths = this.bulkEntries().map(([path]) => path)): Promise<void> {
-		const eligible = paths.filter(path => {
-			const diff = this.sections.get(path)?.diff;
-			return diff && readyToKeep(diff);
-		});
-		if (!eligible.length || !this.keepHost) return;
+	private bulkScope(): KeepScope {
+		return [...this.sections.values()].some(section => section.selected) ? keepScopes.selected : keepScopes.all;
+	}
+
+	/** Keep the files directly if the button already said everything. If not, show what will happen first. */
+	private keepFiles(paths: string[], scope: KeepScope): void {
+		if (!this.keepHost) return;
 		const host = this.keepHost();
-		const closed = await applyKeep(host, eligible.filter(path => host.reviews.get(path) === this.sections.get(path)?.diff));
-		if (closed < eligible.length) new Notice(`Kept ${closed} of ${eligible.length} files. The others changed. They stay in the list.`);
+		const prepared = prepareKeep(host, paths.filter(path => host.reviews.get(path) === this.sections.get(path)?.diff));
+		const {plan} = prepared;
+		const run = async (plainOnly: boolean) => {
+			const expected = plainOnly ? plan.files.length : keptPaths(plan).length;
+			const closed = await prepared.run(plainOnly);
+			if (closed < expected) new Notice(`Kept ${closed} of ${count(expected)}. The others changed. They stay in the list.`);
+		};
+		if (scope.ask || hasQuestions(plan)) {
+			new KeepModal(this.app, scope, paths, prepared, host.reviews, plainOnly => { void run(plainOnly); }).open();
+		} else void run(false);
 	}
 
 	/** Reject all files and close the diff view. */

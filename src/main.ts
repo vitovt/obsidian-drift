@@ -743,8 +743,8 @@ export default class ExternalDiffPlugin extends Plugin {
 			vault: this.app.vault, reviews: this.pendingDiffs, baselines: this.baselines,
 			active: () => !this.disposed && this.baselineReady,
 			busy: path => this.applying.has(path), recordKeep: this.recordKeep,
-			changed: () => {
-				this.renameMatcher.schedule();
+			changed: renamed => {
+				this.renameMatcher.matched(renamed);
 				void this.saveState();
 				const view = this.getExistingDiffView();
 				if (this.pendingDiffs.size) view?.syncFiles(this.pendingDiffs);

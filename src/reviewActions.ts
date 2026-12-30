@@ -79,18 +79,12 @@ export function count(value: number, noun = "file"): string {
 	return `${value} ${noun}${value === 1 ? "" : "s"}`;
 }
 
-/** The files without a question. The number is always the number of files that Drift will keep. */
-export function keepLabel(ready: number): string {
-	return `Keep ${count(ready)}`;
-}
-
 /** The files with a question. */
 export function compareLabel(others: number): string {
 	return `Compare ${count(others)}`;
 }
 
 export const bulkHints = {
-	keep: "The files stay as they are now. Files with a question stay in the list.",
 	compare: "These files have a question. See them one by one.",
 	hidden: "The filter hides your selected files. Select \"Show all files\".",
 };

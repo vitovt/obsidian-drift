@@ -65,7 +65,7 @@ Use a disposable vault. Run `npm run build`, copy `main.js`, `manifest.json`, an
 ## Bulk actions and export
 
 1. Prepare ordinary edits, an edited draft, a pure rename, rename plus edits, a deletion, an optional new-file review, and an unresolved rename.
-2. Check visible counts. **Keep N files** writes nothing and skips drafts, missing recovery files, conflicts, and unresolved associations.
+2. Check visible counts. **Keep all…** shows every file, rename and total first. It writes nothing, and drafts, missing recovery files and conflicts stay in the list. A rename closes with both files or not at all.
 3. **Restore old versions (N)…** previews affected files, new files to trash, renames, deletions, and drafts to discard. Cancel must change nothing. Confirm restores both content and paths consistently.
 4. Resolve an ambiguous association while a bulk operation runs: excluded or changed reviews must not be applied under a stale decision.
 5. Export collapsed and expanded reviews. Check ordering, creation/deletion `/dev/null` paths, uppercase rename warnings, and omitted-association counts. Deletion export does not export a saved recovery draft.

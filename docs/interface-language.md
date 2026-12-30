@@ -9,10 +9,11 @@ This document is the list of names in the interface, and the reason for each nam
 2. Two buttons for the same action are not on the screen at the same time.
 3. A question mark means: you must answer. Without a question mark, the file is ready to keep.
 4. The question uses the same words as the answer button.
-5. **Keep** never changes a file, so it does not ask first. You can undo it.
+5. **Keep** never changes a file, and you can undo it. It asks first only if the click also does something that the button does not say.
 6. **Restore** changes a file, so it always asks first.
-7. A number always has the same form. 0, 1 and 100% are not special.
-8. Short sentences and common words (Simplified Technical English).
+7. A number always has the same form. 0, 1 and 100% are not special. A number on a button is exactly what the click does. Files and renames are different units, so they have separate numbers: "1 file + 7 renames".
+8. **…** at the end of a button means that a dialog opens first. The dialog has one question.
+9. Short sentences and common words (Simplified Technical English).
 
 ## 1. Two names for one action: results of the code scan
 
@@ -469,3 +470,20 @@ The plan was approved first. These points are different in the plugin:
 - If more than one status is possible, **Renamed?** is first, because the other decisions depend on it.
 - The command is **Open**, not "Open Drift". Obsidian puts the plugin name before each command, so the name would be there twice.
 - The number in the tab, **Drift (N)**, can be missing or old. Obsidian reads the name of a tab only at some moments.
+
+## 14. Keep many files
+
+In the first version, **Keep** for many files did not include files with the question **Renamed?**. A folder with only such files had no Keep button. These names replace the names in sections 1, 2 and 5:
+
+| Situation | Text |
+|---|---|
+| Only files without a question | **Keep folder (8)** · **Keep 8 files**. No dialog. |
+| A folder with possible renames | **Keep folder…** · with a filter **Keep shown files…** |
+| A selection with possible renames | **Keep selected…** |
+| Nothing is selected | **Keep all…** · with a filter **Keep shown files…** |
+| Also the subfolders (… menu) | **Keep folder and subfolders…** |
+| The question | Keep the folder "Work"? |
+| Groups | 1 changed file · 7 renames (old file here → new file in Work) · 2 files without one clear match · 2 files stay in the list |
+| The calculation | 1 file + 7 renames × 2 files = 15 files leave the list. 8 from this folder, 7 from Work |
+| Answers | **Keep 1 file + 7 renames** · **Keep only 1 file** · Cancel |
+| After the click | Kept 1 file + 7 renames. **Undo keep** |

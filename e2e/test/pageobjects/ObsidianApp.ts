@@ -323,6 +323,12 @@ class ObsidianApp {
   }
 
   /** Selects an item in the menu for many files. */
+  /** Texts of the open keep dialog without line breaks between a name and its note. */
+  async keepDialog(): Promise<string> {
+    await $(".drift-keep-modal").waitForDisplayed();
+    return (await $(".drift-keep-modal").getText()).replace(/\s+/g, " ");
+  }
+
   async clickBulkMenu(label: string) {
     await $(".drift-bulk-more").click();
     await $(`.menu-item-title*=${label}`).click();

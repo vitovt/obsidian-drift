@@ -32,7 +32,7 @@ describe("Labels in the lists", () => {
       "fresh.md": ["New file", "Keep"], "removed.md": ["Deleted", "Keep deleted"],
       "old.md": ["Renamed?", "Compare"], "target.md": ["Renamed?", "Compare"],
     });
-    expect(await $(".drift-keep-ready").getText()).toBe("Keep 4 files");
+    expect(await $(".drift-keep-ready").getText()).toBe("Keep all…");
     expect(await $(".drift-review-remaining").getText()).toBe("Compare 3 files");
     await browser.saveScreenshot("/tmp/drift-labels-overview.png");
     await (await $$(".drift-overview-row .drift-more"))[0]!.click();
@@ -46,10 +46,15 @@ describe("Labels in the lists", () => {
       [row.querySelector(".drift-compact-title")!.getAttribute("title"), [row.querySelector(".drift-kind")!.textContent,
         row.querySelector(".diff-view-btn-accept")!.textContent]])));
     expect(continuous).toEqual(overview);
-    expect(await $(".drift-keep-ready").getText()).toBe("Keep 4 files");
+    expect(await $(".drift-keep-ready").getText()).toBe("Keep all…");
     expect(await $(".drift-review-remaining").getText()).toBe("Compare 3 files");
     await browser.saveScreenshot("/tmp/drift-labels-continuous.png");
-    await $("button=Keep 4 files").click();
+    await $("button=Keep all…").click();
+    const modal = $(".drift-keep-modal");
+    expect(await modal.getText()).toContain("4 files + 1 rename × 2 files = 6 files leave the list");
+    await browser.saveScreenshot("/tmp/drift-labels-keep.png");
+    await modal.$("button=Keep 4 files + 1 rename").waitForDisplayed();
+    await modal.$("button=Keep only 4 files").click();
     await $(".drift-undo-bar").waitForDisplayed();
     await browser.saveScreenshot("/tmp/drift-labels-undo.png");
   });

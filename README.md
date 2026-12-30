@@ -129,7 +129,7 @@ External tools can deliver a rename as deletion plus creation, in either order. 
 - **Choose another file…** works for every missing file, also if rename tracking is off. **Find similar files** reads all Markdown files in the vault, except files larger than 256 KiB. You can choose a larger file yourself.
 - After **Ask again**, Drift saves your later edits of the joined file. **My saved edits…** shows them until the file leaves the list. **Use this edit** does not change the file.
 
-Files with the question **Renamed?** are not part of **Keep**, **Restore** and export for many files.
+Files with the question **Renamed?** are not part of **Restore** and export for many files. **Keep** for many files shows them in a dialog first.
 
 To answer for many files, use the **…** menu above the list. It uses the selected files, or all shown files:
 
@@ -231,9 +231,28 @@ After a decision in **One by one**, or for the open file at the top of **All tog
 
 ## Keep many files
 
-**Keep folder (N)** keeps the files in one folder. It works immediately, and you can undo it for one minute. It does not include subfolders. Files with a question stay in the list, so N is the number of files that Drift will keep. This button ignores the checkboxes. In **List** it is on the folder row, and with a filter it is **Keep shown files (N)**. In **All together** it is in the **…** menu of each file.
+The number on a button is exactly the number of files that leave the list. If a button has **…** at the end, a dialog opens first, because the click also does something that the button does not say.
 
-To work with subfolders too, use **Select a folder** in **All together**. If subfolders have files, the list shows two choices: "Work" and "Work and subfolders". Your choice replaces the checkbox selection. Then use the buttons above the list.
+| Button | It is for |
+| --- | --- |
+| **Keep folder (N)** or **Keep folder…** | The files in one folder, without subfolders. The checkboxes are ignored. |
+| **Keep folder and subfolders…** | Also the files in all subfolders. It is in the **…** menu, only if subfolders have files. |
+| **Keep N files** or **Keep selected…** | The files that you selected. |
+| **Keep all…** or **Keep shown files…** | All files in the list, or the files that the filter shows. |
+
+In **List** the folder buttons are on the folder row. In **All together** they are in the **…** menu of each file.
+
+The dialog opens if there are possible renames, and always for all files or subfolders. It shows:
+
+- the files without a question, by folder
+- each possible rename as "old name → new name". Both files leave the list, also if one of them is in another folder
+- the files without one clear match. Only these files leave the list, not the similar files in other folders
+- the files that stay in the list, for example because they have your edit
+- the calculation, for example "1 file + 7 renames × 2 files = 15 files leave the list".
+
+**Keep only N files** keeps only the files without a question. Files on disk never change, and you can undo it for one minute. If a file changes while the dialog is open, it stays in the list.
+
+To select a folder first, use **Select a folder** in **All together**. If subfolders have files, the list shows two choices: "Work" and "Work and subfolders". Your choice replaces the checkbox selection.
 
 ### Keyboard keys
 

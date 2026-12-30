@@ -44,6 +44,12 @@ export class RenameMatcher {
 		return this.associations.keepMove(move, record, current);
 	}
 
+	/** These files are the answer for one missing file. Do not suggest them for another one. */
+	matched(paths: string[]): void {
+		for (const path of paths) this.created.delete(path);
+		this.schedule();
+	}
+
 	preview(diff: PendingDiff, path: string) { return associationPreview(diff, this.host.reviews.get(path)); }
 
 	observe(path: string, text: string, created = false): void {

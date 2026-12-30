@@ -1,5 +1,6 @@
 import {moreButton} from "./compactReview";
-import {bulkHints, compareLabel, count, keepLabel} from "./reviewActions";
+import {bulkHints, compareLabel, count} from "./reviewActions";
+import {keepHintFor} from "./keepModal";
 import {Component, setIcon, setTooltip} from "obsidian";
 
 
@@ -51,7 +52,6 @@ export class DiffToolbar extends Component {
 		const actions = toolbar.createDiv({cls: "diff-view-toolbar-actions"});
 		if (multiple) {
 			this.keepButton = actions.createEl("button", {cls: "diff-view-btn mod-cta drift-keep-ready"});
-			this.keepButton.title = bulkHints.keep;
 			this.registerDomEvent(this.keepButton, "click", keepReady);
 		}
 		this.remaining = actions.createEl("button", {cls: "diff-view-btn drift-review-remaining"});
@@ -61,13 +61,15 @@ export class DiffToolbar extends Component {
 		this.summary = toolbar.createDiv({cls: "drift-review-summary"});
 		this.counts = this.summary.createDiv({cls: "diff-view-bulk-counts", attr: {"aria-live": "polite"}});
 	}
-	setCounts(keep: number, selected: number, total: number): void {
-		const others = (selected || total) - keep;
+	setCounts(keep: string | undefined, others: number, selected: number, total: number): void {
 		this.remaining.toggle(others > 0);
 		this.remaining.setText(compareLabel(others));
 		updateSelectionButton(this.selectionButton, selected, total);
-		this.keepButton?.setText(keepLabel(keep));
-		this.keepButton?.toggle(keep > 0);
+		if (this.keepButton) {
+			this.keepButton.toggle(!!keep);
+			this.keepButton.setText(keep ?? "");
+			this.keepButton.title = keepHintFor(keep ?? "");
+		}
 		this.counts.setText(count(total) + (selected ? ` · ${selected} selected` : ""));
 	}
 }

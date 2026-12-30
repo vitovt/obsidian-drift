@@ -41,7 +41,7 @@ describe('Batch rename decisions', () => {
     await ObsidianApp.createNoteViaApi('first.md', original);
     await ObsidianApp.createNoteViaApi('second.md', current);
     await seed();
-    expect(await $('.diff-view-toolbar .drift-keep-ready').isDisplayed()).toBe(false);
+    expect(await $('.diff-view-toolbar .drift-keep-ready').getText()).toBe('Keep selected…');
     await ObsidianApp.clickBulkMenu('Yes, keep 2 renames');
     const modal = $('.diff-rename-batch-modal');
     await modal.waitForDisplayed();

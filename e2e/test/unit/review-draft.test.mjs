@@ -37,7 +37,7 @@ const result = await build({
     b.onLoad({filter: /.*/, namespace: 'mock'}, () => ({contents: mock, loader: 'js'}));
   }}],
 });
-const {applyKeep, folderChoices, prepareRenameBatch, applyRenameBatchRow, DEFAULT_SETTINGS, isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
+const {prepareKeep, planKeep, keepSummary, folderChoices, prepareRenameBatch, applyRenameBatchRow, DEFAULT_SETTINGS, isIgnored, noContentChanges, planAssociation, restoreSavedDraft, searchRenameFiles, renderRenameSuggestions, ProgrammaticEdits, EditorSaves, reviewDecision, reviewLabels, summarizeReviews, checkpoint, readCheckpoint, Plugin, TFile, FileLifecycle, DiffView, InternalOperations, RenameMatcher, RenameReviewModal, fingerprint, similarity, selectExportEntries, restoreReview, ReviewConflictError, writeReviewedContent} = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 
 function setup(disk = 'external') {
@@ -383,7 +383,8 @@ test('bulk acceptance skips edited drafts and acknowledges deletions and renames
   view.sections.set('draft.md', {diff: edited, mergeView: null});
   view.sections.set('deleted.md', {diff: deleted, mergeView: null});
   view.removeFile = path => view.sections.delete(path);
-  await view.handleAcceptAll();
+  view.keepFiles([...view.sections.keys()], {});
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual([...view.sections.keys()], ['draft.md']);
   assert.equal(saved, 0); assert.equal(io.writes, 0);
 });
@@ -848,7 +849,7 @@ test('confirmation rechecks preview contents and refuses another edited review',
   } finally { matcher.dispose(); }
 });
 
-test('bulk actions and export skip both sides of unresolved rename suggestions', async () => {
+test('bulk restore and export skip both sides of unresolved rename suggestions', async () => {
   const {matcher, deleted, created, plugin, io} = matcherSetup();
   try {
     const source = deleted('old.md'); created('new.md');
@@ -859,7 +860,7 @@ test('bulk actions and export skip both sides of unresolved rename suggestions',
     view.sections.set('old.md', {diff: source, mergeView: null});
     view.sections.set('new.md', {diff: target, mergeView: null});
     view.removeFile = path => view.sections.delete(path);
-    await view.handleAcceptAll(); await view.handleRejectAll();
+    await view.handleRejectAll();
     assert.equal(view.sections.size, 2); assert.equal(io.writes, 0);
     assert.deepEqual(selectExportEntries(plugin.pendingDiffs), {entries: [], omitted: 2});
     matcher.keepSeparate(source); await matcher.refresh();
@@ -2266,9 +2267,8 @@ function keepFixture() {
 
 test('keep closes the ready files and updates checkpoints without writes', async () => {
   const {host, source, diff, io} = keepFixture();
-  assert.equal(await applyKeep(host, ['note.md', 'old.md']), 0); // A possible rename needs an answer.
   Object.assign(source, {renameCandidates: []}); diff.renameSources = [];
-  assert.equal(await applyKeep(host, ['note.md', 'old.md', 'unknown.md']), 2);
+  assert.equal(await prepareKeep(host, ['note.md', 'old.md', 'unknown.md']).run(), 2);
   assert.equal(host.reviews.size, 0);
   assert.deepEqual([...host.baselines], [['note.md', 'external']]);
   assert.equal(io.writes, 0);
@@ -2281,7 +2281,7 @@ test('keep leaves files with an edit, a conflict or an unseen deletion', async (
     const {host, diff} = keepFixture();
     host.reviews.delete('old.md');
     Object.assign(diff, {renameSources: []}, fields);
-    assert.equal(await applyKeep(host, ['note.md']), 0);
+    assert.equal(await prepareKeep(host, ['note.md']).run(), 0);
     assert.equal(host.reviews.size, 1);
   }
 });
@@ -2302,10 +2302,59 @@ test('keep skips files that change during the check without affecting other file
       if (change === 'replace') host.reviews.set('note.md', plugin.makeDiffCallbacks('note.md', 'a', 'external'));
       return read(file);
     };
-    assert.equal(await applyKeep(host, ['note.md', 'old.md', 'gone.md']), 2, change);
+    assert.equal(await prepareKeep(host, ['note.md', 'old.md', 'gone.md']).run(), 2, change);
     assert.deepEqual([...host.reviews.keys()], [change === 'reappear' ? 'old.md' : 'note.md'], change);
     assert.equal(io.writes, 0);
   }
+});
+
+test('a rename leaves the list with both files or not at all', async () => {
+  for (const paths of [['old.md'], ['note.md'], ['note.md', 'old.md']]) {
+    const {host, io} = keepFixture();
+    let renamed; host.changed = names => { renamed = names; };
+    const keep = prepareKeep(host, paths);
+    assert.equal(keepSummary(keep.plan), '1 rename');
+    assert.equal(await keep.run(true), 0); // Only files without a question.
+    assert.equal(await keep.run(), 2);
+    assert.equal(host.reviews.size, 0); assert.equal(io.writes, 0);
+    assert.deepEqual(renamed, ['note.md']);
+  }
+  for (const change of ['disk', 'reappear', 'competitor', 'draft']) {
+    const {host, diff, io, files} = keepFixture();
+    const keep = prepareKeep(host, ['old.md']);
+    if (change === 'disk') io.disk = 'changed';
+    if (change === 'reappear') files.set('old.md', new TFile('old.md'));
+    if (change === 'competitor') diff.renameSources = ['old.md', 'more.md'];
+    if (change === 'draft') diff.draftContent = 'editing';
+    assert.equal(await keep.run(), 0, change);
+    assert.equal(host.reviews.size, 2, change);
+  }
+  const {host, diff} = keepFixture();
+  diff.draftContent = 'my edit';
+  assert.deepEqual(prepareKeep(host, ['old.md']).plan.stay, [{path: 'old.md', reason: 'it belongs to note.md, and it has your edit'}]);
+});
+
+test('the keep plan counts files and renames separately, also across folders', () => {
+  const reviews = new Map();
+  const add = (path, fields = {}) => reviews.set(path, {path, oldContent: 'a', newContent: 'b', draftContent: 'b', conflicted: false, ...fields});
+  const pair = (from, to) => {
+    add(from, {deleted: true, missing: true, renameCandidates: [{path: to, score: .99}]});
+    add(to, {renameSources: [from]});
+  };
+  add('plain.md');
+  for (let i = 0; i < 7; i++) pair(`root${i}.md`, `Area/new${i}.md`);
+  for (let i = 0; i < 4; i++) pair(`Area/old${i}.md`, `Area/moved${i}.md`);
+  const inFolder = folder => [...reviews.keys()].filter(path => path.includes('/') === !!folder);
+  const root = planKeep(reviews, inFolder('')), area = planKeep(reviews, inFolder('Area')), all = planKeep(reviews, reviews.keys());
+  assert.equal(keepSummary(root), '1 file + 7 renames');
+  assert.equal(keepSummary(area), '11 renames');
+  assert.equal(keepSummary(all), '1 file + 11 renames');
+  // Two missing files that are similar to one new file are not a clear match.
+  add('second.md', {deleted: true, missing: true, renameCandidates: [{path: 'Area/new0.md', score: .9}]});
+  reviews.get('Area/new0.md').renameSources.push('second.md');
+  const unclear = planKeep(reviews, ['root0.md', 'second.md', 'root1.md']);
+  assert.deepEqual(unclear.unclear, ['root0.md', 'second.md']);
+  assert.equal(keepSummary(unclear), '2 files + 1 rename');
 });
 
 test('a folder is offered with its subfolders only if they have files', () => {
@@ -2392,10 +2441,9 @@ test('fast Keep protects alternative drafts and invalidates stale confirmations'
   diff.savedDrafts = [{label: 'alternative', content: 'edited'}];
   assert.notDeepEqual(reviewDecision(diff), decision);
   const renamed = {...diff, savedDrafts: undefined, renameUndo: {source: diff}};
-  const view = Object.create(DiffView.prototype);
-  view.sections = new Map([['one', {diff}], ['two', {diff: renamed}]]);
-  view.keepHost = () => assert.fail('protected draft');
-  await view.handleAcceptAll();
+  const plan = planKeep(new Map([['one', diff], ['two', renamed]]), ['one', 'two']);
+  assert.deepEqual(plan.stay.map(item => item.path), ['one', 'two']);
+  assert.equal(keepSummary(plan), '');
   const counts = summarizeReviews([diff, renamed]);
   assert.equal(counts.drafts, 2);
   assert.equal(counts.keep, 0);
@@ -2408,10 +2456,7 @@ test('conflicted deletions stay in the remaining queue', async () => {
   assert.equal(counts.keep, 0);
   assert.equal(counts.unavailable, 1);
   assert.equal(counts.restore, 1);
-  const view = Object.create(DiffView.prototype);
-  view.sections = new Map([['note.md', {diff}]]);
-  view.keepHost = () => assert.fail('conflicted deletion');
-  await view.handleAcceptAll();
+  assert.deepEqual(planKeep(new Map([['note.md', diff]]), ['note.md']).stay, [{path: 'note.md', reason: 'it changed again'}]);
 });
 
 test('keep move verifies the selected pair and records both histories without writes', async () => {
