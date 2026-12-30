@@ -487,6 +487,7 @@ In the first version, **Keep** for many files did not include files with the que
 | The calculation | 1 file + 7 renames × 2 files = 15 files leave the list. 8 from this folder, 7 from Work |
 | Answers | **Keep 1 file + 7 renames** · **Keep only 1 file** · Cancel |
 | After the click | Kept 1 file + 7 renames. **Undo keep** |
+| The new text was not on the screen | The file changed again. Check the new text. |
 
 ## 15. The current file
 

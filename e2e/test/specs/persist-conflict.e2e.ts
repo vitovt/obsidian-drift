@@ -12,21 +12,19 @@ describe("Persistence", () => {
     // the old external change while the file on disk has moved on)
     await ObsidianApp.editFileInternally(filePath, "Conflict test - sneaky edit");
 
-    // Accept must not overwrite a disk version the user has not reviewed.
+    // Keep must not close a text that the user has not seen.
     await ObsidianApp.clickAccept(0);
-    await browser.pause(2000);
+    await browser.waitUntil(() => browser.execute(() =>
+      [...document.querySelectorAll(".notice")].some(notice => notice.textContent === "The file changed again. Check the new text.")));
+    await browser.waitUntil(async () => (await ObsidianApp.getMergeViewContent())?.b === "Conflict test - sneaky edit");
+    expect((await ObsidianApp.getMergeViewContent())?.a).toBe("Conflict test original");
+    expect((await $$(".diff-view-container")).length).toBe(1);
+    expect(await $(".drift-undo-bar").isExisting()).toBe(false);
 
-    // The draft remains available and the file stays untouched.
-    const containers = await $$(".diff-view-container");
-    expect(containers.length).toBe(1);
-
-    const content = await ObsidianApp.readFileFromVault(filePath);
-    expect(content).toBe("Conflict test - sneaky edit");
-
-    await $(".diff-view-review-status button").click();
-    await browser.waitUntil(async () => (await ObsidianApp.getMergeViewContent())?.a === "Conflict test - sneaky edit");
-    expect((await ObsidianApp.getMergeViewContent())?.b).toBe("Conflict test - external");
+    // The new text is on the screen now, so Keep closes it and writes nothing.
     await ObsidianApp.clickAccept(0);
-    await browser.waitUntil(async () => (await ObsidianApp.readFileFromVault(filePath)) === "Conflict test - external");
+    await browser.waitUntil(async () => (await $$(".diff-view-container")).length === 0);
+    expect(await $(".status-bar").getText()).toContain("Kept 1 file.");
+    expect(await ObsidianApp.readFileFromVault(filePath)).toBe("Conflict test - sneaky edit");
   });
 });

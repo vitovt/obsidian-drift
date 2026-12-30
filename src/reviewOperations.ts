@@ -3,6 +3,7 @@ import type {DiffView, PendingDiff} from "./DiffView";
 import {ReviewConflictError, writeReviewedContent, unresolvedRename, noContentChanges} from "./reviewDraft";
 
 const changedAgain = "The file changed again. Compare again.";
+const checkLatest = "The file changed again. Check the new text.";
 const cannotRead = "Drift cannot read this file. Nothing changed.";
 const answerFirst = "First answer the question: Renamed?";
 
@@ -34,14 +35,7 @@ export class ReviewOperations {
 			const current = await app.vault.read(file);
 			if (reviews.get(path) !== diff || file.path !== path || app.vault.getAbstractFileByPath(path) !== file || !noContentChanges(diff)) return false;
 			if (current !== diff.oldContent) {
-				// A filesystem event may still be queued. Show the newly read version now.
-				diff.newContent = diff.draftContent = diff.matchContent = current;
-				diff.returnedToOriginal = undefined;
-				diff.editorState = undefined;
-				this.host.baselines.set(path, current);
-				this.host.view()?.addFile(path, diff);
-				this.host.changed();
-				new Notice(changedAgain);
+				this.showLatest(path, diff, current);
 				return false;
 			}
 			reviews.delete(path);
@@ -53,6 +47,18 @@ export class ReviewOperations {
 			return false;
 		} finally { applying.delete(path); }
 	}
+
+	/** A filesystem event may still be queued, or tracking was off. Show the text that was read now. */
+	private showLatest(path: string, diff: PendingDiff, current: string): void {
+		diff.newContent = diff.draftContent = diff.matchContent = current;
+		diff.returnedToOriginal = undefined;
+		diff.editorState = undefined;
+		this.host.baselines.set(path, current);
+		this.host.view()?.addFile(path, diff);
+		this.host.changed();
+		new Notice(checkLatest);
+	}
+
 	/** Apply only to the version reviewed, leaving failed/conflicting drafts open. */
 	async completeReview(path: string, diff: PendingDiff, content: string, accept = false): Promise<boolean> {
 		if (this.host.reviews.get(path) !== diff || this.host.applying.has(path)) return false;
@@ -99,11 +105,14 @@ export class ReviewOperations {
 					finally { this.host.setRestoringPath(null); }
 				}
 			} else if (content === diff.newContent) {
-				// Acknowledgement must not emit a write, even when disk changed again.
+				// Acknowledgement must not emit a write. The user can keep only the text that was on the screen.
 				const current = await this.host.app.vault.read(file);
-				if (!accept && current !== diff.newContent) throw new ReviewConflictError();
-				content = current;
 				if (this.host.reviews.get(path) !== diff || file.path !== path || this.host.app.vault.getAbstractFileByPath(path) !== file) return false;
+				if (current !== diff.newContent) {
+					if (!accept || diff.draftContent !== diff.newContent) throw new ReviewConflictError();
+					this.showLatest(path, diff, current);
+					return false;
+				}
 			} else {
 				await writeReviewedContent(this.host.app.vault, file, diff.newContent, content, () => {
 					if (this.host.reviews.get(path) !== diff || file.path !== path || this.host.app.vault.getAbstractFileByPath(path) !== file) throw new ReviewConflictError();

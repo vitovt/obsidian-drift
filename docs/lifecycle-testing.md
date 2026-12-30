@@ -12,7 +12,7 @@ Use a disposable vault. Run `npm run build`, copy `main.js`, `manifest.json`, an
 
 ## Edits and replacement saves
 
-1. Modify an existing file externally. **Keep** acknowledges it without writing. **Restore old version** restores its previous content.
+1. Modify an existing file externally. **Keep** acknowledges it without writing. If the file changed again and the new text is not on the screen, **Keep** shows the new text and the file stays in the list. **Restore old version** restores its previous content.
 2. Delete and recreate a known path quickly with different text, as an atomic-save editor might: expect a content review, not a silently replaced baseline.
 3. Edit the new version, restore a block, and use Undo/Redo. The disk must not change until **Save my edit**.
 4. Update the file externally while a draft exists. **Compare again** must retain the draft and use current disk text as the new comparison baseline.

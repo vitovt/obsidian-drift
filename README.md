@@ -100,7 +100,7 @@ Each file has one status. If the status has a question mark, you must answer. Th
 | **Save my edit?** | You changed the text in Drift, but it is not in the file. **Save my edit** writes it to the file. |
 | **Compare again?** | The file changed after you edited it in Drift. **Compare again** shows the file as it is now beside your edit. |
 
-**Keep** never changes a file, so it does not ask first. You can undo it for one minute. **Keep deleted** asks only if you have an edit that will be lost. **Restore old version** and **Move to trash** change a file, so they always ask first. For a deleted file, the **…** menu also has **Restore new version** if its last text was different.
+**Keep** never changes a file, so it does not ask first. You can undo it for one minute. If the file changed again and the new text was not on the screen, the file stays in the list and shows the new text. **Keep deleted** asks only if you have an edit that will be lost. **Restore old version** and **Move to trash** change a file, so they always ask first. For a deleted file, the **…** menu also has **Restore new version** if its last text was different.
 
 Restoring a deleted file also creates its folders, and never replaces another file. To restore an old name, the old folder must be there and the old name must be free. Some systems do not allow a restore if only capital letters are different. Drift changes the text and the name in two steps. If one step does not work, the file stays in the list with a message. Drift does not update links in other notes.
 

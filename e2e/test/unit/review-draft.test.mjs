@@ -247,6 +247,27 @@ test('accept untouched content acknowledges without writing', async () => {
   assert.equal(plugin.pendingDiffs.size, 0);
 });
 
+test('keep shows a newer disk version instead of closing a text that was not on the screen', async () => {
+  const {diff, file, io, plugin} = setup();
+  const before = diff.oldContent;
+  io.disk = 'newer disk version';
+  assert.equal(await diff.onAccept(diff.draftContent), false);
+  assert.equal(plugin.pendingDiffs.get(file.path), diff);
+  assert.equal(diff.oldContent, before); assert.equal(diff.conflicted, false);
+  assert.equal(diff.newContent, io.disk); assert.equal(diff.draftContent, io.disk);
+  assert.equal(io.writes, 0);
+  assert.equal(await diff.onAccept(diff.draftContent), true);
+  assert.equal(plugin.pendingDiffs.size, 0); assert.equal(io.writes, 0);
+});
+
+test('keep preserves a draft that was typed while a newer disk version was read', async () => {
+  const {diff, io, plugin} = setup();
+  plugin.app.vault.read = async () => { diff.onDraftChange('typed during read'); return 'newer disk version'; };
+  assert.equal(await diff.onAccept(diff.draftContent), false);
+  assert.equal(diff.draftContent, 'typed during read'); assert.equal(diff.conflicted, true);
+  assert.equal(plugin.pendingDiffs.size, 1); assert.equal(io.writes, 0);
+});
+
 function lifecycleSetup() {
   const state = setup();
   const {plugin, file, io} = state;
