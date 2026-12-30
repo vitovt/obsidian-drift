@@ -10,7 +10,7 @@ Use the checkbox beside a file to limit the bulk actions to selected files. With
 
 The **Word wrap** and **Word-level highlighting** icons beside the context selector toggle the same saved options as Settings. Active buttons show which options are enabled, and changes apply to all open diff panels.
 
-The **Open file in new tab** button in Review, or **… → Open file in new tab** in Continuous, opens the current file on disk in a new tab without applying or closing its review. It opens the current path of a confirmed rename, and is hidden for missing files. Edited review drafts remain in the comparison until explicitly saved.
+Review shows **Restore original** beside the keep button. The **Open file in new tab** button in Review, or **… → Open file in new tab** in Continuous, opens the current file on disk in a new tab without applying or closing its review. It opens the current path of a confirmed rename, and is hidden for missing files. Edited review drafts remain in the comparison until explicitly saved.
 
 Possible renames compare the saved original with the proposed destination on disk directly in Review and Continuous. The destination is read-only. Candidate scores measure similarity to the last observed version when the match was found. A destination can match that version exactly while still containing earlier edits since the saved original. If the destination matches the original, Drift shows only the path change. For multiple matches, select one explicitly, even if you prefer the first suggestion.
 

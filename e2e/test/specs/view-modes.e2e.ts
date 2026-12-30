@@ -29,6 +29,8 @@ describe("Review modes", () => {
     await ObsidianApp.waitForDiffSectionCount(1);
     expect((await $$(".cm-mergeView")).length).toBe(1);
     expect(await $(".diff-view-section-header .diff-view-review-labels").isDisplayed()).toBe(true);
+    expect(await $(".diff-view-btn-reject").isDisplayed()).toBe(true);
+    expect(await $(".diff-view-btn-reject").getText()).toBe("Restore original");
     const openTabs = () => browser.execute(() =>
       // @ts-expect-error Obsidian global
       app.workspace.getLeavesOfType("markdown").filter((leaf: any) => leaf.view.file?.path === "first.md").length);
