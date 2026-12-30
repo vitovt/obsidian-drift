@@ -10,7 +10,7 @@ describe('Reviews whose changes were reverted', () => {
     await browser.waitUntil(async () => (await ObsidianApp.getMergeViewContent())?.b === original + '\nExternal update');
     await ObsidianApp.modifyFileExternally('returned.md', original);
     await $('.diff-view-unchanged-note').waitForDisplayed();
-    expect(await $('.diff-view-unchanged-note').getText()).toContain('changed earlier, then returned');
+    expect(await $('.diff-view-unchanged-note').getText()).toBe('There is no difference now.');
     expect(await $('.drift-kind').getText()).toBe('No difference');
     expect(await $('.diff-view-btn-reject').isDisplayed()).toBe(false);
     expect(await $('.diff-view-merge').isDisplayed()).toBe(false);

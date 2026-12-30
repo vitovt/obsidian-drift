@@ -31,7 +31,7 @@ class CollapsedWidget extends WidgetType {
 		icon.className = "diff-collapse-icon";
 		icon.textContent = "↕";
 		const label = div.createSpan();
-		label.textContent = ` ${this.lines} unchanged ${this.lines === 1 ? "line" : "lines"}`;
+		label.textContent = ` ${this.lines} ${this.lines === 1 ? "line" : "lines"} without changes`;
 		div.addEventListener("click", () => {
 			view.dispatch({effects: toggleFold.of(this.index)});
 			view.state.facet(foldSyncCallback)(this.index);
@@ -58,7 +58,7 @@ class CollapseBarWidget extends WidgetType {
 		icon.className = "diff-collapse-icon";
 		icon.textContent = "↕";
 		const label = div.createSpan();
-		label.textContent = ` ${this.lines} unchanged ${this.lines === 1 ? "line" : "lines"}`;
+		label.textContent = ` ${this.lines} ${this.lines === 1 ? "line" : "lines"} without changes`;
 		div.addEventListener("click", () => {
 			view.dispatch({effects: toggleFold.of(this.index)});
 			view.state.facet(foldSyncCallback)(this.index);

@@ -35,8 +35,8 @@ export class DiffToolbar extends Component {
 		const toolbar = container.createDiv({cls: "diff-view-toolbar"});
 		const navigation = toolbar.createDiv({cls: "diff-view-toolbar-navigation"});
 		for (const [icon, label, expanded] of [
-			["unfold-vertical", "Expand all files", true],
-			["fold-vertical", "Collapse all files", false],
+			["unfold-vertical", "Show all comparisons", true],
+			["fold-vertical", "Hide all comparisons", false],
 		] as const) {
 			const button = iconButton(navigation, icon, label);
 			this.registerDomEvent(button, "click", () => expand(expanded, button));

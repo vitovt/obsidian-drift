@@ -117,8 +117,8 @@ export class Overview {
 			list.empty();
 			const folders = new Set(matches.map(([path]) => groupName(path)));
 			for (const [icon, label, folded] of [
-				["unfold-vertical", "Expand all folders", false],
-				["fold-vertical", "Collapse all folders", true],
+				["unfold-vertical", "Open all folders", false],
+				["fold-vertical", "Close all folders", true],
 			] as const) {
 				const button = iconButton(bulk, icon, label);
 				button.disabled = [...folders].every(folder => this.collapsed.has(folder) === folded);

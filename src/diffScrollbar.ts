@@ -13,7 +13,7 @@ export class DiffScrollbar extends Component {
 		private isEnabled: () => boolean, sync: ReturnType<typeof createHorizontalScrollSync>) {
 		super();
 		this.dom = container.createDiv({cls: "diff-view-horizontal-scroll", attr: {
-			"aria-label": "Scroll both diff panes horizontally", "tabindex": "0",
+			"aria-label": "Scroll both versions sideways", "tabindex": "0",
 		}});
 		this.track = this.dom.createDiv({cls: "diff-view-horizontal-track"});
 		// Show it only after measuring. Hiding it later would shorten the list and move an aligned header.

@@ -24,7 +24,7 @@ describe("Persistence", () => {
     await ObsidianApp.openDiffViewer();
     await $("button=Keep").waitForExist();
     await ObsidianApp.focusDiffTab();
-    expect(await $(".diff-view-unchanged-note").getText()).toContain("No content changes remain");
+    expect(await $(".diff-view-unchanged-note").getText()).toBe("There is no difference now.");
     await $("button=Keep").click();
     expect(await ObsidianApp.readFileFromVault("returned.md")).toBe(originalContent);
   });

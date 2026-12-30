@@ -3,7 +3,7 @@ import {policySettings} from "./folderPolicyUI";
 import type {FolderRule} from "./folderPolicies";
 import {reviewKeys} from "./reviewKeys";
 import {App, Notice, PluginSettingTab, Setting} from "obsidian";
-import type {ViewMode} from "./viewModes";
+import {viewNames, type ViewMode} from "./viewModes";
 import type ExternalDiffPlugin from "./main";
 import {DEFAULT_EXPORT_TEMPLATE} from "./export/filename";
 import {addExportSettings} from "./export/settings";
@@ -213,7 +213,7 @@ export class ExternalDiffSettingTab extends PluginSettingTab {
 			.setName("Default view")
 			.setDesc("Automatic opens the overview for five or more pending files and the continuous list for smaller queues. Changes apply when the tab opens.")
 			.addDropdown(dropdown => dropdown
-				.addOptions({Automatic: "Automatic", Overview: "Overview", Review: "Review", Continuous: "Continuous"})
+				.addOptions({Automatic: "Automatic", ...viewNames})
 				.setValue(this.plugin.settings.defaultView)
 				.onChange(async value => {
 					if (value === "Overview" || value === "Review" || value === "Continuous" || value === "Automatic") {

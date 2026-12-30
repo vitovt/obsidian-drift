@@ -33,7 +33,7 @@ describe("Review context", () => {
     expect(await visible("b")).toContain("Line 0");
     await $(".cm-merge-a .diff-view-fold-expanded").click();
     expect(await visible("b")).toEqual(["Replaced", "Updated"]);
-    await $('.drift-modes [aria-label="Review"]').click();
+    await $('.drift-modes [aria-label="One by one"]').click();
     expect(await context().getValue()).toBe("0");
     await select("full");
     expect((await $$(".diff-view-fold-widget")).length).toBe(0);
@@ -45,7 +45,7 @@ describe("Review context", () => {
 
   it("remembers custom context across reloads without changing export settings", async () => {
     await select("custom");
-    const input = $('[aria-label="Lines on each side"]');
+    const input = $('.modal input[aria-label="Nearby lines"]');
     await input.setValue("4");
     await $("button=Apply").click();
     expect(await context().getValue()).toBe("4");

@@ -31,23 +31,23 @@ describe("Quick review", () => {
     await browser.saveScreenshot("/tmp/drift-overview7.png");
     await $("button=Compare 1 file").click();
     expect(await $(".diff-view-filepath").getText()).toBe("draft.md");
-    await $("button=Overview").click();
+    await $("button=List").click();
     expect(await browser.execute(() => {
-      const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="Continuous"]')!;
+      const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="All together"]')!;
       if (!button.title) return false;
       button.click();
       return button.getAttribute("aria-busy") === "true" && !!button.querySelector(".drift-loading");
     })).toBe(true);
     await $(".diff-view-toolbar").waitForDisplayed();
     expect(await $(".drift-loading").isExisting()).toBe(false);
-    await $('[aria-label="Collapse all files"]').click();
+    await $('[aria-label="Hide all comparisons"]').click();
     await browser.saveScreenshot("/tmp/drift-compact.png");
     await ObsidianApp.clickFileMenu("changed.md", "Restore old version");
     await $(".modal").$("button=Cancel").click();
     expect(await ObsidianApp.readFileFromVault("changed.md")).toBe("current");
     await $("button=Compare 1 file").click();
     expect(await browser.execute(() => {
-      const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="Continuous"]')!;
+      const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="All together"]')!;
       if (!button.title) return false;
       button.click();
       return button.getAttribute("aria-busy") === "true" && !!button.querySelector(".drift-loading");

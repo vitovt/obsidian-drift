@@ -1,6 +1,7 @@
 import {Component} from "obsidian";
 import {changeMarks, revealChange, type ChangeMark, type Section} from "./changePositions";
 
+const kinds = {added: "added", removed: "removed", modified: "changed"};
 const symbols = {added: "+", removed: "−", modified: "±"};
 
 /** One track for the actual scroll area, including every expanded file in Continuous. */
@@ -18,9 +19,9 @@ export class ChangeScrollbar extends Component {
 	constructor(private area: HTMLElement, private sections: Map<string, Section>, refresh: () => void) {
 		super();
 		const track = this.track = area.parentElement!.createDiv({cls: "drift-change-track", attr: {
-			role: "scrollbar", tabindex: "0", "aria-label": "Diff overview", "aria-orientation": "vertical",
+			role: "scrollbar", tabindex: "0", "aria-label": "Map of changes", "aria-orientation": "vertical",
 			"aria-valuemin": "0", "aria-valuemax": "100",
-			title: "Drag to scroll · Select a change to jump to it",
+			title: "Map of changes · Select a mark to go to the change",
 		}});
 		area.id = "drift-scroll-" + crypto.randomUUID();
 		track.setAttribute("aria-controls", area.id);
@@ -139,7 +140,7 @@ export class ChangeScrollbar extends Component {
 		this.buckets.forEach((group, row) => {
 			const first = group[0]!;
 			const kind = group.every(mark => mark.kind === first.kind) ? first.kind : "modified";
-			const label = first.path + " · Change " + (first.index + 1) + " · " + first.kind;
+			const label = first.path + " · Change " + (first.index + 1) + " · " + kinds[first.kind];
 			const marker = this.markers.createSpan({cls: "drift-change-mark is-" + kind, text: symbols[kind], attr: {
 				"data-bucket": String(row), title: group.length === 1 ? label : label + " · " + (group.length - 1) + " more",
 			}});

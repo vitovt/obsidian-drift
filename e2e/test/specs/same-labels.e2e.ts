@@ -39,9 +39,9 @@ describe("Labels in the lists", () => {
     await browser.saveScreenshot("/tmp/drift-labels-menu.png");
     await $(".menu-item-title*=Restore old version").click();
     await $(".modal").$("button=Cancel").click();
-    await $("button=Continuous").click();
+    await $("button=All together").click();
     await $(".diff-view-toolbar").waitForDisplayed();
-    await $('[aria-label="Collapse all files"]').click();
+    await $('[aria-label="Hide all comparisons"]').click();
     const continuous = await browser.execute(() => Object.fromEntries([...document.querySelectorAll(".diff-view-section-header")].map(row =>
       [row.querySelector(".drift-compact-title")!.getAttribute("title"), [row.querySelector(".drift-kind")!.textContent,
         row.querySelector(".diff-view-btn-accept")!.textContent]])));

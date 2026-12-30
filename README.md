@@ -10,9 +10,7 @@ Use the checkboxes to choose files. The buttons above the list then use only tho
 
 One button above the list is **Select all** if nothing is selected, and **Select none** if something is selected. **Select none** also clears files that the filter hides. The line beside it shows the numbers, for example "3 of 7 files shown · 2 selected · 1 more selected but hidden". Files that the filter hides never change. **Show all files** removes the filter and keeps your selection.
 
-The **Word wrap** and **Word-level highlighting** icons beside the context selector toggle the same saved options as Settings. Active buttons show which options are enabled, and changes apply to all open diff panels.
-
-Review shows **Restore original** beside the keep button. The **Open file in new tab** button in Review, or **… → Open file in new tab** in Continuous, opens the current file on disk in a new tab without applying or closing its review. It opens the current path of a renamed file, and is hidden for missing files. Edited review drafts remain in the comparison until explicitly saved.
+**Open file in new tab** opens the note as it is on disk. It does not change the list, and it does not include your edit in Drift. In **One by one** it is a button. In the other views it is in the **…** menu.
 
 ## Renamed files
 
@@ -84,7 +82,7 @@ Routine saves wait for five seconds without changes, so continuous typing keeps 
 
 ## Review actions
 
-The left pane shows **Original**. The right pane shows **Result (Editable)**. Restoring a block with the arrow, typing in Result, and Undo/Redo change the draft only.
+The left side shows the **Old version**. The right side shows the **New version**, and you can edit it. The arrow beside a change (**Restore this part**) puts the old text back in the new version. Drift does not write to the file until you select **Save my edit**.
 
 Each file has one status. If the status has a question mark, you must answer. The other files are ready to keep.
 
@@ -145,9 +143,9 @@ If deletion arrives first, its unresolved review can match a creation delivered 
 
 Drift opens in a background tab by default. Enable **Focus diff tab on external change** to switch automatically. Use **Open diff viewer** to reopen it.
 
-If a file changes and later returns to its Original, its review keeps the status **Unchanged**, including after restart. Expand it to see the explanation in a multi-file list. The comparison collapses automatically and can be expanded for inspection. **Close review** checks the current file and closes the review without writing it; if new changes arrive, the ordinary comparison reopens instead. Existing equal-text reviews also show the status, without claiming an earlier reversion that Drift did not record. Edited or saved drafts, conflicts and pending lifecycle decisions keep their normal controls.
+If a file changes and later gets its old text back, it stays in the list with the status **No difference**, also after a restart. **Keep** removes it from the list. If the file changes again, the comparison comes back.
 
-Comparisons support collapsible unchanged regions, per-file collapse, synchronized scrolling, and a shared horizontal scrollbar. **Word wrap** is off by default. **Word-level highlighting** uses patience diff for line alignment and character diff inside changed blocks. **High-contrast word highlighting** adds red/green backgrounds with white text. Changing the diff algorithm preserves draft text and available session history. Suggestion updates preserve existing comparison editors, selection, and scroll position.
+A comparison folds the lines without changes. If a line is too long, one scroll bar moves both versions sideways. The two icons beside the number of nearby lines are **Wrap long lines** and **Mark changed words**. The settings have the same names. Both are off by default. They do not change your edits.
 
 ## Export a review
 
@@ -206,41 +204,48 @@ Notes/day-?.md
 
 Ignored paths do not create new content, creation, rename or deletion reviews, including changes found at startup. Automatic rename matching skips them. Existing reviews and drafts remain available and continue tracking their current file; manual linking/search remains available. Checkpoints still follow observed contents, so removing an entry resumes detection from the latest observed version.
 
-## Navigate reviews
+## Views
 
-Scroll through files and comparisons in one list. The expanded file's header keeps its actions visible. Use **Previous file** and **Next file** to open another review without resolving the current one. **Top of file** returns to the header and any rename decisions. **Bottom of file** jumps to the end of the comparison.
+| View | Use it to |
+| --- | --- |
+| **List** | See all files in a list, by folder. You can find, filter and select files, and keep a full folder. |
+| **One by one** | See one file at a time. |
+| **All together** | See all comparisons on one page. |
 
-**Previous change** and **Next change** move between changed blocks in the current expanded file without editing the draft or moving the caret. A dash before the total means you are above the first change. The counters follow the top of the visible list as you scroll.
+All views show the same status and the same buttons for a file. Your edits, the selection and the scroll position stay when you change the view. In **One by one**, **Esc** goes back to the view before.
 
-Resolving the expanded file at the top of the list advances to the next pending file, wrapping to the first if needed. Drift goes to the first changed block unless there are review decisions such as a rename or conflict to show first. Resolving a collapsed row or using bulk actions keeps the list compact. To skip a file and leave it pending, select **Next file**.
+**List** shows for each file the number of added and removed lines, for example **+3 −1**, or how similar a renamed file is. It does not count lines in files with more than 128,000 characters together. The icons above the list are **Open all folders**, **Close all folders** and **Select all**. **Find** also accepts a folder: type `Work/` to see all files in Work and its subfolders. **Compare** opens the file in **One by one**, with only the files that the filter shows.
+
+**All together** starts with hidden comparisons if there are more than 20 files, because many open comparisons are slow. Click a file to show or hide its comparison. **Show all comparisons** asks first if there are more than 20 files. If you hide a comparison, your edit and its undo history stay.
+
+**Settings → Drift → Default view** sets the view at the start. **Automatic** uses **List** for five or more files, and **All together** for fewer. New changes do not change the view of an open tab.
+
+### Move between files and changes
+
+**Previous file** and **Next file** do not make a decision. The file stays in the list. **Previous change** and **Next change** go to the parts that changed. "Change 0 of 3" means that you are above the first change. **Go to top** and **Go to bottom** stay in the same file.
+
+After a decision in **One by one**, or for the open file at the top of **All together**, Drift goes to the next file. If a file has a question about its name, Drift shows the question first.
 
 ## Keep many files
 
-### Accept a folder
+**Keep folder (N)** keeps the files in one folder. It works immediately, and you can undo it for one minute. It does not include subfolders. Files with a question stay in the list, so N is the number of files that Drift will keep. This button ignores the checkboxes. In **List** it is on the folder row, and with a filter it is **Keep shown files (N)**. In **All together** it is in the **…** menu of each file.
 
-Overview and Continuous show the same status and the same main button for each file. **Keep current**, **Keep deletion**, **Keep new file** and **Close review** act immediately. A file that needs a decision shows only **Review**. Select **…** for the other file actions.
-
-**Keep folder (N)** keeps the files in one folder. It works immediately, and you can undo it for one minute. It does not include subfolders. Files with a question stay in the list, so N is the number of files that Drift will keep. This button ignores the checkboxes. In Overview it is on the folder row. In Continuous it is in the **…** menu of each file.
-
-To work with subfolders too, use **Select folder** in the toolbar. If subfolders have files, the list shows two choices: "Work" and "Work and subfolders". Your choice replaces the checkbox selection. Then use the buttons above the list.
-
-## Review modes
-
-Open a file from **Overview** or select **Review** in the top bar to work on a single file with the file actions, pane labels, Undo and Redo pinned above the diff. Select **Overview** or **Continuous** to return to that list. Reopening the same comparison restores your scroll position. **Previous file** and **Next file** move without accepting changes. Resolving a file advances to the next pending review.
-
-**Continuous** shows the original expandable list with the existing bulk actions, export, and sticky headers. Switching views preserves drafts and session undo history. With more than 20 pending reviews, files start collapsed so that the list opens quickly. Files you expand stay expanded when you switch views. **Expand all files** then asks for confirmation, because many open comparisons can be slow and use a lot of memory. Collapsing a file frees its editors; drafts and undo history stay, but unchanged blocks that you opened fold again.
-
-**Overview** groups pending files by their immediate folder. The icons above the list expand or collapse all folders and select or deselect all files. They act only on files that match the current filter. Filter by path or change type. The line counts compare Original and Result and are omitted for comparisons over 128 Ki characters. A possible rename shows its similarity score instead. Select a filename or **Review** to step through the matching files. Returning to **Overview** retains your search, filter, selection, collapsed folders and scroll position.
-
-A folder checkbox and **Keep folder** cover the matching rows directly under that heading. Search for a folder path ending in `/` to include descendants across headings. With a filter, the buttons apply only to matching files, including files in collapsed groups. 
-
-Choose **Settings → Drift → Review display → Default view** to start in a particular mode. **Automatic** opens Overview when a tab starts with five or more pending files and Continuous for smaller queues. Incoming changes never switch an open tab to another mode just because the count increased.
+To work with subfolders too, use **Select a folder** in **All together**. If subfolders have files, the list shows two choices: "Work" and "Work and subfolders". Your choice replaces the checkbox selection. Then use the buttons above the list.
 
 ### Review shortcuts
 
-With Drift active in Review or Continuous, use **J / K** for next / previous file and **N / P** for next / previous change. **Esc** returns from Review to the view you came from. Click the navigation bar to leave the editor before using letter shortcuts. Disable these keys in **Settings → Drift → Review display → Review shortcuts**.
+In **One by one** and **All together** you can use these keys. Click outside the text first, because letters go into the text while you edit. You can turn the keys off in **Settings → Drift → Review shortcuts**.
 
-On an expanded file, **A** keeps the current version and advances. **Ctrl+Enter** (or **Cmd+Enter**) saves an edited result, including from the editor. **R** asks before restoring the original or trashing a new file. On an inline move, **A** invokes the displayed primary action. Other linked reviews open the group preview. **A** also acknowledges a clean deletion. For missing files requiring recovery, conflicts and saved drafts, use the explicit file actions.
+| Key | Action |
+| --- | --- |
+| **J** / **K** | Next file / previous file |
+| **N** / **P** | Next change / previous change |
+| **A** | **Keep**, **Keep deleted** or **Yes, keep** |
+| **R** | **Restore old version** or **Move to trash**. Drift asks first. |
+| **Ctrl+Enter** (Mac: **Cmd+Enter**) | **Save my edit**, also while you edit |
+| **Esc** | Go back from **One by one** |
+
+If a key does not work for the file, Drift tells you to use the buttons.
 
 ### Undo a keep
 
@@ -262,22 +267,14 @@ Rules apply to future changes in a vault-relative folder and its subfolders. The
 
 Both paths must allow rename tracking for a move to be linked. Existing pending reviews and drafts remain subject to review. Skipped content changes update the baseline silently, including changes detected on startup. They cannot be reopened with Undo keep. Rules apply regardless of who made the change.
 
-### Diff overview scrollbar
+### Map of changes
 
-In **Review** and **Continuous**, the right edge of a scrollable diff shows the visible portion as an outlined handle. Green **+** marks additions, red **−** marks removals and amber **±** marks replacements. Continuous includes all expanded files. Hover over a marker to see its file and change number. Select it to jump below the pinned header. Nearby changes share a marker that opens the first change. Use **Next change** for the others.
+The bar at the right side of the comparison is a map. Green **+** is added text, red **−** is removed text, and amber **±** is changed text. Select a mark to go to the change. If changes are near each other, they have one mark, and it goes to the first change. The outlined part shows where you are. You can drag it, or use the mouse wheel, the arrow keys, Page Up, Page Down, Home and End.
 
-Drag the handle, click the track, or use the mouse wheel to scroll. With the scrollbar focused using Tab, use the arrow keys, Page Up, Page Down, Home or End. The track does not add a toolbar row.
+### Nearby lines
 
-### Review context lines
+This list sets how many lines Drift shows around each change. The default is **3 nearby lines**. **0 nearby lines** shows only the changes. **All lines** shows the full file. **Other number…** accepts any number from 0.
 
-Use the context selector in the Continuous summary row or beside the display controls in Review. **Settings → Drift → Review display → Review context lines** offers the same choices.
+Select "N lines without changes" to show these lines on both sides. Select it again to hide them. Drift saves your choice. It does not change your edits or the export.
 
-- **Changes only** folds all unchanged lines outside the changed blocks.
-- **±3 lines** (default) includes three unchanged lines before and after each block. Choose another preset or **Custom…** for any non-negative whole number. Overlapping context is shown once.
-- **Full file** shows the entire comparison without folds.
-
-Select an unchanged-line count in either pane to expand that gap on both sides. Select it again to fold it. The display choice and last custom count persist across reloads. Changing the context leaves the draft, undo history, and export context untouched.
-
-Restoring a block refolds the unchanged text. Undo makes the changed block visible again. Gaps you opened manually stay open while editing. If no differences remain, the full comparison stays readable.
-
-The mode buttons stay at the top in all views. Review opens the current filtered list. File navigation stays on the left and change navigation on the right. Continuous places bulk restore and export in **More bulk actions** (…).
+If you restore a part, its lines fold again, and undo shows them again. Lines that you opened stay open while you edit.

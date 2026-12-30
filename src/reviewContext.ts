@@ -5,6 +5,9 @@ import type {ExternalDiffSettings} from "./settings";
 export type ReviewContext = number | "full";
 type Preferences = Pick<ExternalDiffSettings, "reviewContextLines" | "customReviewContext">;
 
+export const nearbyLines = "Nearby lines";
+export const nearbyHint = "How many lines to show around each change.";
+
 const presets = [0, 1, 2, 3, 5, 10, 20];
 
 export function updateContextSelect(select: HTMLSelectElement, settings: Preferences): void {
@@ -14,18 +17,17 @@ export function updateContextSelect(select: HTMLSelectElement, settings: Prefere
 	if (settings.customReviewContext) counts.add(settings.customReviewContext);
 	select.empty();
 	for (const count of [...counts].sort((a, b) => a - b)) {
-		const text = count === 0 ? "Changes only" : `±${count} ${count === 1 ? "line" : "lines"}`;
-		select.createEl("option", {value: String(count), text});
+		select.createEl("option", {value: String(count), text: `${count} nearby ${count === 1 ? "line" : "lines"}`});
 	}
-	select.createEl("option", {value: "full", text: "Full file"});
-	select.createEl("option", {value: "custom", text: "Custom…"});
+	select.createEl("option", {value: "full", text: "All lines"});
+	select.createEl("option", {value: "custom", text: "Other number…"});
 	select.value = String(current);
 }
 
 export function contextSelect(parent: HTMLElement, app: App, settings: Preferences, save: () => void): HTMLSelectElement {
 	const control = parent.createSpan({cls: "drift-context-control"});
 	const select = control.createEl("select", {cls: "drift-context", attr: {
-		"aria-label": "Review context lines", title: "Unchanged lines before and after each change",
+		"aria-label": nearbyLines, title: nearbyHint,
 	}});
 	const apply = (value: ReviewContext) => {
 		settings.reviewContextLines = value;
@@ -47,12 +49,12 @@ export function contextSelect(parent: HTMLElement, app: App, settings: Preferenc
 class ContextModal extends Modal {
 	constructor(app: App, private initial: ReviewContext, private apply: (value: number) => void) { super(app); }
 	onOpen(): void {
-		this.titleEl.setText("Review context lines");
+		this.titleEl.setText(nearbyLines);
 		const form = this.contentEl.createEl("form");
-		const field = new Setting(form).setName("Lines on each side")
-			.setDesc("Enter a whole number. Zero shows only changed blocks.");
+		const field = new Setting(form).setName(nearbyLines)
+			.setDesc("Enter 0 or more.");
 		const input = field.controlEl.createEl("input", {type: "number", attr: {
-			min: "0", max: String(Number.MAX_SAFE_INTEGER), step: "1", required: "", "aria-label": "Lines on each side",
+			min: "0", max: String(Number.MAX_SAFE_INTEGER), step: "1", required: "", "aria-label": nearbyLines,
 		}});
 		input.value = this.initial === "full" ? "" : String(this.initial);
 		const actions = new Setting(form);

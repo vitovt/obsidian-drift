@@ -24,9 +24,9 @@ describe("Large Continuous lists", () => {
     await seed(20, "Continuous");
     await ObsidianApp.waitForDiffSectionCount(20);
     expect(await expanded()).toBe(20);
-    await $('[aria-label="Collapse all files"]').click();
+    await $('[aria-label="Hide all comparisons"]').click();
     expect(await $$(".diff-view-section .cm-editor").length).toBe(0);
-    await $('[aria-label="Expand all files"]').click();
+    await $('[aria-label="Show all comparisons"]').click();
     expect(await expanded()).toBe(20);
     expect(await $(".modal").isExisting()).toBe(false);
   });
@@ -35,30 +35,30 @@ describe("Large Continuous lists", () => {
     await seed(21, "Continuous");
     await ObsidianApp.waitForDiffSectionCount(21);
     expect(await expanded()).toBe(0);
-    await $('[aria-label="Expand all files"]').click();
-    expect(await $(".modal").getText()).toContain("Expand 21 comparisons?");
+    await $('[aria-label="Show all comparisons"]').click();
+    expect(await $(".modal").getText()).toContain("Show 21 comparisons?");
     await $(".modal").$("button=Cancel").click();
     expect(await expanded()).toBe(0);
-    await $('[aria-label="Expand all files"]').click();
-    await $(".modal").$("button=Continue").click();
+    await $('[aria-label="Show all comparisons"]').click();
+    await $(".modal").$("button=Show comparisons").click();
     await browser.waitUntil(async () => (await expanded()) === 21);
     await browser.waitUntil(async () => !(await $(".drift-loading").isExisting()));
   });
 
   it("remembers opened files across views and collapses new arrivals", async () => {
     await seed(21, "Overview");
-    await $("button=Continuous").click();
+    await $("button=All together").click();
     await ObsidianApp.waitForDiffSectionCount(21);
     expect(await expanded()).toBe(0);
     await $(".diff-view-section-left").click();
-    await $("button=Overview").click();
+    await $("button=List").click();
     await browser.execute(() => {
       // @ts-expect-error Obsidian global
       const plugin = app.plugins.plugins.drift;
       plugin.pendingDiffs.set("later.md", plugin.makeDiffCallbacks("later.md", "original", "current"));
       plugin.getExistingDiffView().syncFiles(plugin.pendingDiffs);
     });
-    await $("button=Continuous").click();
+    await $("button=All together").click();
     await ObsidianApp.waitForDiffSectionCount(22);
     expect(await expanded()).toBe(1);
   });

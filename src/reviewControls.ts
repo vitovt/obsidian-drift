@@ -2,6 +2,8 @@ import {Component, setIcon, setTooltip} from "obsidian";
 import {redo, redoDepth, undo, undoDepth} from "@codemirror/commands";
 import type {EditorView} from "@codemirror/view";
 
+export const editableVersion = "New version (you can edit)";
+
 /** Labels and draft actions, kept outside the scrolling editor content. */
 export class ReviewControls extends Component {
 	readonly labels: HTMLElement;
@@ -18,11 +20,10 @@ export class ReviewControls extends Component {
 		this.labels = labels;
 		this.register(() => labels.remove());
 		const original = labels.createDiv({cls: "diff-view-original-label"});
-		original.createSpan({text: "Original"});
-		this.missingLabel = original.createSpan({text: "— file missing", cls: "diff-view-file-missing"});
-		setTooltip(this.missingLabel, "The file may have been deleted, moved, or renamed.");
+		original.createSpan({text: "Old version"});
+		this.missingLabel = original.createSpan({cls: "diff-view-file-missing"});
 		const result = labels.createDiv({cls: "diff-view-result-label"});
-		this.resultLabel = result.createSpan({text: "Result (Editable)"});
+		this.resultLabel = result.createSpan({text: editableVersion});
 
 		const actions = result.createDiv({cls: "diff-view-history-actions"});
 		this.undoButton = actions.createEl("button", {cls: "clickable-icon", attr: {"aria-label": "Undo"}});
@@ -45,16 +46,17 @@ export class ReviewControls extends Component {
 
 	update(conflicted: boolean, missing = false, deleted = false): void {
 		this.missingLabel.toggle(missing);
-		this.missingLabel.setText(deleted ? "— file deleted" : "— file missing");
-		this.resultLabel.setText(deleted && !this.getEditor()?.state.doc.length ? "File deleted" : "Result (Editable)");
+		this.missingLabel.setText(deleted ? "Deleted" : "Deleted?");
+		setTooltip(this.missingLabel, deleted ? "" : "Drift did not see what happened to this file.");
+		this.resultLabel.setText(deleted && !this.getEditor()?.state.doc.length ? "Deleted" : editableVersion);
 		const editor = this.getEditor();
 		this.undoButton.disabled = !editor || undoDepth(editor.state) === 0;
 		this.redoButton.disabled = !editor || redoDepth(editor.state) === 0;
 		this.statusRow.toggle(missing || conflicted);
 		this.status.setText(missing
-			? deleted ? "Keep the deletion or explicitly restore a saved version." : "File missing. Restore the result, restore the original, or discard this review."
+			? "Keep the file deleted, or restore it."
 			: conflicted
-			? "File changed again. Review the latest version before applying your draft."
+			? "The file changed again. Compare it with your edit before you save."
 			: "");
 	}
 }

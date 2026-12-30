@@ -46,8 +46,8 @@ export class ReviewNavigation extends Component {
 		this.previousChange.addClass("drift-first-change");
 		this.changeCount = bar.createSpan({cls: "drift-counter"});
 		this.nextChange = button("Next change", "arrow-down", () => this.jump(1));
-		button("Top of file", "arrow-up-to-line", () => this.edge(false));
-		button("Bottom of file", "arrow-down-to-line", () => this.edge(true));
+		button("Go to top", "arrow-up-to-line", () => this.edge(false));
+		button("Go to bottom", "arrow-down-to-line", () => this.edge(true));
 		this.registerDomEvent(area, "scroll", () => this.refresh(false));
 		const observer = new ResizeObserver(() => this.refresh());
 		observer.observe(area);
@@ -97,8 +97,8 @@ export class ReviewNavigation extends Component {
 			const count = merge?.chunks.length ?? 0;
 			const position = this.focus?.index ?? file;
 			const total = this.focus?.count ?? this.sections.size;
-			this.fileCount.setText(`File ${position + 1} / ${total}`);
-			this.changeCount.setText(count ? `Change ${change < 0 ? "–" : change + 1} / ${count}` : "Change —");
+			this.fileCount.setText(`File ${position + 1} of ${total}`);
+			this.changeCount.setText(`Change ${change + 1} of ${count}`);
 			this.previousFile.disabled = position <= 0;
 			this.nextFile.disabled = position < 0 || position + 1 >= total;
 			this.previousChange.disabled = change <= 0;

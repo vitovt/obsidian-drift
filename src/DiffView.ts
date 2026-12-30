@@ -24,7 +24,7 @@ import {Overview} from "./overview";
 import {initialMode, reviewBar, reviewDisplay, whileLoading, type ViewMode} from "./viewModes";
 import {alignSection, rememberPosition, visibleIndex} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
-import {ReviewControls} from "./reviewControls";
+import {editableVersion, ReviewControls} from "./reviewControls";
 import {hasDraft, unresolvedRename, renameOnly, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
 import {createHorizontalScrollSync, synchronizedScroll} from "./syncScroll";
 import {patienceDiff} from "./patienceDiff";
@@ -69,6 +69,8 @@ function lineDiff(a: string, b: string): readonly Change[] {
 	}
 	return changes;
 }
+
+const cannotOpen = "Drift cannot open this file.";
 
 /** Each comparison needs two editors, so longer lists start collapsed. */
 const LARGE_REVIEW = 20;
@@ -292,7 +294,7 @@ export class DiffView extends ItemView {
 		}
 		if (section.openButton) {
 			section.openButton.disabled = !(this.app.vault.getAbstractFileByPath(path) instanceof TFile);
-			setTooltip(section.openButton, section.openButton.disabled ? "File missing. Restore or link it before opening." : "Open file in new tab");
+			setTooltip(section.openButton, section.openButton.disabled ? cannotOpen : "Open file in new tab");
 		}
 		const unchanged = noContentChanges(diff);
 		if (section.unchanged !== unchanged) {
@@ -301,9 +303,6 @@ export class DiffView extends ItemView {
 			if (section.mergeContainer?.isConnected) this.setExpanded(path, section, section.expanded);
 		}
 		section.unchangedNote?.toggle(unchanged);
-		section.unchangedNote?.setText(diff.returnedToOriginal
-			? "This file changed earlier, then returned to the saved original. No content changes remain."
-			: "No changes remain. The current file contents match the saved original.");
 		this.updateFileActions(path, section);
 		section.reviewControls?.update(diff.conflicted, diff.missing, diff.deleted);
 		// During initial layout, count the whole queue once after all headers exist.
@@ -485,7 +484,7 @@ export class DiffView extends ItemView {
 		container.classList.toggle("drift-focused", this.mode === "Review");
 
 		if (this.sections.size === 0) {
-			container.createDiv({cls: "diff-view-empty", text: "No pending changes."});
+			container.createDiv({cls: "diff-view-empty", text: "All done. No files in the list."});
 			return;
 		}
 
@@ -593,7 +592,7 @@ export class DiffView extends ItemView {
 			section.rejectButton = rejectBtn;
 			section.compact = compactReview(left, path, section.diff, parent => this.overview.summary(parent, section.diff));
 			moreButton(actions, "More actions", button => this.openFileMenu(button, path, section));
-			section.unchangedNote = block.createDiv({cls: "diff-view-unchanged-note", attr: {role: "status", "aria-live": "polite"}});
+			section.unchangedNote = block.createDiv({cls: "diff-view-unchanged-note", text: "There is no difference now.", attr: {role: "status", "aria-live": "polite"}});
 			this.updateReviewStatus(path);
 			acceptBtn.addEventListener("click", e => {
 				e.stopPropagation();
@@ -724,11 +723,11 @@ export class DiffView extends ItemView {
 		this.toolbar = this.addChild(new DiffToolbar(container, this.sections.size > 1,
 			(value, button) => {
 				if (!value || this.sections.size <= LARGE_REVIEW) { this.foldAll(value); return; }
-				const count = [...this.sections.values()].filter(section => !section.expanded).length;
-				if (!count) return;
-				new ConfirmActionModal(this.app, `Expand ${count} ${count === 1 ? "comparison" : "comparisons"}?`,
-					"This can be slow and use a lot of memory. You can also expand files one at a time.",
-					"Continue", () => whileLoading(button, () => this.foldAll(true))).open();
+				const hidden = [...this.sections.values()].filter(section => !section.expanded).length;
+				if (!hidden) return;
+				new ConfirmActionModal(this.app, `Show ${count(hidden, "comparison")}?`,
+					"This can be slow. You can also open files one at a time.",
+					"Show comparisons", () => whileLoading(button, () => this.foldAll(true))).open();
 			}, () => {
 				const paths = this.bulkEntries().filter(([, section]) => !readyToKeep(section.diff)).map(([path]) => path);
 				if (paths[0]) { this.queue = paths; this.focusFile(paths[0]); }
@@ -823,14 +822,14 @@ export class DiffView extends ItemView {
 		section.displaysDeletion = readOnly;
 		if (move) {
 			const labels = section.mergeContainer.createDiv({cls: "diff-view-review-labels"});
-			labels.createSpan({text: "Original"});
-			labels.createSpan({text: "Destination on disk"});
+			labels.createSpan({text: "Old version"});
+			labels.createSpan({text: "New version"});
 		} else {
 			section.reviewControls = this.addChild(new ReviewControls(section.mergeContainer,
 				() => section.mergeView?.b));
 			if (this.mode === "Review") section.header?.appendChild(section.reviewControls.labels);
 			if (renameOnly(section.diff)) {
-				section.mergeContainer.createDiv({text: "No content changes.", cls: "diff-view-review-status"});
+				section.mergeContainer.createDiv({text: "Only the name changed.", cls: "diff-view-review-status"});
 				this.updateReviewStatus(path);
 				return;
 			}
@@ -869,7 +868,7 @@ export class DiffView extends ItemView {
 					...(section.diff.editorState && !readOnly ? [historyField.init(() => section.diff.editorState!.field(historyField))] : []),
 					keymap.of([...historyKeymap, ...defaultKeymap]),
 					drawSelection(),
-					EditorView.contentAttributes.of({"aria-label": move ? "Destination on disk" : "Result, editable draft"}),
+					EditorView.contentAttributes.of({"aria-label": move ? "New version" : editableVersion}),
 					EditorView.updateListener.of(update => {
 						if (move) { if (update.geometryChanged) this.reviewNavigation?.refresh(); return; }
 						if (!section.displaysDeletion) section.diff.editorState = update.state;
@@ -902,8 +901,8 @@ export class DiffView extends ItemView {
 				const btn = createEl("button");
 				btn.className = "diff-view-revert-btn";
 				btn.textContent = "→";
-				btn.title = "Restore original block";
-				btn.setAttribute("aria-label", "Restore original block");
+				btn.title = "Restore this part";
+				btn.setAttribute("aria-label", "Restore this part");
 				return btn;
 			},
 			highlightChanges: true,
@@ -923,11 +922,11 @@ export class DiffView extends ItemView {
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!(file instanceof TFile)) {
 			this.updateReviewStatus(path);
-			new Notice("The file is missing. Restore or link it before opening.");
+			new Notice(cannotOpen);
 			return;
 		}
 		try { await this.app.workspace.getLeaf("tab").openFile(file); }
-		catch { new Notice("Could not open the file. The review remains open."); }
+		catch { new Notice(cannotOpen); }
 	}
 
 	/** Accept current state of editor B (includes any partial chunk reverts). */

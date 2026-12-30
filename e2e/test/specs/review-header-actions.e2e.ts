@@ -99,7 +99,7 @@ describe('Review header actions', () => {
     });
     await ObsidianApp.focusDiffTab();
     await ObsidianApp.waitForDiffSectionCount(20);
-    await $('[aria-label="Collapse all files"]').click();
+    await $('[aria-label="Hide all comparisons"]').click();
     const alignment = () => browser.execute(() => {
       const scroll = document.querySelector('.diff-view-scroll')!;
       const header = document.querySelector('.diff-view-section-header.is-expanded')!;
