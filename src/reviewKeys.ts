@@ -3,10 +3,10 @@ export const reviewKeys = {
 	k: "Previous file",
 	n: "Next change",
 	p: "Previous change",
-	a: "Keep current",
-	r: "Confirm restore",
-	"ctrl/cmd+enter": "Save edited result",
-	escape: "Back to previous view",
+	a: "Keep",
+	r: "Restore old version (asks first)",
+	"ctrl/cmd+enter": "Save my edit",
+	escape: "Go back",
 };
 
 export type ReviewKey = keyof typeof reviewKeys;

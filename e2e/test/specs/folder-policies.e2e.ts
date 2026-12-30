@@ -10,9 +10,9 @@ describe("Folder policies", () => {
     });
     const setPolicy = async (value: string) => {
       await $('.nav-folder-title[data-path="Generated"]').click({button: "right"});
-      await $("div=Folder review policy…").click();
+      await $("div=Folder rule…").click();
       await $(".drift-policy select").selectByAttribute("value", value);
-      await $(".drift-policy").$("button=Save policy").click();
+      await $(".drift-policy").$("button=Save rule").click();
       await $(".drift-policy").waitForExist({reverse: true});
     };
     await setPolicy("edits");
@@ -51,9 +51,9 @@ describe("Folder policies", () => {
         const node = [...document.querySelectorAll(".nn-navigation-pane-content span")].find(el => el.textContent === "NavigatorTest")!;
         node.dispatchEvent(new MouseEvent("contextmenu", {bubbles: true, cancelable: true, button: 2, clientX: 120, clientY: 160}));
       });
-      await $("div=Folder review policy…").waitForDisplayed();
-      expect((await $$("div=Folder review policy…")).length).toBe(1);
-      await $("div=Folder review policy…").click();
+      await $("div=Folder rule…").waitForDisplayed();
+      expect((await $$("div=Folder rule…")).length).toBe(1);
+      await $("div=Folder rule…").click();
       expect(await $(".drift-policy strong").getText()).toBe("NavigatorTest/");
       await $(".drift-policy").$("button=Cancel").click();
     }

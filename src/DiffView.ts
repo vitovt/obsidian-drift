@@ -223,7 +223,7 @@ export class DiffView extends ItemView {
 
 	getDisplayText(): string {
 		const count = this.sections.size;
-		return count ? `Diffs (${count})` : "External Diffs";
+		return count ? `Drift (${count})` : "Drift";
 	}
 
 	getIcon(): string {

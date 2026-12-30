@@ -1,6 +1,6 @@
 # Drift
 
-Review changes to Markdown notes in one place inside Obsidian. Drift compares the previous text with changes from external editors, AI agents, scripts, plugins, and synchronization tools, and lets you keep the current file, restore the original, or edit a result draft before saving.
+Review changes to Markdown notes in one place inside Obsidian. Drift compares the previous text with changes from external editors, AI agents, scripts, plugins, and synchronization tools, and lets you keep the file, restore the old version, or edit the new version before you save it.
 
 ![Drift demo](demo.gif)
 
@@ -30,45 +30,48 @@ If a file is not there and Drift finds a similar file, the status is **Renamed?*
 
 **Ask again** also works after a restart. Your edits are safe, but the undo history of the editor is not saved. It is not in the menu if the rename is from an older version of Drift that did not save the two files.
 
-## Settings layout
+## Settings
 
-Dependent controls share an indented block with a vertical divider. **High-contrast word highlighting** appears below **Word-level highlighting** only while it is enabled; hiding it preserves its value. Editor API event filters and File API child switches use the same layout. **Debug log location** is also indented beneath Debug logging, but remains available after logging is disabled so the completed log path can still be copied.
+Common settings are at the top. Rare settings are in **Advanced**. Some settings have more settings below them, with a line at the left side. These are visible only while the main setting is on. If you turn it off, Drift keeps their values.
 
-## What gets reviewed
-
-**Review file API operations** is a master switch with three indented child settings. Turning it off hides the children and preserves their values:
-
-- **Review file content changes** defaults on: text written through file APIs by plugins, integrations, or Obsidian. Initial file creation also follows **Review newly created files**.
-- **Review file renames and moves** defaults off: includes manual renames and moves in Obsidian as well as plugin operations.
-- **Review file deletions** defaults off: includes manual deletions in Obsidian as well as plugin operations.
-
-The rename and deletion children also require **Track renames and deletions**. External filesystem operations continue to follow the existing external detection settings. Existing reviews follow ignored internal renames without adding a new original-path change. These defaults also apply when upgrading from settings that do not yet contain the child options; the saved master-switch value is retained. Editor API review remains independent.
-
-
-| Setting | Default | Behavior |
+| Setting | Default | What it does |
 | --- | --- | --- |
-| Enable change detection | On | Review changes to known Markdown files. |
-| Review newly created files | **Off** | New files establish a baseline and remain eligible for rename matching. Later edits are reviewed. Enable to review the initial creation too. |
-| Ignore changes to empty files | Off | When enabled, the first content written to a zero-character file becomes its baseline. Whitespace is not empty. Existing reviews are preserved. This is independent of reviewing new files. |
-| Review other editor changes | Off | Include typing, pasting, and changes not recognized as Editor API calls, including plugins that modify CodeMirror directly. |
-| Review Editor API changes (experimental) | Off | Review programmatic calls through supported Editor API methods, including link-title formatting. This identifies a write path, not the author. |
-| Review file API operations | On | Include operations through Obsidian file APIs, from plugins, integrations, or Obsidian itself. Supported Editor API calls follow **Review Editor API changes**; other editor changes follow **Review other editor changes**. |
-| Review changes made while closed | On | Store local Markdown content checkpoints and compare them during the next startup. |
-| Track renames and deletions (experimental) | Off | Review missing files and suggest possible renames. |
+| Track changes | On | Shows changes to known Markdown notes. While it is on, changes from outside Obsidian are always included. |
+| Show changes made while Obsidian was closed | On | Saves a copy of your notes and compares them at the next start. |
+| Files to ignore | Empty | See [Files to ignore](#files-to-ignore). |
+| Folder rules | None | See [Folder rules](#folder-rules). |
+| Show new files | **Off** | Shows a new note in the list when it appears. If it is off, Drift shows only later changes to the note. A new note can still be the new name of a missing note. |
+| Show renamed and deleted files (experimental) | Off | Shows missing notes and asks if a note was renamed. |
+| Ignore the first text in an empty file | Off | The first text in a file with zero characters does not open a comparison. A space is also a character. Files that are in the list stay there. This setting does not depend on **Show new files**. |
+
+These settings are in **Advanced**:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Show changes made by plugins | On | Includes changes through the file API of Obsidian: by plugins, by connected tools, or by Obsidian itself. |
+| — Text changes | On | Text that is written to files. For new files, **Show new files** must also be on. |
+| — Renamed and moved files | Off | Also includes what you rename and move in Obsidian. **Show renamed and deleted files** must also be on. |
+| — Deleted files | Off | Also includes what you delete in Obsidian. **Show renamed and deleted files** must also be on. |
+| Show changes that plugins make in an open note (experimental) | Off | Includes changes through the Editor API, for example a plugin that adds the title of a link. |
+| — Count these events as my typing | List | See below. |
+| Show my own typing | Off | Includes typing, pasting, and all changes in the editor that Drift does not recognise as Editor API calls. |
+| Error log | Off | Writes a log for a bug report. It contains file names, but no note text. **Copy location** also works after you turn the log off. |
+
+If you rename a file that is in the list, it stays in the list with its new name, also if renamed files are not shown.
 
 New-file events settle for 250 ms of inactivity (up to two seconds) so an empty creation event followed immediately by copied contents establishes one baseline. Edits after that settling period are reviewed.
 
-For example, with the defaults, copying `notes.md` into the vault creates **no review**. Editing it afterward creates a content review. If the copied file is a possible destination for a missing note, it can still appear as a rename candidate. Enabling **Ignore changes to empty files** additionally skips the first fill of an empty file.
+For example, with the defaults, copying `notes.md` into the vault creates **no review**. Editing it afterward creates a content review. If the copied file is a possible destination for a missing note, it can still appear as a rename candidate. Enabling **Ignore the first text in an empty file** additionally skips the first fill of an empty file.
 
 Origin detection uses editor transactions and file APIs. It cannot reliably identify every tool or distinguish an Obsidian file operation from a plugin using the same API. Unknown filesystem writes are treated as external. Disabling API review does not dismiss an existing external review: a later API write can instead mark it as needing a fresh comparison. An AI tool writing through an Obsidian API is covered by API review; one writing directly to disk is covered by external detection.
 
-On the `experimental/programmatic-editor-reviews` branch, **Review Editor API changes (experimental)** wraps `replaceRange`, `replaceSelection`, `setValue`, and `transaction` on open Markdown editors. For example, an existing plain URL followed by an API replacement produces Original = URL and Result = Markdown link. Successive plugin replacements continue the same review and preserve edited Result drafts. The option defaults off; existing saved preferences are retained. Its event-list controls are shown only while it is enabled, with their contents preserved when hidden. The fixed, disabled toggle beside **Changes outside Obsidian** indicates that external changes are always included while global detection is enabled.
+On the `experimental/programmatic-editor-reviews` branch, **Show changes that plugins make in an open note (experimental)** wraps `replaceRange`, `replaceSelection`, `setValue`, and `transaction` on open Markdown editors. For example, an existing plain URL followed by an API replacement gives the URL as the old version and the Markdown link as the new version. Successive plugin replacements continue the same review and preserve your edits in Drift. The option defaults off; existing saved preferences are retained. Its event-list controls are shown only while it is enabled, with their contents preserved when hidden.
 
 This is partial classification, not plugin attribution. Obsidian itself can call these APIs, including in response to user actions. Plugins that dispatch directly to CodeMirror, retained method references that bypass the wrappers, and calls before an editor is attached may not be recognized. A paste plugin can insert a placeholder through the API before fetching its title; that initial insertion can also be reviewed. There is no promise that every paste plugin produces a plain-URL baseline. Disabling API review does not discard an existing review.
 
-**Treat these events as manual edits**, below the Editor API toggle, controls which transaction annotations take precedence over the API route. Defaults are `input.type`, `input.paste`, `delete`, `undo`, and `redo`, one per line. Names are case-sensitive and match dot-separated subtypes (`delete` also matches `delete.backward`); wildcards are not supported. Blank lines and duplicate names are ignored. An empty field removes all exceptions. **Restore defaults** restores the initial list; changes apply immediately and persist across restarts.
+**Count these events as my typing**, below this setting, controls which transaction annotations take precedence over the API route. Defaults are `input.type`, `input.paste`, `delete`, `undo`, and `redo`, one per line. Names are case-sensitive and match dot-separated subtypes (`delete` also matches `delete.backward`); wildcards are not supported. Blank lines and duplicate names are ignored. An empty field removes all exceptions. **Use default list** restores the initial list; changes apply immediately and persist across restarts.
 
-Matching changes follow **Review other editor changes (probably not needed)**. Leave that toggle off to ignore them. This covers annotated typing, ordinary paste, and Markdown list continuation; a later unannotated Better Paste transformation can still create a review against the text you pasted. Plugins supplying matching annotations also follow the other-editor toggle: this is an event filter, not a plugin blacklist. Events without an annotation do not match. Copy additional names from `userEvents` in [the debug log](docs/editor-debug.md); debug defaults off.
+Matching changes follow **Show my own typing**. Leave it off to ignore them. This covers annotated typing, ordinary paste, and Markdown list continuation; a later unannotated Better Paste transformation can still create a review against the text you pasted. Plugins supplying matching annotations also follow **Show my own typing**: this is an event filter, not a plugin blacklist. Events without an annotation do not match. Copy additional names from `userEvents` in [the error log](docs/editor-debug.md), which is off by default.
 
 Wrappers mark only their synchronous call scope, support nested calls, and are restored on editor removal or plugin unload without replacing another plugin's newer wrapper. No stack inspection, vault scan, or new filesystem watcher is added. Drift also recognizes recent editor versions when delayed autosaves arrive, so an earlier URL save does not become a reverse review. Autosave matching is bounded to 64 versions and 8 Mi characters across files, with a 10-second lifetime.
 
@@ -76,7 +79,7 @@ The first run establishes the checkpoint; it cannot recover changes made before 
 
 Settings and a record index are stored in the plugin's `data.json`; checkpoint text and review drafts live in separate per-note JSON records in its `state/` directory inside the vault configuration folder. No telemetry or network requests are made by Drift. If your sync tool includes that folder, it can sync this data too. Sync or back up `data.json` and `state/` together. A missing or unreadable referenced record stops plugin loading rather than discarding saved state; finish synchronization or restore the missing record, then reload Drift. Older Drift versions cannot read the new record index.
 
-Disabling **Review changes made while closed** removes checkpoint references on the next save and cleans up their records; pending reviews and drafts remain.
+Disabling **Show changes made while Obsidian was closed** removes checkpoint references on the next save and cleans up their records; pending reviews and drafts remain.
 
 Routine saves wait for five seconds without changes, so continuous typing keeps checkpoints and drafts in memory. Settings changes save immediately, and plugin unload attempts a final save. Writes remain serialized. A changed note writes only its checkpoint and/or review record plus the index; unchanged records are reused, and a save with no changes does not write. Legacy `data.json` contents migrate automatically after their replacement records have been written successfully. Obsolete records are removed only after the new index saves. A single very large note or review can still make its own record expensive to save. An abrupt process or storage failure can lose changes since the last save, including a continuous typing session; unload saves are best-effort. Checkpoints are observations, not a version history or backup.
 
@@ -114,11 +117,11 @@ If you edit a note that is in the Drift list, Drift warns you before your edit i
 
 ## Renames and synchronization
 
-Enable **Track renames and deletions (experimental)** for this workflow. Upgrades combine the previous separate rename/deletion settings: if either was enabled, the combined setting is enabled.
+Enable **Show renamed and deleted files (experimental)** for this workflow. Upgrades combine the previous separate rename/deletion settings: if either was enabled, the combined setting is enabled.
 
-Confirmed Obsidian rename events move existing reviews to the new path, preserving their Original, draft, and session history. **Renamed from** retains the initial path through a chain of moves. Existing reviews follow recognized moves even when creating new lifecycle reviews is disabled. Recent candidate entries and saved suggestions also follow these events, including repeated file and folder moves, without renewing cache retention. An occupied destination cache entry or suggestion takes precedence over an incoming one. Files moved out of Markdown are removed from matching. Folder rename events migrate existing reviews and baselines without creating one review per unchanged child.
+Confirmed Obsidian rename events move existing reviews to the new path, preserving the old version, your edit, and the session history. Drift keeps the initial path through a chain of moves. Existing reviews follow recognized moves even when creating new lifecycle reviews is disabled. Recent candidate entries and saved suggestions also follow these events, including repeated file and folder moves, without renewing cache retention. An occupied destination cache entry or suggestion takes precedence over an incoming one. Files moved out of Markdown are removed from matching. Folder rename events migrate existing reviews and baselines without creating one review per unchanged child.
 
-External tools can deliver a rename as deletion plus creation, in either order. Drift compares a missing file's **last known contents** with recent creations. It checks identical contents and then overlap of word-sequence fingerprints. Original and edited Result are preserved separately.
+External tools can deliver a rename as deletion plus creation, in either order. Drift compares a missing file's **last known contents** with recent creations. It checks identical contents and then overlap of word-sequence fingerprints. The old version and your edit are preserved separately.
 
 - The number, for example **93% similar** or **100% same text**, compares the last text that Drift saw with the new file. It is a sign, not a proof.
 - **Yes, compare** joins the two files in the list. The old version comes from the missing file. The new version is the file on disk. If you edited one or both files in Drift, a popup asks which text to use.
@@ -141,7 +144,7 @@ If deletion arrives first, its unresolved review can match a creation delivered 
 
 ## Display and navigation
 
-Drift opens in a background tab by default. Enable **Focus diff tab on external change** to switch automatically. Use **Open diff viewer** to reopen it.
+Drift opens in a background tab by default. Enable **Go to Drift when a file changes** to switch automatically. Use the command **Drift: Open** to open it again.
 
 If a file changes and later gets its old text back, it stays in the list with the status **No difference**, also after a restart. **Keep** removes it from the list. If the file changes again, the comparison comes back.
 
@@ -186,13 +189,13 @@ Copy the three plugin files into a disposable test vault and reload Drift. `npm 
 
 End-to-end tests launch a separate Obsidian profile; see [test environment notes](e2e/LEARNINGS.md). Manual Dropbox testing requires another device and is listed separately in the checklist.
 
-Commands retain stable IDs: **Open diff viewer** and **Toggle external change detection**.
+The commands are **Drift: Open**, **Drift: Track changes: turn on or off** and **Drift: Undo keep**. Their IDs do not change, so your own keys continue to work.
 
 Persistence benchmark and profiling instructions: [Persistence performance](docs/persistence-performance.md).
 
-## Ignore list
+## Files to ignore
 
-Settings → Drift → **Ignore list** accepts one file, folder or shell pattern per line. Paths containing `/` start at the vault root; names without `/` match at any depth. Folder entries include descendants. Matching is case-sensitive: `*` matches within a name, `**` crosses folders, and `?` matches one character. Blank lines and lines starting with `#` are skipped. For example:
+**Settings → Drift → Files to ignore** accepts one file, folder or shell pattern per line. Paths containing `/` start at the vault root; names without `/` match at any depth. Folder entries include descendants. Matching is case-sensitive: `*` matches within a name, `**` crosses folders, and `?` matches one character. Blank lines and lines starting with `#` are skipped. For example:
 
 ```text
 Private/note.md
@@ -218,7 +221,7 @@ All views show the same status and the same buttons for a file. Your edits, the 
 
 **All together** starts with hidden comparisons if there are more than 20 files, because many open comparisons are slow. Click a file to show or hide its comparison. **Show all comparisons** asks first if there are more than 20 files. If you hide a comparison, your edit and its undo history stay.
 
-**Settings → Drift → Default view** sets the view at the start. **Automatic** uses **List** for five or more files, and **All together** for fewer. New changes do not change the view of an open tab.
+**Settings → Drift → Start with** sets the view at the start. **Automatic** uses **List** for five or more files, and **All together** for fewer. New changes do not change the view of an open tab.
 
 ### Move between files and changes
 
@@ -232,9 +235,9 @@ After a decision in **One by one**, or for the open file at the top of **All tog
 
 To work with subfolders too, use **Select a folder** in **All together**. If subfolders have files, the list shows two choices: "Work" and "Work and subfolders". Your choice replaces the checkbox selection. Then use the buttons above the list.
 
-### Review shortcuts
+### Keyboard keys
 
-In **One by one** and **All together** you can use these keys. Click outside the text first, because letters go into the text while you edit. You can turn the keys off in **Settings → Drift → Review shortcuts**.
+In **One by one** and **All together** you can use these keys. Click outside the text first, because letters go into the text while you edit. You can turn the keys off in **Settings → Drift → Keyboard keys**.
 
 | Key | Action |
 | --- | --- |
@@ -251,21 +254,21 @@ If a key does not work for the file, Drift tells you to use the buttons.
 
 For one minute after a manual keep, select **Undo keep** below the list. If the Drift tab is closed, the button is in the status bar. There is also a command, **Drift: Undo keep**. The latest single or bulk keep can be reopened even after the tab closes. Drift checks the entire batch and leaves it closed if a file has changed or a new review overlaps it. Undo reopens comparisons without writing notes. It expires on reload and does not reverse saves, restorations or trash operations.
 
-### Folder review policies
+### Folder rules
 
-Right-click a folder in the file explorer or Notebook Navigator (with folder menu support) and choose **Folder review policy…**, or use **Settings → Drift → Folder review policies → Add folder**. Choose a policy and select **Save policy**. To remove an override, edit it and choose **Inherit**.
+To set a rule, right-click a folder in the file list of Obsidian or in Notebook Navigator (with folder menu support) and select **Folder rule…**. You can also use **Settings → Drift → Folder rules → Add folder**. Choose a rule and select **Save rule**. To remove a rule, choose **Same as the folder above**.
 
-Rules apply to future changes in a vault-relative folder and its subfolders. The most specific folder wins. Rules are case-sensitive and stay at the configured path if a folder moves. The ignore list and disabled tracking options still take priority. No folders are trusted by default.
+A rule is for new changes in the folder and its subfolders. The rule of the nearest folder is used. Drift compares capital and small letters in folder names. If you move the folder, the rule stays at the old path. **Files to ignore** and the main settings are stronger than a rule. At first, no folder has a rule.
 
-| Policy | Changes that open reviews |
+| Rule | What Drift shows |
 | --- | --- |
-| Review all tracked changes | All enabled categories, including inside a trusted parent |
-| Auto-keep edits only | New files, renames and deletions |
-| Review edits and new files only | Content edits and creations |
-| Review renames and deletions only | Moves and deletions |
-| Ignore all changes | None |
+| Show all changes | All changes that the main settings allow, also inside a folder with another rule |
+| Keep text changes automatically. Show the rest | New, renamed and deleted files |
+| Show text changes and new files | Text changes and new files |
+| Show renamed and deleted files | Renamed and deleted files |
+| Ignore | Nothing |
 
-Both paths must allow rename tracking for a move to be linked. Existing pending reviews and drafts remain subject to review. Skipped content changes update the baseline silently, including changes detected on startup. They cannot be reopened with Undo keep. Rules apply regardless of who made the change.
+To join a renamed file, the rules of the old and the new folder must both show renamed files. Files that are in the list stay there, with your edits. Drift remembers the text that a rule skipped, also at the start, so it does not show it later. **Undo keep** does not work for these changes. It is not important who made the change.
 
 ### Map of changes
 

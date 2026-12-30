@@ -136,6 +136,6 @@ export class DebugLog {
 		if (this.timer) clearTimeout(this.timer);
 		this.timer = undefined;
 		this.lines = [];
-		this.reportError(`Drift could not write its debug log: ${error instanceof Error ? error.message : String(error)}`);
+		this.reportError(`Drift could not write the error log: ${error instanceof Error ? error.message : String(error)}`);
 	}
 }

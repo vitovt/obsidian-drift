@@ -194,7 +194,7 @@ export default class ExternalDiffPlugin extends Plugin {
 
 		this.addCommand({
 			id: "toggle-external-change-detection",
-			name: "Toggle external change detection",
+			name: "Track changes: turn on or off",
 			callback: () => {
 				this.settings.enabled = !this.settings.enabled;
 				void this.saveSettings();
@@ -203,7 +203,7 @@ export default class ExternalDiffPlugin extends Plugin {
 
 		this.addCommand({
 			id: "open-diff-viewer",
-			name: "Open diff viewer",
+			name: "Open",
 			callback: () => void this.openDiffTab(),
 		});
 

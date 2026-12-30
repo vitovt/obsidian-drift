@@ -1,11 +1,11 @@
 import {isIgnored} from "./ignoreList";
 
 export const policies = {
-	all: "Review all tracked changes",
-	edits: "Auto-keep edits only",
-	content: "Review edits and new files only",
-	lifecycle: "Review renames and deletions only",
-	ignore: "Ignore all changes",
+	all: "Show all changes",
+	edits: "Keep text changes automatically. Show the rest",
+	content: "Show text changes and new files",
+	lifecycle: "Show renamed and deleted files",
+	ignore: "Ignore",
 };
 export type Policy = keyof typeof policies;
 export interface FolderRule {folder: string; policy: Policy}

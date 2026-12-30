@@ -2,9 +2,9 @@
 
 ## Follow-up: manual commands and responsiveness
 
-The configurable **Treat these events as manual edits** list takes precedence over an active Editor API wrapper. Defaults are `input.type`, `input.paste`, `delete`, `undo`, and `redo`. This covers the observed Obsidian `newlineAndIndentContinueMarkdownList` call (`input.type`) and ordinary `replaceSelection` paste (`input.paste`). Unannotated Better Paste transactions remain in the Editor API category. A plugin that supplies a listed annotation follows the other-editor setting too. Mixed updates containing an unrecognized document-changing transaction remain programmatic when inside an API call.
+The configurable **Count these events as my typing** list takes precedence over an active Editor API wrapper. Defaults are `input.type`, `input.paste`, `delete`, `undo`, and `redo`. This covers the observed Obsidian `newlineAndIndentContinueMarkdownList` call (`input.type`) and ordinary `replaceSelection` paste (`input.paste`). Unannotated Better Paste transactions remain in the Editor API category. A plugin that supplies a listed annotation follows the other-editor setting too. Mixed updates containing an unrecognized document-changing transaction remain programmatic when inside an API call.
 
-To add an exception, copy the exact marker from `editor.update.userEvents` into the settings field on its own line. Do not copy `null`: that means no marker. A name matches itself and dot-separated subtypes, with case preserved. Settings snapshots include the parsed `manualEvents` list so logs show which rules were active. Keep **Review other editor changes (probably not needed)** off to ignore matching changes. Try ordinary paste first, then a Better Paste conversion; only the subsequent unannotated transformation should create a new review. **Restore defaults** reverses customizations.
+To add an exception, copy the exact marker from `editor.update.userEvents` into the settings field on its own line. Do not copy `null`: that means no marker. A name matches itself and dot-separated subtypes, with case preserved. Settings snapshots include the parsed `manualEvents` list so logs show which rules were active. Keep **Show my own typing** off to ignore matching changes. Try ordinary paste first, then a Better Paste conversion; only the subsequent unannotated transformation should create a new review. **Use default list** reverses customizations.
 
 Repeat case A on a fresh disposable note: type text, create a Markdown list, press Enter to continue it, use Backspace, Undo and Redo, then paste through Better Paste. Manual annotations should show `source: other-editor`, `manualAnnotation: true`, and `reviewEnabled: false`. The unannotated paste should show `source: editor-api` and create a review. Pending reviews can still trigger an edit warning; resolve them before the next case.
 
@@ -19,9 +19,9 @@ Repeated `beforeinput` details are sampled at most every 250 ms; full event coun
 
 For the slowdown, compare the same actions with debug on and off and send the log with the approximate time of the pause. These measurements distinguish an event-loop stall from slow asynchronous writes; they do not identify every possible cause of a stall.
 
-On the experimental editor-review branch, enable **Diagnostics → Debug logging** in Drift settings. It defaults off. Each enable or plugin reload with debug enabled creates a new `obsidian-drift-debug-*` directory in the system temporary directory, containing `events.jsonl`. On Linux this is usually `/tmp`.
+On the experimental editor-review branch, enable **Advanced → Error log** in the Drift settings. It defaults off. Each enable or plugin reload with debug enabled creates a new `obsidian-drift-debug-*` directory in the system temporary directory, containing `events.jsonl`. On Linux this is usually `/tmp`.
 
-Select **Copy log path** to get the exact filename. The button also works after logging is disabled, until the plugin reloads. The log is local and is not written inside the vault. Existing logs are not deleted by Drift.
+Select **Copy location** to get the exact filename. The button also works after logging is disabled, until the plugin reloads. The log is local and is not written inside the vault. Existing logs are not deleted by Drift.
 
 Records contain timestamps, sequence numbers, active detection settings, vault-relative paths, input event types, document lengths, and review decisions. Editor API begin/end records include a call ID; begin records include a stack trace. Note contents, clipboard text, and typed characters are not recorded. Stack traces and paths may identify installed plugins and local directories.
 
@@ -29,9 +29,9 @@ Writes are asynchronous and normally batched every 250 ms. Up to 1,000 events ca
 
 ## Reproduce the classification problem
 
-Use a disposable Markdown note without an existing review. Keep **Enable change detection** and **Review file API operations** on throughout. Start a separate log for each case by disabling and enabling debug; copy each path before starting the next log.
+Use a disposable Markdown note without an existing review. Keep **Track changes** and **Show changes made by plugins** on throughout. Start a separate log for each case by disabling and enabling debug; copy each path before starting the next log.
 
-| Case | Review other editor changes | Review Editor API changes |
+| Case | Show my own typing | Show changes that plugins make in an open note |
 | --- | --- | --- |
 | A | Off | On |
 | B | On | Off |
