@@ -105,11 +105,7 @@ describe("Review modes", () => {
     expect(await $(".drift-bulk").getText()).toContain("1 hidden excluded");
     await $('[aria-label="Deselect matching files"]').click();
     await $('[aria-label="Select matches in Work"]').click();
-    await ObsidianApp.clickBulkMenu("Close selected without deciding (2)");
-    const modal = $(".diff-keep-modal");
-    expect(await modal.getText()).toContain("Work/b.md");
-    expect(await modal.getText()).not.toContain("Personal/d.md");
-    await modal.$("button=Cancel").click();
+    expect(await $(".drift-keep-ready").getText()).toBe("Keep 2 selected");
     await $(".drift-overview-row .drift-name").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await $(".diff-view-filepath").getText()).toBe("Work/a.md");
@@ -118,8 +114,7 @@ describe("Review modes", () => {
     await $("button=Overview").click();
     expect(await $('[aria-label="Filter reviews"]').getValue()).toBe("work/");
     expect((await $$(".drift-overview-row input:checked")).length).toBe(2);
-    await ObsidianApp.clickBulkMenu("Close selected without deciding (2)");
-    await $(".diff-keep-confirm").click();
+    await $(".drift-keep-ready").click();
     await browser.waitUntil(async () => (await $$(".drift-overview-row")).length === 1);
     await $(".drift-overview-row .drift-name").click();
     await $(".diff-view-btn-accept").click();

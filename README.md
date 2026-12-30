@@ -87,14 +87,12 @@ Keeping a deletion asks before discarding an edited draft. Restoring a missing f
 
 Restore and Trash ask for confirmation whether invoked by mouse or keyboard. Keep and Close acknowledge the current state. Saving an edited result requires an explicit save. Bulk Keep protects edited and saved alternative drafts, including drafts in rename history.
 
-**… → Close N unchanged** closes only the unchanged reviews in the current scope. Drift checks the files again and offers one Undo.
-
 Overview and Continuous show the same two bulk buttons:
 
 - **Keep N ready** keeps the current files and deletions, and never writes files. It includes unchanged files. It does not close drafts, missing files, conflicts or possible renames. With a selection or a filter, the button names the scope, for example **Keep 2 ready of 3 selected**.
 - **Review N others** opens only the files that need your decision, one by one.
 
-The **…** menu beside them contains **Close N unchanged**, **Close all without deciding…**, **Restore all originals…** and **Export diff…**. Restore shows a confirmation with the number of files, renames, deletions, new files to trash and drafts to discard. It restores original contents **and paths**. Possible renames and conflicts stay open.
+The **…** menu beside them contains **Restore all originals…** and **Export diff…**. Restore shows a confirmation with the number of files, renames, deletions, new files to trash and drafts to discard. It restores original contents **and paths**. Possible renames and conflicts stay open.
 
 If the file changes while you have an edited draft, Drift keeps the draft and shows **Review latest changes**. This starts a comparison with the latest disk text on the left and your saved draft on the right. It does not write the file. The new left side becomes the baseline for **Restore original**. Undo history resets when starting that new comparison or reloading the plugin; otherwise it survives collapsing and reopening comparisons. Draft text survives restarts, including when its file has disappeared.
 
@@ -204,19 +202,15 @@ Scroll through files and comparisons in one list. The expanded file's header kee
 
 Resolving the expanded file at the top of the list advances to the next pending file, wrapping to the first if needed. Drift goes to the first changed block unless there are review decisions such as a rename or conflict to show first. Resolving a collapsed row or using bulk actions keeps the list compact. To skip a file and leave it pending, select **Next file**.
 
-## Close without deciding
-
-Select **… → Close all without deciding…** to close reviews when you trust the current files, paths and deletions. With checkboxes selected, the action applies only to those reviews. The confirmation shows which comparisons will be discarded. This does not change note contents, restore deleted files or record a rename association.
-
-Drift handles connected rename suggestions together, including multiple missing notes pointing to the same file. Both sides of a possible rename must close together. If one side is outside the files that you keep, the preview shows the pair under **Can’t close on their own**. Select **Also close linked reviews** to include the other side; this does not confirm the rename. Edited and saved drafts, conflicts and missing files needing recovery keep their groups open. A changed or unreadable file also leaves its group open. Other eligible groups can still close.
+## Keep many files
 
 ### Accept a folder
 
 Overview and Continuous show the same status and the same main button for each file. **Keep current**, **Keep deletion**, **Keep new file** and **Close review** act immediately. A file that needs a decision shows only **Review**. Select **…** for file actions, including opening the note, restoring and reviewing linked renames.
 
-**Keep folder** closes the reviews in one folder. It does not include subfolders. If subfolders have reviews, the **…** menu of a file also offers **Keep folder and subfolders**. Both show a preview first. This shortcut ignores checkbox selection. Scope follows the current review path, or the last path for a missing file. The vault root option covers only files directly in the root.
+**Keep folder (N)** keeps the files in one folder. It works immediately, and you can undo it for one minute. It does not include subfolders. Files with a question stay in the list, so N is the number of files that Drift will keep. This button ignores the checkboxes. In Overview it is on the folder row. In Continuous it is in the **…** menu of each file.
 
-For a parent folder, select **Select folder** in the toolbar and search by path. Choosing a folder replaces the checkbox selection with its pending reviews. Adjust the checkboxes if needed, then select **… → Close selected without deciding…**. These actions apply once and do not change future detection.
+To work with subfolders too, use **Select folder** in the toolbar. If subfolders have files, the list shows two choices: "Work" and "Work and subfolders". Your choice replaces the checkbox selection. Then use the buttons above the list.
 
 ### Resolve linked reviews
 
@@ -232,7 +226,7 @@ Open a file from **Overview** or select **Review** in the top bar to work on a s
 
 **Overview** groups pending files by their immediate folder. The icons above the list expand or collapse all folders and select or deselect all files. They act only on files that match the current filter. Filter by path or change type. The line counts compare Original and Result and are omitted for comparisons over 128 Ki characters. A possible rename shows its similarity score instead. Select a filename or **Review** to step through the matching files. Returning to **Overview** retains your search, filter, selection, collapsed folders and scroll position.
 
-A folder checkbox and **Keep folder…** cover the matching rows directly under that heading. Search for a folder path ending in `/` to include descendants across headings. With a filter, the buttons apply only to matching files, including files in collapsed groups. With a selection, only checked matches are included. Hidden selections stay checked and are excluded. Clear the selection to act on all matches. **Continuous** uses the entire list and its existing selection rules.
+A folder checkbox and **Keep folder** cover the matching rows directly under that heading. Search for a folder path ending in `/` to include descendants across headings. With a filter, the buttons apply only to matching files, including files in collapsed groups. With a selection, only checked matches are included. Hidden selections stay checked and are excluded. Clear the selection to act on all matches. **Continuous** uses the entire list and its existing selection rules.
 
 Choose **Settings → Drift → Review display → Default view** to start in a particular mode. **Automatic** opens Overview when a tab starts with five or more pending files and Continuous for smaller queues. Incoming changes never switch an open tab to another mode just because the count increased.
 

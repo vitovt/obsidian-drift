@@ -4,7 +4,6 @@ import type {InlineMove} from "./inlineMove";
 import type {BulkScope} from "./reviewActions";
 import {reviewLabels} from "./reviewActions";
 import {noContentChanges, unresolvedRename} from "./reviewDraft";
-import type {FolderScope} from "./reviewFolders";
 
 export interface FileMenu {
 	diff: PendingDiff;
@@ -13,20 +12,15 @@ export interface FileMenu {
 	expand?: () => void;
 	restore?: () => void;
 	extra: [label: string, run: () => void][];
-	folders: FolderScope[];
-	keepFolder(scope: FolderScope): void;
+	folder?: {count: number; keep(): void};
 	/** The move on screen. Without it, the lists offer only the actions that need no comparison. */
 	move?: InlineMove;
 }
 
 export interface BulkMenu {
 	scope: BulkScope;
-	count: number;
-	unchanged: number;
 	restorable: number;
 	canExport: boolean;
-	closeUnchanged(): void;
-	closeAll(): void;
 	restore(): void;
 	exportDiff(): void;
 }
@@ -50,7 +44,8 @@ export function showFileMenu(button: HTMLElement, options: FileMenu): void {
 			item(reviewLabels(diff).restore + "…", diff.created ? "trash" : "undo", options.restore);
 		}
 		for (const [label, run] of options.extra) item(label, "file", run);
-		for (const scope of options.folders) item(scope.label, "folder-check", () => options.keepFolder(scope));
+		const {folder} = options;
+		if (folder?.count) item(`Keep folder (${folder.count})`, "folder-check", () => folder.keep());
 		if (!unresolvedRename(diff)) return;
 		if (move) {
 			const target = move.target;
@@ -69,8 +64,6 @@ export function showFileMenu(button: HTMLElement, options: FileMenu): void {
 /** The same actions for many files in Overview and Continuous. */
 export function showBulkMenu(button: HTMLElement, options: BulkMenu): void {
 	showBelow(button, item => {
-		if (options.unchanged) item(`Close ${options.unchanged} unchanged`, "check", () => options.closeUnchanged());
-		if (options.count) item(`Close ${options.scope} without deciding (${options.count})…`, "check-check", () => options.closeAll());
 		if (options.restorable) item(`Restore ${options.scope} originals (${options.restorable})…`, "undo", () => options.restore());
 		if (options.canExport) item("Export diff…", "download", () => options.exportDiff());
 	});

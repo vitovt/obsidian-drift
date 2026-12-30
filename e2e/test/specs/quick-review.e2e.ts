@@ -1,7 +1,7 @@
 import ObsidianApp from "../pageobjects/ObsidianApp";
 
 describe("Quick review", () => {
-  it("closes only matching unchanged files and undoes the batch", async () => {
+  it("keeps only the matching files and undoes the batch", async () => {
     await browser.execute(async () => {
       // @ts-expect-error Obsidian global
       const plugin = app.plugins.plugins.drift;
@@ -18,7 +18,7 @@ describe("Quick review", () => {
     await ObsidianApp.focusDiffTab();
     await $('[aria-label="Filter reviews"]').setValue("same");
     expect(await $(".drift-keep-ready").getText()).toBe("Keep 2 matching");
-    await ObsidianApp.clickBulkMenu("Close 2 unchanged");
+    await $(".drift-keep-ready").click();
     await $(".drift-undo-keep").waitForDisplayed();
     expect(await $(".drift-undo-keep").getText()).toContain("(2)");
     await $("button=Clear filters").click();

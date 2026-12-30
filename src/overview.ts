@@ -3,7 +3,6 @@ import type {PendingDiff} from "./DiffView";
 import {moreButton} from "./compactReview";
 import {unresolvedRename} from "./reviewDraft";
 import {bulkHints, keepLabel, readyToKeep, reviewOthersLabel, type BulkScope} from "./reviewActions";
-import {folderScopes, type FolderScope} from "./reviewFolders";
 import {listAction, renderStatus, reviewStatuses, reviewStatusNames} from "./reviewStatus";
 import {iconButton, updateSelectionButton} from "./diffToolbar";
 import {patienceDiff} from "./patienceDiff";
@@ -15,9 +14,8 @@ interface Row {
 
 interface Actions {
 	open(path: string, queue: string[]): void;
-	keepFolder(scope: FolderScope): void;
 	keepReady(paths: string[]): void;
-	fileMenu(button: HTMLElement, path: string, folders: FolderScope[]): void;
+	fileMenu(button: HTMLElement, path: string): void;
 	bulkMenu(button: HTMLElement, paths: string[], scope: BulkScope): void;
 	accept(path: string): void;
 }
@@ -188,10 +186,12 @@ export class Overview {
 					else this.collapsed.add(folder);
 					draw();
 				});
-				const scope = folderScopes(this.paths, files[0]![0], !everything)[0]!;
-				const folderKeep = head.createEl("button", {cls: "diff-view-btn", text: `Keep ${everything ? "folder" : "matching files"} (${files.length})…`});
-				folderKeep.title = "Check which reviews will close. Subfolders are not included.";
-				folderKeep.addEventListener("click", () => actions.keepFolder(scope));
+				const ready = files.filter(([, row]) => readyToKeep(row.diff)).map(([path]) => path);
+				if (ready.length) {
+					const keep = head.createEl("button", {cls: "diff-view-btn drift-folder-keep", text: `Keep ${everything ? "folder" : "shown files"} (${ready.length})`});
+					keep.title = "Files with a question stay in the list. Subfolders are not included.";
+					keep.addEventListener("click", () => actions.keepReady(ready));
+				}
 				if (folded) continue;
 				for (const [path, row] of files) {
 					const item = group.createDiv({cls: "drift-overview-row"});
@@ -214,7 +214,7 @@ export class Overview {
 							if (this.current(diff) && sections.get(path) === row) actions.accept(path);
 						});
 					}
-					moreButton(item, `More actions for ${path}`, button => actions.fileMenu(button, path, folderScopes(this.paths, path, !everything)));
+					moreButton(item, `More actions for ${path}`, button => actions.fileMenu(button, path));
 				}
 			}
 			list.scrollTop = this.scroll;

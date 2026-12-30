@@ -21,25 +21,12 @@ async function seedGroup() {
 }
 
 describe("Close without deciding", () => {
-  it("requires opt-in for outside reviews and closes the group without touching drafts or notes", async () => {
+  it("closes the group without touching drafts or notes", async () => {
     await ObsidianApp.setReviewSettings({trackFileRenames: true, trackFileDeletions: true});
     await ObsidianApp.createNoteViaApi("target.md", "current");
     await ObsidianApp.createNoteViaApi("draft.md", "disk");
     await seedGroup();
-    await ObsidianApp.clickBulkMenu("without deciding");
-    expect(await $(".diff-keep-modal").getText()).toContain("Edited or saved draft");
-    await $(".diff-keep-modal").$("button=Cancel").click();
-    await ObsidianApp.waitForDiffSectionCount(3);
-    await $(".diff-view-select").click();
-    await ObsidianApp.clickBulkMenu("without deciding");
-    expect(await $(".diff-keep-confirm").isEnabled()).toBe(false);
-    const text = await $(".diff-keep-modal").getText();
-    expect(text).toContain("Can’t close on its own (1)");
-    expect(text).toContain("old/source.md (deleted) → possibly target.md");
-    expect(text).toContain("Also close 1 linked review in other folders");
-    expect(text).toContain("0 of 1 review can close. Select the option below");
-    await browser.saveScreenshot("/tmp/drift-keep-dialog.png");
-    await $(".diff-keep-extra input").click();
+    await (await $$(".diff-keep-group"))[1]!.click();
     expect(await $(".diff-keep-confirm").getText()).toBe("Close 2 reviews");
     await $(".diff-keep-confirm").click();
     await ObsidianApp.waitForDiffSectionCount(1);
@@ -86,7 +73,7 @@ describe("Close without deciding", () => {
 });
 
 describe("Folder acceptance", () => {
-  it("selects descendants, excludes sibling prefixes and keeps the folder independently of checkboxes", async () => {
+  it("offers a folder with and without subfolders and keeps one folder without a popup", async () => {
     await browser.execute(async () => {
       // @ts-expect-error Obsidian global
       const plugin = app.plugins.plugins.drift;
@@ -100,24 +87,16 @@ describe("Folder acceptance", () => {
     });
     await ObsidianApp.focusDiffTab();
     await $(".diff-select-folder").click();
-    await $(".suggestion-item*=Work/ (including subfolders)").click();
+    const choices = await $$(".suggestion-item").map(item => item.getText());
+    expect(choices).toEqual(["Vault root · 1", "Work · 1", "Work and subfolders · 2", "Work/Sub · 1", "Workshop · 1"]);
+    await $(".suggestion-item*=Work and subfolders").click();
     expect((await $$(".diff-view-select:checked")).length).toBe(2);
-    await ObsidianApp.clickBulkMenu("without deciding");
-    expect(await $(".diff-keep-modal").getText()).toContain("Work/Sub/b.md");
-    await $(".diff-keep-modal").$("button=Cancel").click();
+    await $('[aria-label="More actions for Work/a.md"]').click();
+    await $(".menu-item-title*=Keep folder (1)").click();
+    await ObsidianApp.waitForDiffSectionCount(3);
     await $('[aria-label="More actions for root.md"]').click();
-    await $(".menu-item-title*=Keep folder “Vault root” (1)").click();
-    expect(await $(".diff-keep-modal").getText()).toContain("Keep folder “Vault root” without subfolders?");
-    expect(await $(".diff-keep-confirm").getText()).toBe("Close 1 review");
-    await $(".diff-keep-modal").$("button=Cancel").click();
-    await $('[aria-label="More actions for Work/a.md"]').click();
-    await $(".menu-item-title*=Keep folder “Work” (1)").click();
-    expect(await $(".diff-keep-modal").getText()).not.toContain("Work/Sub/b.md");
-    await $(".diff-keep-modal").$("button=Cancel").click();
-    await $('[aria-label="More actions for Work/a.md"]').click();
-    await $(".menu-item-title*=Keep folder “Work” and subfolders (2)").click();
-    await $(".diff-keep-confirm").click();
+    await $(".menu-item-title*=Keep folder (1)").click();
     await ObsidianApp.waitForDiffSectionCount(2);
-    expect(await $(".diff-view-filepath").getText()).toBe("Workshop/c.md");
+    expect(await $(".diff-view-filepath").getText()).toBe("Work/Sub/b.md");
   });
 });

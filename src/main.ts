@@ -129,7 +129,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
 			() => this.renameMatcher?.status ?? "", () => this.saveSettings(),
 			(paths, action) => new RenameBatchModal(this.app, this.app.vault, this.pendingDiffs, this.renameMatcher, paths, action).open(),
-			(paths, question) => this.keepAsIs(paths, question), this.recordKeep, () => this.keepHost(), () => this.undoOffer));
+			this.recordKeep, () => this.keepHost(), () => this.undoOffer));
 		this.registerView(EXPORT_TEXT_VIEW, leaf => new ExportTextView(leaf));
 
 		const syncEditors = () => this.programmaticEdits.sync(

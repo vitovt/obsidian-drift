@@ -4,56 +4,43 @@ export function parentFolder(path: string): string {
 	return path.slice(0, Math.max(0, path.lastIndexOf("/")));
 }
 
-export function inFolder(path: string, folder: string): boolean {
-	return folder ? path.startsWith(folder + "/") : !path.includes("/");
+/** The files that are directly in the folder of this file. */
+export function folderFiles(all: string[], path: string): string[] {
+	return all.filter(item => parentFolder(item) === parentFolder(path));
 }
 
-function label(folder: string): string {
-	return folder ? `${folder}/ (including subfolders)` : "Vault root (direct files only)";
-}
-
-export function folderCounts(paths: Iterable<string>): Map<string, number> {
-	const counts = new Map<string, number>();
-	for (const path of paths) {
-		let folder = parentFolder(path);
-		do {
-			counts.set(folder, (counts.get(folder) ?? 0) + 1);
-			folder = parentFolder(folder);
-		} while (folder);
-	}
-	return counts;
-}
-
-export interface FolderScope {
+export interface FolderChoice {
 	label: string;
-	question: string;
 	paths: string[];
 }
 
-/** The folder without its subfolders comes first. The second scope exists only if subfolders have reviews. */
-export function folderScopes(all: string[], path: string, filtered = false): FolderScope[] {
-	const folder = parentFolder(path);
-	const name = `“${folder || "Vault root"}”`;
-	const what = filtered ? `matching files in ${name}` : `folder ${name}`;
-	const direct = all.filter(item => parentFolder(item) === folder);
-	const nested = all.filter(item => !folder || inFolder(item, folder));
-	const more = nested.length > direct.length;
-	const scopes = [{label: `Keep ${what} (${direct.length})…`, question: `Keep ${what}${more ? " without subfolders" : ""}?`, paths: direct}];
-	if (more && folder) scopes.push({label: `Keep ${what} and subfolders (${nested.length})…`, question: `Keep ${what} and its subfolders?`, paths: nested});
-	return scopes;
+/** One choice for the folder. A second one exists only if its subfolders also have files. */
+export function folderChoices(paths: Iterable<string>): FolderChoice[] {
+	const direct = new Map<string, string[]>(), tree = new Map<string, string[]>();
+	const add = (map: Map<string, string[]>, folder: string, path: string) => {
+		if (!map.has(folder)) map.set(folder, []);
+		map.get(folder)!.push(path);
+	};
+	for (const path of paths) {
+		add(direct, parentFolder(path), path);
+		for (let folder = parentFolder(path); folder; folder = parentFolder(folder)) add(tree, folder, path);
+	}
+	return [...new Set([...direct.keys(), ...tree.keys()])].sort((a, b) => a.localeCompare(b)).flatMap(folder => {
+		const own = direct.get(folder) ?? [], all = tree.get(folder) ?? [];
+		const choices: FolderChoice[] = own.length ? [{label: folder || "Vault root", paths: own}] : [];
+		if (all.length > own.length) choices.push({label: `${folder} and subfolders`, paths: all});
+		return choices;
+	});
 }
 
-export class ReviewFolderPicker extends FuzzySuggestModal<string> {
-	private counts: Map<string, number>;
-
-	constructor(app: App, paths: Iterable<string>, private select: (folder: string) => void) {
+export class ReviewFolderPicker extends FuzzySuggestModal<FolderChoice> {
+	constructor(app: App, private paths: Iterable<string>, private select: (paths: string[]) => void) {
 		super(app);
-		this.setPlaceholder("Select reviews by folder");
-		this.setInstructions([{command: "Enter", purpose: "Replace the current selection"}]);
-		this.counts = folderCounts(paths);
+		this.setPlaceholder("Select a folder");
+		this.setInstructions([{command: "Enter", purpose: "Select only this folder"}]);
 	}
 
-	getItems(): string[] { return [...this.counts.keys()].sort((a, b) => a.localeCompare(b)); }
-	getItemText(folder: string): string { return `${label(folder)} · ${this.counts.get(folder)}`; }
-	onChooseItem(folder: string): void { this.select(folder); }
+	getItems(): FolderChoice[] { return folderChoices(this.paths); }
+	getItemText({label, paths}: FolderChoice): string { return `${label} · ${paths.length}`; }
+	onChooseItem({paths}: FolderChoice): void { this.select(paths); }
 }

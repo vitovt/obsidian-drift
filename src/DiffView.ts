@@ -17,8 +17,7 @@ import {renamePaths, renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
-import {folderScopes, inFolder, ReviewFolderPicker, type FolderScope} from "./reviewFolders";
-import type {RequestKeep} from "./keepAsIsModal";
+import {folderFiles, ReviewFolderPicker} from "./reviewFolders";
 import {reviewKey} from "./reviewKeys";
 import {ReviewNavigation} from "./reviewNavigation";
 import {Overview} from "./overview";
@@ -151,7 +150,7 @@ export class DiffView extends ItemView {
 	constructor(leaf: WorkspaceLeaf, private settings: ExternalDiffSettings, private matchingStatus: () => string = () => "",
 		private saveDisplaySettings: () => Promise<void> = () => Promise.resolve(),
 		private batchRename?: (paths: string[], action: BatchRenameAction) => void,
-		private requestKeep?: RequestKeep, private recordKeep?: RecordKeep, private keepHost?: () => KeepHost,
+		private recordKeep?: RecordKeep, private keepHost?: () => KeepHost,
 		private undoOffer?: () => UndoOffer | undefined) {
 		super(leaf);
 		this.context = settings.reviewContextLines;
@@ -412,7 +411,7 @@ export class DiffView extends ItemView {
 		return Promise.resolve();
 	}
 
-	private openFileMenu(button: HTMLElement, path: string, section: FileSection, folders: FolderScope[], expand?: () => void): void {
+	private openFileMenu(button: HTMLElement, path: string, section: FileSection, expand?: () => void): void {
 		const {diff} = section;
 		const extra: [string, () => void][] = [];
 		if (diff.deleted && !diff.deletionOnly && !unresolvedRename(diff)) extra.push(["Restore result…", () => this.acceptFile(path, true)]);
@@ -420,23 +419,26 @@ export class DiffView extends ItemView {
 			"This removes the saved comparison and draft. It does not change files.", "Discard review", () => { void this.keepDeletion(path, section); }).open()]);
 		const single = this.mode === "Review";
 		showFileMenu(button, {
-			diff, extra, folders, move: section.inline,
+			diff, extra, move: section.inline,
 			open: !single && this.app.vault.getAbstractFileByPath(path) instanceof TFile ? () => { void this.openReviewedFile(path, section); } : undefined,
 			expand: section.expanded && this.mode !== "Overview" ? undefined : expand,
 			restore: single ? undefined : () => this.confirmFile(path),
-			keepFolder: scope => this.requestKeep?.(scope.paths, scope.question),
+			folder: this.mode === "Continuous" ? this.folderToKeep(path) : undefined,
 		});
+	}
+
+	/** This view has no folder rows, so the folder action is in the menu of each file. */
+	private folderToKeep(path: string) {
+		const paths = folderFiles([...this.sections.keys()], path).filter(name => readyToKeep(this.sections.get(name)!.diff));
+		return {count: paths.length, keep: () => { void this.handleAcceptAll(paths); }};
 	}
 
 	private openBulkMenu(button: HTMLElement, entries: [string, FileSection][], scope: BulkScope): void {
 		const counts = summarizeReviews(entries.map(([, section]) => section.diff));
-		const paths = entries.map(([path]) => path);
 		showBulkMenu(button, {
-			scope, count: entries.length, unchanged: counts.unchanged, restorable: counts.restore,
+			scope, restorable: counts.restore,
 			canExport: [...this.sections.values()].some(({diff}) => !unresolvedRename(diff) &&
 				(diff.oldContent !== diff.draftContent || !!diff.deleted || !!diff.originalPath || !!diff.created)),
-			closeUnchanged: () => { void this.handleAcceptAll(paths, true); },
-			closeAll: () => this.requestKeep?.(paths, `Close ${scope} reviews without deciding?`),
 			restore: () => this.confirmRestoreAll(entries, scope),
 			exportDiff: () => {
 				const {entries: files, omitted} = selectExportEntries([...this.sections].map(([path, section]) => [path, section.diff] as const));
@@ -496,11 +498,10 @@ export class DiffView extends ItemView {
 			for (const section of this.sections.values()) this.releaseSection(section);
 			this.overview.render(container, bar, this.sections, {
 				open: (path, queue) => { this.queue = queue; this.focusFile(path); },
-				keepFolder: scope => this.requestKeep?.(scope.paths, scope.question),
 				keepReady: paths => { void this.handleAcceptAll(paths); },
-				fileMenu: (button, path, folders) => {
+				fileMenu: (button, path) => {
 					const section = this.sections.get(path);
-					if (section) this.openFileMenu(button, path, section, folders);
+					if (section) this.openFileMenu(button, path, section);
 				},
 				bulkMenu: (button, paths, scope) => {
 					const chosen = new Set(paths);
@@ -591,8 +592,7 @@ export class DiffView extends ItemView {
 			section.rejectButton = rejectBtn;
 			section.compact = compactReview(left, path, section.diff, parent => this.overview.summary(parent, section.diff));
 			moreButton(actions, `More actions for ${path}`, button => {
-				const paths = [...this.sections.keys()];
-				this.openFileMenu(button, path, section, folderScopes(paths, path), focusedMode ? undefined : () => left.click());
+				this.openFileMenu(button, path, section, focusedMode ? undefined : () => left.click());
 			});
 			section.unchangedNote = block.createDiv({cls: "diff-view-unchanged-note", attr: {role: "status", "aria-live": "polite"}});
 			this.updateReviewStatus(path);
@@ -739,10 +739,10 @@ export class DiffView extends ItemView {
 				this.updateBulkCounts();
 			}, this.batchRename && {
 				confirm: () => this.openRenameBatch("confirm"), separate: () => this.openRenameBatch("separate"),
-			}, () => new ReviewFolderPicker(this.app, this.sections.keys(), folder => {
+			}, () => new ReviewFolderPicker(this.app, [...this.sections.keys()], paths => {
 				this.selectionAnchor = undefined;
 				for (const [path, section] of this.sections) {
-					section.selected = inFolder(path, folder);
+					section.selected = paths.includes(path);
 					if (section.checkbox) section.checkbox.checked = section.selected;
 				}
 				this.updateBulkCounts();
@@ -1034,17 +1034,17 @@ export class DiffView extends ItemView {
 	}
 
 	/** Verify the scoped batch against disk, then refresh once and record a single Undo. */
-	private async handleAcceptAll(paths = this.bulkEntries().map(([path]) => path), unchangedOnly = false): Promise<void> {
+	private async handleAcceptAll(paths = this.bulkEntries().map(([path]) => path)): Promise<void> {
 		const eligible = paths.filter(path => {
 			const diff = this.sections.get(path)?.diff;
-			return diff && (unchangedOnly ? noContentChanges(diff) : readyToKeep(diff));
+			return diff && readyToKeep(diff);
 		});
 		if (!eligible.length || !this.keepHost) return;
 		const host = this.keepHost();
 		const groups = planKeep(host, eligible).filter(group => group.files.length === 1 &&
 			group.reviews.every(({path, review}) => this.sections.get(path)?.diff === review));
 		const closed = await applyKeep(host, groups);
-		if (closed < eligible.length) new Notice(`Closed ${closed} of ${eligible.length}. Check the remaining reviews for changes.`);
+		if (closed < eligible.length) new Notice(`Kept ${closed} of ${eligible.length} files. The others changed. They stay in the list.`);
 	}
 
 	/** Reject all files and close the diff view. */

@@ -2,8 +2,6 @@ import {App, Modal, Notice, setTooltip} from "obsidian";
 import {applyKeep, planKeep, type KeepGroup, type KeepHost} from "./keepAsIs";
 import {unresolvedRename} from "./reviewDraft";
 
-export type RequestKeep = (paths: string[], question: string) => void;
-
 function plural(count: number, noun = "review"): string {
 	return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
