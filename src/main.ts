@@ -125,7 +125,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
 			() => this.renameMatcher?.status ?? "", () => this.saveSettings(),
 			(paths, action) => new RenameBatchModal(this.app, this.app.vault, this.pendingDiffs, this.renameMatcher, paths, action).open(),
-			(paths, scope) => this.keepAsIs(paths, scope), this.recordKeep, () => this.keepHost()));
+			(paths, question) => this.keepAsIs(paths, question), this.recordKeep, () => this.keepHost()));
 		this.registerView(EXPORT_TEXT_VIEW, leaf => new ExportTextView(leaf));
 
 		const syncEditors = () => this.programmaticEdits.sync(
@@ -730,8 +730,8 @@ export default class ExternalDiffPlugin extends Plugin {
 		return view;
 	}
 
-	private keepAsIs(paths: string[], scope: string, linked = false): void {
-		new KeepAsIsModal(this.app, this.keepHost(), paths, scope, linked).open();
+	private keepAsIs(paths: string[], question: string, linked = false): void {
+		new KeepAsIsModal(this.app, this.keepHost(), paths, question, linked).open();
 	}
 
 	private keepHost(): KeepHost {
@@ -763,7 +763,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			onKeepDeletion: () => this.operations.keepDeletion(diff.path!, diff),
 			onKeepGroup: target => {
 				if (this.pendingDiffs.get(diff.path!) !== diff) return;
-				this.keepAsIs(target ? [diff.path!, target] : [diff.path!], "linked reviews", true);
+				this.keepAsIs(target ? [diff.path!, target] : [diff.path!], "Close linked reviews without deciding?", true);
 			},
 			onShowReview: target => this.getExistingDiffView()?.showReview(target),
 			onFindRename: target => new RenameReviewModal(this.app, diff.path!, diff, this.renameMatcher, target).open(),

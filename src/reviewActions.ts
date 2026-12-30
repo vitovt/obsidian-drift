@@ -44,6 +44,19 @@ export function reviewDecision(diff: Review): readonly unknown[] {
 		JSON.stringify(diff.savedDrafts), JSON.stringify(diff.renameUndo)];
 }
 
-export function keepLabel(scope: "all" | "matching" | "selected", count: number, ready: number): string {
-	return ready && ready < count ? `Keep ${ready} ready` : `Keep ${scope} (${ready})`;
+export type BulkScope = "all" | "matching" | "selected";
+
+export function keepLabel(scope: BulkScope, count: number, ready: number): string {
+	if (scope === "all") return `Keep ${ready} ready`;
+	return ready < count ? `Keep ${ready} ready of ${count} ${scope}` : `Keep ${ready} ${scope}`;
 }
+
+/** The files that "Keep ready" leaves open. */
+export function reviewOthersLabel(others: number, ready: number): string {
+	return `Review ${others} ${ready ? "other" : "file"}${others === 1 ? "" : "s"}`;
+}
+
+export const bulkHints = {
+	keep: "Keep the current files and deletions. Drafts, conflicts and possible renames stay open.",
+	review: "Open only the files that need your decision, one by one.",
+};

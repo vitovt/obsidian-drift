@@ -6,7 +6,7 @@ Review changes to Markdown notes in one place inside Obsidian. Drift compares th
 
 ## Selecting reviews and confirming renames
 
-Use the checkbox beside a file to limit **Keep selected** and **Restore selected** to selected reviews. With no selection, those buttons apply to all reviews. The compact selection icon beside Expand/Collapse selects all files when none or some are selected; when all are selected, it clears every checkbox. Its icon and tooltip show the next action. Clearing selection returns to the all-files scope. Unresolved rename decisions and other existing safety exclusions still apply; export continues to include all eligible reviews independently of selection.
+Use the checkbox beside a file to limit the bulk actions to selected files. With no selection, they apply to all files. The compact selection icon beside Expand/Collapse selects all files when none or some are selected; when all are selected, it clears every checkbox. Its icon and tooltip show the next action. Clearing selection returns to the all-files scope. Unresolved rename decisions and other existing safety exclusions still apply; export continues to include all eligible reviews independently of selection.
 
 The **Word wrap** and **Word-level highlighting** icons beside the context selector toggle the same saved options as Settings. Active buttons show which options are enabled, and changes apply to all open diff panels.
 
@@ -87,9 +87,14 @@ Keeping a deletion asks before discarding an edited draft. Restoring a missing f
 
 Restore and Trash ask for confirmation whether invoked by mouse or keyboard. Keep and Close acknowledge the current state. Saving an edited result requires an explicit save. Bulk Keep protects edited and saved alternative drafts, including drafts in rename history.
 
-**Close N unchanged** dismisses only unchanged reviews in the current selection or matching list. Drift checks disk again and offers one Undo for the batch.
+**… → Close N unchanged** closes only the unchanged reviews in the current scope. Drift checks the files again and offers one Undo.
 
-**Keep all**, **Keep selected** and **Keep matching** show their counts and never write files. In mixed batches, **Keep N ready** includes unchanged reviews. **Review N remaining** opens only the exceptions. **Keep as is…** and folder buttons count the requested scope and still preview linked reviews and exclusions. Fast Keep skips edited drafts, missing files requiring recovery, conflicts, and unresolved rename associations. **Restore originals…** shows a confirmation with counts for affected files, renames, deletions, new files to trash, and drafts to discard. It restores original contents **and paths** consistently. Unresolved associations and content conflicts remain open. Completion messages report skipped and remaining reviews, including failures. The toolbar displays pending, draft, rename-decision, and unavailable counts.
+Overview and Continuous show the same two bulk buttons:
+
+- **Keep N ready** keeps the current files and deletions, and never writes files. It includes unchanged files. It does not close drafts, missing files, conflicts or possible renames. With a selection or a filter, the button names the scope, for example **Keep 2 ready of 3 selected**.
+- **Review N others** opens only the files that need your decision, one by one.
+
+The **…** menu beside them contains **Close N unchanged**, **Close all without deciding…**, **Restore all originals…** and **Export diff…**. Restore shows a confirmation with the number of files, renames, deletions, new files to trash and drafts to discard. It restores original contents **and paths**. Possible renames and conflicts stay open.
 
 If the file changes while you have an edited draft, Drift keeps the draft and shows **Review latest changes**. This starts a comparison with the latest disk text on the left and your saved draft on the right. It does not write the file. The new left side becomes the baseline for **Restore original**. Undo history resets when starting that new comparison or reloading the plugin; otherwise it survives collapsing and reopening comparisons. Draft text survives restarts, including when its file has disappeared.
 
@@ -116,7 +121,7 @@ Unresolved sources and candidate reviews are excluded from **Keep / Restore** bu
 
 For a deliberate folder move, select the missing-file reviews and choose **Confirm selected renames…**. The dialog groups old → new paths by folder and shows current content similarity. Confirming links eligible pairs without accepting their content changes; each association keeps its own **Undo association**, including after restart. Multiple candidates, competing sources, edited drafts, conflicts and incompatible destination histories require individual review. Files and review versions are checked again before every association. Failures are reported per file while independent pairs continue; closing the dialog stops after the current file.
 
-**Treat selected as separate…** rejects suggestions only for the selected missing-file reviews. It keeps originals and drafts and accepts no deletions. Afterwards, use **Keep selected** if you want to acknowledge those deletions, or **Look for matches again** to resume matching.
+**Treat selected as separate…** rejects suggestions only for the selected missing-file reviews. It keeps originals and drafts and accepts no deletions. Afterwards, use **Keep N selected** if you want to acknowledge those deletions, or **Look for matches again** to resume matching.
 
 Select a checkbox, then **Shift + click** another checkbox to select or clear the range between them in the current review order. The last checkbox determines whether the range is selected or cleared.
 
@@ -130,7 +135,7 @@ If deletion arrives first, its unresolved review can match a creation delivered 
 
 Drift opens in a background tab by default. Enable **Focus diff tab on external change** to switch automatically. Use **Open diff viewer** to reopen it.
 
-If a file changes and later returns to its Original, its review keeps a **No changes** badge, including after restart. Expand it to see the explanation in a multi-file list. The comparison collapses automatically and can be expanded for inspection. **Close review** checks the current file and closes the review without writing it; if new changes arrive, the ordinary comparison reopens instead. Existing equal-text reviews also show the status, without claiming an earlier reversion that Drift did not record. Edited or saved drafts, conflicts and pending lifecycle decisions keep their normal controls.
+If a file changes and later returns to its Original, its review keeps the status **Unchanged**, including after restart. Expand it to see the explanation in a multi-file list. The comparison collapses automatically and can be expanded for inspection. **Close review** checks the current file and closes the review without writing it; if new changes arrive, the ordinary comparison reopens instead. Existing equal-text reviews also show the status, without claiming an earlier reversion that Drift did not record. Edited or saved drafts, conflicts and pending lifecycle decisions keep their normal controls.
 
 Comparisons support collapsible unchanged regions, per-file collapse, synchronized scrolling, and a shared horizontal scrollbar. **Word wrap** is off by default. **Word-level highlighting** uses patience diff for line alignment and character diff inside changed blocks. **High-contrast word highlighting** adds red/green backgrounds with white text. Changing the diff algorithm preserves draft text and available session history. Suggestion updates preserve existing comparison editors, selection, and scroll position.
 
@@ -199,23 +204,23 @@ Scroll through files and comparisons in one list. The expanded file's header kee
 
 Resolving the expanded file at the top of the list advances to the next pending file, wrapping to the first if needed. Drift goes to the first changed block unless there are review decisions such as a rename or conflict to show first. Resolving a collapsed row or using bulk actions keeps the list compact. To skip a file and leave it pending, select **Next file**.
 
-## Keep as is
+## Close without deciding
 
-Select **Keep as is…** to close pending reviews when you trust the current files, paths and deletions. With checkboxes selected, **Keep selected as is…** starts with only those reviews. The confirmation shows which comparisons will be discarded. This does not change note contents, restore deleted files or record a rename association.
+Select **… → Close all without deciding…** to close reviews when you trust the current files, paths and deletions. With checkboxes selected, the action applies only to those reviews. The confirmation shows which comparisons will be discarded. This does not change note contents, restore deleted files or record a rename association.
 
 Drift handles connected rename suggestions together, including multiple missing notes pointing to the same file. Both sides of a possible rename must close together. If one side is outside the files that you keep, the preview shows the pair under **Can’t close on their own**. Select **Also close linked reviews** to include the other side; this does not confirm the rename. Edited and saved drafts, conflicts and missing files needing recovery keep their groups open. A changed or unreadable file also leaves its group open. Other eligible groups can still close.
 
 ### Accept a folder
 
-Collapsed Continuous rows show the filename, folder and change status. **Keep** or **Close review** acts immediately. **Review** expands a file that needs a decision. Select **…** for file actions, including opening the note, restoring and reviewing linked renames.
+Overview and Continuous show the same status and the same main button for each file. **Keep current**, **Keep deletion**, **Keep new file** and **Close review** act immediately. A file that needs a decision shows only **Review**. Select **…** for file actions, including opening the note, restoring and reviewing linked renames.
 
-Use **Keep folder** in the **…** menu to preview and close reviews in that file’s folder and its subfolders. This shortcut ignores checkbox selection. Scope follows the current review path, or the last path for a missing file. The vault root option covers only files directly in the root.
+**Keep folder** closes the reviews in one folder. It does not include subfolders. If subfolders have reviews, the **…** menu of a file also offers **Keep folder and subfolders**. Both show a preview first. This shortcut ignores checkbox selection. Scope follows the current review path, or the last path for a missing file. The vault root option covers only files directly in the root.
 
-For a parent folder, select **Select folder** in the toolbar and search by path. Choosing a folder replaces the checkbox selection with its pending reviews. Adjust the checkboxes if needed, then select **Keep selected as is…**. These actions apply once and do not change future detection.
+For a parent folder, select **Select folder** in the toolbar and search by path. Choosing a folder replaces the checkbox selection with its pending reviews. Adjust the checkboxes if needed, then select **… → Close selected without deciding…**. These actions apply once and do not change future detection.
 
 ### Resolve linked reviews
 
-From either side of a possible rename, select **Keep linked reviews as is…** to see the whole connected group, even across folders. One confirmation closes the group together if all its reviews are eligible. This action is independent of the checkbox selection.
+From either side of a possible rename, select **Close linked reviews without deciding…** to see the whole connected group, even across folders. One confirmation closes the group together if all its reviews are eligible. This action is independent of the checkbox selection.
 
 If **Advanced comparison…** finds incompatible histories, the same action appears above the comparison. To preserve both histories instead, select **Treat this pair as separate**. Drift dismisses only that match and opens the destination review. Other possible links can still be reviewed. Use **Confirm rename** for compatible histories when you want to associate the paths and continue reviewing the content.
 
@@ -227,7 +232,7 @@ Open a file from **Overview** or select **Review** in the top bar to work on a s
 
 **Overview** groups pending files by their immediate folder. The icons above the list expand or collapse all folders and select or deselect all files. They act only on files that match the current filter. Filter by path or change type. The line counts compare Original and Result and are omitted for comparisons over 128 Ki characters. A possible rename shows its similarity score instead. Select a filename or **Review** to step through the matching files. Returning to **Overview** retains your search, filter, selection, collapsed folders and scroll position.
 
-A folder checkbox and **Keep folder…** cover the matching rows directly under that heading. Search for a folder path ending in `/` to include descendants across headings. **Keep matching as is…** covers filtered results including collapsed groups. With a selection, only checked matches are included. Hidden selections stay checked and are excluded. Clear the selection to act on all matches. **Continuous** uses the entire list and its existing selection rules.
+A folder checkbox and **Keep folder…** cover the matching rows directly under that heading. Search for a folder path ending in `/` to include descendants across headings. With a filter, the buttons apply only to matching files, including files in collapsed groups. With a selection, only checked matches are included. Hidden selections stay checked and are excluded. Clear the selection to act on all matches. **Continuous** uses the entire list and its existing selection rules.
 
 Choose **Settings → Drift → Review display → Default view** to start in a particular mode. **Automatic** opens Overview when a tab starts with five or more pending files and Continuous for smaller queues. Incoming changes never switch an open tab to another mode just because the count increased.
 

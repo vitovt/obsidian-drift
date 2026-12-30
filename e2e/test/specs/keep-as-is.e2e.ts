@@ -20,18 +20,18 @@ async function seedGroup() {
   await ObsidianApp.waitForDiffSectionCount(3);
 }
 
-describe("Keep as is", () => {
+describe("Close without deciding", () => {
   it("requires opt-in for outside reviews and closes the group without touching drafts or notes", async () => {
     await ObsidianApp.setReviewSettings({trackFileRenames: true, trackFileDeletions: true});
     await ObsidianApp.createNoteViaApi("target.md", "current");
     await ObsidianApp.createNoteViaApi("draft.md", "disk");
     await seedGroup();
-    await $(".diff-keep-as-is").click();
+    await ObsidianApp.clickBulkMenu("without deciding");
     expect(await $(".diff-keep-modal").getText()).toContain("Edited or saved draft");
     await $(".diff-keep-modal").$("button=Cancel").click();
     await ObsidianApp.waitForDiffSectionCount(3);
     await $(".diff-view-select").click();
-    await $(".diff-keep-as-is").click();
+    await ObsidianApp.clickBulkMenu("without deciding");
     expect(await $(".diff-keep-confirm").isEnabled()).toBe(false);
     const text = await $(".diff-keep-modal").getText();
     expect(text).toContain("Can’t close on its own (1)");
@@ -57,7 +57,7 @@ describe("Keep as is", () => {
     expect((await $$(".diff-view-section .diff-keep-group")).length).toBe(2);
     await $('[aria-label="Collapse all files"]').click();
     await $(".drift-more").click();
-    await $(".menu-item-title*=Keep linked reviews").click();
+    await $(".menu-item-title*=Close linked reviews").click();
     expect(await $(".diff-keep-confirm").getText()).toBe("Close 2 reviews");
     await $(".diff-keep-modal").$("button=Cancel").click();
     await $(".diff-view-section-left").click();
@@ -102,15 +102,20 @@ describe("Folder acceptance", () => {
     await $(".diff-select-folder").click();
     await $(".suggestion-item*=Work/ (including subfolders)").click();
     expect((await $$(".diff-view-select:checked")).length).toBe(2);
-    await $(".diff-keep-as-is").click();
+    await ObsidianApp.clickBulkMenu("without deciding");
     expect(await $(".diff-keep-modal").getText()).toContain("Work/Sub/b.md");
     await $(".diff-keep-modal").$("button=Cancel").click();
-    const folders = await $$(".diff-keep-folder");
-    await browser.execute(el => (el as unknown as HTMLButtonElement).click(), folders[3]!);
+    await $('[aria-label="More actions for root.md"]').click();
+    await $(".menu-item-title*=Keep folder “Vault root” (1)").click();
+    expect(await $(".diff-keep-modal").getText()).toContain("Keep folder “Vault root” without subfolders?");
     expect(await $(".diff-keep-confirm").getText()).toBe("Close 1 review");
     await $(".diff-keep-modal").$("button=Cancel").click();
-    await $(".drift-more").click();
-    await $(".menu-item-title*=Keep folder").click();
+    await $('[aria-label="More actions for Work/a.md"]').click();
+    await $(".menu-item-title*=Keep folder “Work” (1)").click();
+    expect(await $(".diff-keep-modal").getText()).not.toContain("Work/Sub/b.md");
+    await $(".diff-keep-modal").$("button=Cancel").click();
+    await $('[aria-label="More actions for Work/a.md"]').click();
+    await $(".menu-item-title*=Keep folder “Work” and subfolders (2)").click();
     await $(".diff-keep-confirm").click();
     await ObsidianApp.waitForDiffSectionCount(2);
     expect(await $(".diff-view-filepath").getText()).toBe("Workshop/c.md");

@@ -17,16 +17,17 @@ describe("Quick review", () => {
     });
     await ObsidianApp.focusDiffTab();
     await $('[aria-label="Filter reviews"]').setValue("same");
-    await $("button=Close 2 unchanged").click();
+    expect(await $(".drift-keep-ready").getText()).toBe("Keep 2 matching");
+    await ObsidianApp.clickBulkMenu("Close 2 unchanged");
     await $(".drift-undo-keep").waitForDisplayed();
     expect(await $(".drift-undo-keep").getText()).toContain("(2)");
     await $("button=Clear filters").click();
     expect((await $$(".drift-overview-row")).length).toBe(3);
     await $(".drift-undo-keep").click();
-    await $("button=Close 3 unchanged").waitForDisplayed();
+    await browser.waitUntil(async () => (await $$(".drift-overview-row").length) === 5);
     expect((await $$(".drift-overview-row")).length).toBe(5);
     await browser.saveScreenshot("/tmp/drift-overview7.png");
-    await $("button=Review 1 remaining").click();
+    await $("button=Review 1 other").click();
     expect(await $(".diff-view-filepath").getText()).toBe("draft.md");
     await $("button=Overview").click();
     expect(await browser.execute(() => {
@@ -43,7 +44,7 @@ describe("Quick review", () => {
     await $(".menu-item-title*=Restore original").click();
     await $(".modal").$("button=Cancel").click();
     expect(await ObsidianApp.readFileFromVault("changed.md")).toBe("current");
-    await $("button=Review 1 remaining").click();
+    await $("button=Review 1 other").click();
     expect(await browser.execute(() => {
       const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="Continuous"]')!;
       if (!button.title) return false;

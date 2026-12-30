@@ -1,5 +1,6 @@
-import {keepLabel} from "./reviewActions";
-import {Component, Menu, setIcon, setTooltip} from "obsidian";
+import {moreButton} from "./compactReview";
+import {bulkHints, keepLabel, reviewOthersLabel} from "./reviewActions";
+import {Component, setIcon, setTooltip} from "obsidian";
 
 
 export type DiffDisplaySetting = "wordWrap" | "wordLevelHighlighting";
@@ -24,22 +25,16 @@ export function updateSelectionButton(button: HTMLButtonElement, selected: numbe
 
 export class DiffToolbar extends Component {
 	private remaining: HTMLButtonElement;
-	private closeButton: HTMLButtonElement;
-	private keepAsIs: HTMLButtonElement;
 	private keepButton?: HTMLButtonElement;
-	private restoreCount = 0;
-	private selected = false;
 	readonly summary: HTMLElement;
 	private counts: HTMLElement;
-	private canExport = false;
 	private selectionButton: HTMLButtonElement;
 	private renameActions?: HTMLElement;
 	private renameButton?: HTMLButtonElement;
 	private separateButton?: HTMLButtonElement;
 	constructor(container: HTMLElement, multiple: boolean, expand: (value: boolean, button: HTMLElement) => void,
-		reviewRemaining: () => void, closeUnchanged: () => void, accept: () => void, reject: () => void, exportDiff: () => void, toggleSelection: () => void,
-		batch: {confirm: () => void; separate: () => void} | undefined,
-		selectFolder: () => void, keepAsIs: () => void) {
+		reviewOthers: () => void, keepReady: () => void, openMenu: (button: HTMLElement) => void, toggleSelection: () => void,
+		batch: {confirm: () => void; separate: () => void} | undefined, selectFolder: () => void) {
 		super();
 		const toolbar = container.createDiv({cls: "diff-view-toolbar"});
 		const navigation = toolbar.createDiv({cls: "diff-view-toolbar-navigation"});
@@ -58,32 +53,15 @@ export class DiffToolbar extends Component {
 		folder.addClass("diff-select-folder");
 		this.registerDomEvent(folder, "click", selectFolder);
 		const actions = toolbar.createDiv({cls: "diff-view-toolbar-actions"});
-		this.closeButton = actions.createEl("button", {cls: "diff-view-btn drift-close-unchanged"});
-		this.closeButton.title = "Close reviews that match the saved original.";
-		this.registerDomEvent(this.closeButton, "click", closeUnchanged);
 		if (multiple) {
-			const acceptButton = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-accept", text: "Keep all current"});
-			this.keepButton = acceptButton;
-			setTooltip(acceptButton, "Acknowledge current contents, renames, and deletions without writing files. Drafts, missing files, conflicts, and unresolved rename candidates remain open.");
-			this.registerDomEvent(acceptButton, "click", accept);
+			this.keepButton = actions.createEl("button", {cls: "diff-view-btn mod-cta drift-keep-ready"});
+			this.keepButton.title = bulkHints.keep;
+			this.registerDomEvent(this.keepButton, "click", keepReady);
 		}
 		this.remaining = actions.createEl("button", {cls: "diff-view-btn drift-review-remaining"});
-		this.remaining.title = "Review files that need individual decisions.";
-		this.registerDomEvent(this.remaining, "click", reviewRemaining);
-		this.keepAsIs = actions.createEl("button", {cls: "diff-view-btn diff-keep-as-is"});
-		setTooltip(this.keepAsIs, "Close reviews including unresolved renames. Check the scope first. Drafts and conflicts stay open.");
-		this.registerDomEvent(this.keepAsIs, "click", keepAsIs);
-		const more = actions.createEl("button", {cls: "diff-view-btn", attr: {"aria-label": "More bulk actions"}});
-		more.title = "Show restore and export options for this selection.";
-		setIcon(more, "ellipsis");
-		this.registerDomEvent(more, "click", () => {
-			const menu = new Menu();
-			menu.addItem(item => item.setTitle("Export diff").setIcon("download").setDisabled(!this.canExport).onClick(exportDiff));
-			if (multiple && this.restoreCount) menu.addItem(item => item
-				.setTitle(`Restore ${this.selected ? "selected" : "all originals"} (${this.restoreCount})…`).setIcon("undo").onClick(reject));
-			const rect = more.getBoundingClientRect();
-			menu.showAtPosition({x: rect.left, y: rect.bottom});
-		});
+		this.remaining.title = bulkHints.review;
+		this.registerDomEvent(this.remaining, "click", reviewOthers);
+		moreButton(actions, "More bulk actions", openMenu, "drift-bulk-more");
 		if (batch) {
 			this.renameActions = toolbar.createDiv({cls: "diff-view-toolbar-renames"});
 			this.renameButton = this.renameActions.createEl("button", {text: "Confirm selected renames…", cls: "diff-view-batch-renames"});
@@ -98,18 +76,14 @@ export class DiffToolbar extends Component {
 		this.counts = this.summary.createDiv({cls: "diff-view-bulk-counts", attr: {"aria-live": "polite"}});
 		this.counts.title = "Linked reviews are excluded from bulk keep, restore and export. Preview linked groups together before closing them.";
 	}
-	setCounts(counts: {keep: number; restore: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0, total = 0): void {
-		this.closeButton.toggle(!!counts.unchanged);
-		this.closeButton.setText(`Close ${counts.unchanged ?? 0} unchanged`);
-		const scope = selected ? "selected" : "all";
+	setCounts(counts: {keep: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0, total = 0): void {
 		const count = selected || total;
-		this.remaining.toggle(count > counts.keep);
-		this.remaining.setText(`Review ${count - counts.keep} remaining`);
-		this.keepAsIs.setText(`Keep ${scope} as is (${count})…`);
+		const others = count - counts.keep;
+		this.remaining.toggle(others > 0);
+		this.remaining.setText(reviewOthersLabel(others, counts.keep));
 		updateSelectionButton(this.selectionButton, selected, total);
-		if (this.keepButton) { this.keepButton.setText(keepLabel(scope, count, counts.keep)); this.keepButton.toggle(counts.keep > (counts.unchanged ?? 0)); this.keepButton.disabled = counts.keep === 0; }
-		this.restoreCount = counts.restore;
-		this.selected = !!selected;
+		this.keepButton?.setText(keepLabel(selected ? "selected" : "all", count, counts.keep));
+		this.keepButton?.toggle(counts.keep > 0);
 		this.counts.setText([`${total} pending`, selected && `${selected} selected`, counts.unchanged && `${counts.unchanged} unchanged`,
 			counts.drafts && `${counts.drafts} draft${counts.drafts === 1 ? "" : "s"}`, counts.unresolved && `${counts.unresolved} awaiting rename decisions`,
 			counts.unavailable && `${counts.unavailable} unavailable`].filter(Boolean).join(" · "));
@@ -119,6 +93,4 @@ export class DiffToolbar extends Component {
 		this.renameButton?.setText(`Confirm selected renames… (${count})`);
 		this.separateButton?.setText(`Treat selected as separate… (${count})`);
 	}
-
-	setExportEnabled(enabled: boolean): void { this.canExport = enabled; }
 }

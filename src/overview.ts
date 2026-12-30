@@ -1,10 +1,11 @@
 import {setIcon} from "obsidian";
 import type {PendingDiff} from "./DiffView";
-import type {RequestKeep} from "./keepAsIsModal";
-import {hasDraft, noContentChanges, unresolvedRename} from "./reviewDraft";
-import {keepHint, keepLabel, readyToKeep} from "./reviewActions";
+import {moreButton} from "./compactReview";
+import {unresolvedRename} from "./reviewDraft";
+import {bulkHints, keepLabel, readyToKeep, reviewOthersLabel, type BulkScope} from "./reviewActions";
+import {folderScopes, type FolderScope} from "./reviewFolders";
+import {listAction, renderStatus, reviewStatuses, reviewStatusNames} from "./reviewStatus";
 import {iconButton, updateSelectionButton} from "./diffToolbar";
-import {candidateLabel} from "./renameSimilarity";
 import {patienceDiff} from "./patienceDiff";
 
 interface Row {
@@ -14,26 +15,18 @@ interface Row {
 
 interface Actions {
 	open(path: string, queue: string[]): void;
-	keep: RequestKeep;
-	batch(paths: string[], unchangedOnly: boolean): void;
+	keepFolder(scope: FolderScope): void;
+	keepReady(paths: string[]): void;
+	fileMenu(button: HTMLElement, path: string, folders: FolderScope[]): void;
+	bulkMenu(button: HTMLElement, paths: string[], scope: BulkScope): void;
 	accept(path: string): void;
 }
 
-const filters = ["All", "Modified", "New", "Renamed", "Possible rename", "Deleted", "Draft", "Conflict", "Missing", "Unchanged"] as const;
+const filters = ["All", ...reviewStatusNames] as const;
 type Filter = typeof filters[number];
 
 function kinds(diff: PendingDiff): Filter[] {
-	const tags: Filter[] = ["All"];
-	if (diff.conflicted) tags.push("Conflict");
-	if (hasDraft(diff)) tags.push("Draft");
-	if (unresolvedRename(diff)) tags.push("Possible rename");
-	if (diff.originalPath) tags.push("Renamed");
-	if (diff.created) tags.push("New");
-	if (diff.deleted) tags.push("Deleted");
-	else if (diff.missing) tags.push("Missing");
-	if (noContentChanges(diff)) tags.push("Unchanged");
-	if (tags.length === 1 || (!diff.created && !diff.missing && !diff.deleted && diff.oldContent !== diff.newContent)) tags.push("Modified");
-	return tags;
+	return ["All", ...reviewStatuses(diff)];
 }
 
 function check(parent: HTMLElement, label: string, rows: Row[], update: () => void): HTMLInputElement {
@@ -150,30 +143,23 @@ export class Overview {
 			});
 			bulk.createSpan({text: `${matches.length} of ${entries.length} ${entries.length === 1 ? "file" : "files"}${selected.length ? ` · ${selected.length} selected` : ""}${hidden ? ` · ${hidden} hidden excluded` : ""}`});
 			const scope = selected.length ? selected : matches;
-			const unchanged = scope.filter(([, row]) => noContentChanges(row.diff)).map(([path]) => path);
-			if (unchanged.length && (!hidden || selected.length)) {
-				const close = bulk.createEl("button", {cls: "drift-close-unchanged", text: `Close ${unchanged.length} unchanged`});
-				close.title = "Close reviews where the current text matches the saved original.";
-				close.addEventListener("click", () => actions.batch(unchanged, true));
-			}
 			const blocked = !!hidden && !selected.length;
-			const label = selected.length ? "selected" : reset.disabled ? "all" : "matching";
+			const kind: BulkScope = selected.length ? "selected" : reset.disabled ? "all" : "matching";
 			const ready = scope.filter(([, row]) => readyToKeep(row.diff)).map(([path]) => path);
-			const remaining = scope.filter(([, row]) => !readyToKeep(row.diff)).map(([path]) => path);
-			if (!blocked && ready.length > unchanged.length) {
-				const fast = bulk.createEl("button", {cls: "mod-cta drift-keep-ready", text: keepLabel(label, scope.length, ready.length)});
-				fast.title = "Keep current files and deletions. Leave drafts, conflicts and unresolved links open.";
-				fast.addEventListener("click", () => actions.batch(ready, false));
+			const others = scope.filter(([, row]) => !readyToKeep(row.diff)).map(([path]) => path);
+			if (!blocked && ready.length) {
+				const keep = bulk.createEl("button", {cls: "diff-view-btn mod-cta drift-keep-ready", text: keepLabel(kind, scope.length, ready.length)});
+				keep.title = bulkHints.keep;
+				keep.addEventListener("click", () => actions.keepReady(ready));
 			}
-			if (!blocked && remaining.length) {
-				const review = bulk.createEl("button", {cls: "drift-review-remaining", text: `Review ${remaining.length} remaining`});
-				review.title = "Review files that need individual decisions.";
-				review.addEventListener("click", () => actions.open(remaining[0]!, remaining));
+			if (!blocked && others.length) {
+				const review = bulk.createEl("button", {cls: "diff-view-btn drift-review-remaining", text: reviewOthersLabel(others.length, ready.length)});
+				review.title = bulkHints.review;
+				review.addEventListener("click", () => actions.open(others[0]!, others));
 			}
-			const keep = bulk.createEl("button", {cls: "diff-keep-as-is", text: `Keep ${label} as is (${scope.length})…`});
-			keep.title = "Preview which reviews and linked files will close without changing files on disk.";
-			keep.disabled = !scope.length || blocked;
-			keep.addEventListener("click", () => actions.keep(scope.map(([path]) => path), selected.length ? "selected files" : everything ? "all files" : "matching files"));
+			const more = moreButton(bulk, "More bulk actions", button => actions.bulkMenu(button, scope.map(([path]) => path), kind), "drift-bulk-more");
+			more.disabled = !scope.length || blocked;
+			if (blocked) more.title = "Some selected files are hidden by the filter. Clear the selection first.";
 			if (hidden || selected.length) {
 				const clear = bulk.createEl("button", {text: "Clear selection"});
 				clear.title = "Deselect all files, including hidden selections.";
@@ -202,9 +188,10 @@ export class Overview {
 					else this.collapsed.add(folder);
 					draw();
 				});
-				const folderKeep = head.createEl("button", {cls: "diff-view-btn", text: `Keep folder (${files.length})…`});
-				folderKeep.title = "Preview the files and linked reviews in this folder before closing them.";
-				folderKeep.addEventListener("click", () => actions.keep(files.map(([path]) => path), `${everything ? "files" : "matching files"} directly in “${label}”`));
+				const scope = folderScopes(this.paths, files[0]![0], !everything)[0]!;
+				const folderKeep = head.createEl("button", {cls: "diff-view-btn", text: `Keep ${everything ? "folder" : "matching files"} (${files.length})…`});
+				folderKeep.title = "Check which reviews will close. Subfolders are not included.";
+				folderKeep.addEventListener("click", () => actions.keepFolder(scope));
 				if (folded) continue;
 				for (const [path, row] of files) {
 					const item = group.createDiv({cls: "drift-overview-row"});
@@ -215,21 +202,19 @@ export class Overview {
 					const text = diff.originalPath ? `${diff.originalPath} → ${name}` : target ? `${name} → ${target.path}?` : name;
 					const open = item.createEl("button", {cls: "drift-name", text, attr: {title: path}});
 					open.addEventListener("click", () => actions.open(path, this.paths));
-					const status = tags.get(path)!.slice(1);
-					item.createSpan({cls: "drift-kind", text: status[0], attr: {title: status.join(", ")}});
-					if (target) item.createSpan({cls: "drift-stats", text: target.score === 1 ? "Exact · last version" : `${Math.floor(target.score * 100)}%`, attr: {title: candidateLabel(target.score)}});
-					else this.summary(item, diff);
+					renderStatus(item, diff, parent => this.summary(parent, diff));
+					const action = listAction(diff);
 					const review = item.createEl("button", {cls: "diff-view-btn", text: "Review"});
-					review.title = "Compare this file and step through the filtered list.";
+					review.title = "Open the comparison.";
 					review.addEventListener("click", () => actions.open(path, this.paths));
-					const single = item.createEl("button", {cls: "diff-view-btn", text: unresolvedRename(diff) ? "Linked…" : noContentChanges(diff) ? "Close" : "Keep"});
-					single.title = unresolvedRename(diff) ? "Check linked files together before closing their reviews." : !readyToKeep(diff) ? "Review this file to resolve it first." : keepHint(diff);
-					single.disabled = unresolvedRename(diff) ? !diff.onKeepGroup : !readyToKeep(diff);
-					single.addEventListener("click", () => {
-						if (!this.current(diff) || sections.get(path) !== row) return;
-						if (unresolvedRename(diff)) diff.onKeepGroup?.();
-						else actions.accept(path);
-					});
+					if (!action.review) {
+						const keep = item.createEl("button", {cls: "diff-view-btn drift-row-keep", text: action.text});
+						keep.title = action.hint;
+						keep.addEventListener("click", () => {
+							if (this.current(diff) && sections.get(path) === row) actions.accept(path);
+						});
+					}
+					moreButton(item, `More actions for ${path}`, button => actions.fileMenu(button, path, folderScopes(this.paths, path, !everything)));
 				}
 			}
 			list.scrollTop = this.scroll;

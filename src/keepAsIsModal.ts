@@ -2,7 +2,7 @@ import {App, Modal, Notice, setTooltip} from "obsidian";
 import {applyKeep, planKeep, type KeepGroup, type KeepHost} from "./keepAsIs";
 import {unresolvedRename} from "./reviewDraft";
 
-export type RequestKeep = (paths: string[], scope: string) => void;
+export type RequestKeep = (paths: string[], question: string) => void;
 
 function plural(count: number, noun = "review"): string {
 	return `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -45,7 +45,7 @@ export class KeepAsIsModal extends Modal {
 	private closed = false;
 	private groups: KeepGroup[];
 
-	constructor(app: App, private host: KeepHost, paths: string[], private scopeLabel: string, linked = false) {
+	constructor(app: App, private host: KeepHost, paths: string[], private question: string, linked = false) {
 		super(app);
 		this.groups = planKeep(host, paths);
 		// A manually selected destination may have no automatic link. Treat
@@ -60,7 +60,7 @@ export class KeepAsIsModal extends Modal {
 
 	onOpen(): void {
 		this.modalEl.addClass("diff-keep-modal");
-		this.titleEl.setText(`Keep ${this.scopeLabel}?`);
+		this.titleEl.setText(this.question);
 		this.contentEl.createEl("p", {text: "Accept the files as they are now, close their reviews and discard the comparisons. No files are moved, changed or deleted."});
 		const eligible = this.groups.filter(group => !group.blocked.length);
 		const waiting = eligible.filter(group => group.extra.length);

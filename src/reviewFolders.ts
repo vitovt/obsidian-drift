@@ -1,6 +1,6 @@
-import {App, FuzzySuggestModal, setIcon, setTooltip} from "obsidian";
+import {App, FuzzySuggestModal} from "obsidian";
 
-function parent(path: string): string {
+export function parentFolder(path: string): string {
 	return path.slice(0, Math.max(0, path.lastIndexOf("/")));
 }
 
@@ -15,25 +15,32 @@ function label(folder: string): string {
 export function folderCounts(paths: Iterable<string>): Map<string, number> {
 	const counts = new Map<string, number>();
 	for (const path of paths) {
-		let folder = parent(path);
+		let folder = parentFolder(path);
 		do {
 			counts.set(folder, (counts.get(folder) ?? 0) + 1);
-			folder = parent(folder);
+			folder = parentFolder(folder);
 		} while (folder);
 	}
 	return counts;
 }
 
-export function folderAction(container: HTMLElement, path: string, counts: Map<string, number>, keep: (folder: string, scope: string) => void): HTMLButtonElement {
-	const folder = parent(path);
-	const scope = label(folder);
-	const count = counts.get(folder);
-	const title = `Keep folder (${count})… ${scope}`;
-	const button = container.createEl("button", {cls: "clickable-icon diff-keep-folder", attr: {"aria-label": title}});
-	setIcon(button, "folder-check");
-	setTooltip(button, title);
-	button.addEventListener("click", () => keep(folder, folder ? `folder “${folder}” and its subfolders` : "files directly in “Vault root”"));
-	return button;
+export interface FolderScope {
+	label: string;
+	question: string;
+	paths: string[];
+}
+
+/** The folder without its subfolders comes first. The second scope exists only if subfolders have reviews. */
+export function folderScopes(all: string[], path: string, filtered = false): FolderScope[] {
+	const folder = parentFolder(path);
+	const name = `“${folder || "Vault root"}”`;
+	const what = filtered ? `matching files in ${name}` : `folder ${name}`;
+	const direct = all.filter(item => parentFolder(item) === folder);
+	const nested = all.filter(item => !folder || inFolder(item, folder));
+	const more = nested.length > direct.length;
+	const scopes = [{label: `Keep ${what} (${direct.length})…`, question: `Keep ${what}${more ? " without subfolders" : ""}?`, paths: direct}];
+	if (more && folder) scopes.push({label: `Keep ${what} and subfolders (${nested.length})…`, question: `Keep ${what} and its subfolders?`, paths: nested});
+	return scopes;
 }
 
 export class ReviewFolderPicker extends FuzzySuggestModal<string> {

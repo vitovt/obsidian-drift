@@ -685,12 +685,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	justify-content: flex-end;
 }
 
-.diff-view-section-header .diff-keep-folder {
-	flex-shrink: 0;
-	margin-inline-end: 4px;
-	color: var(--text-muted);
-}
-
 .diff-rename-options {
 	display: flex;
 	flex-wrap: wrap;
@@ -772,8 +766,7 @@ body:has(.diff-view-filepath:hover) .tooltip {
 }
 
 .drift-focused .diff-view-chevron,
-.drift-focused .diff-view-select,
-.drift-focused .diff-keep-folder {
+.drift-focused .diff-view-select {
 	display: none;
 }
 
@@ -907,6 +900,19 @@ body:has(.diff-view-filepath:hover) .tooltip {
 .drift-kind, .drift-stats {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
+}
+
+.drift-kind, .drift-compact-info {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 6px;
+}
+
+.drift-kind-icon svg {
+	display: block;
+	width: 14px;
+	height: 14px;
 }
 
 .drift-stats {
@@ -1047,7 +1053,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 
 /* Structural cues stay visible even when a theme replaces button colors. */
 .diff-view-section-header.is-expanded .drift-compact-title,
-.diff-view-section-header:not(.is-expanded) > .diff-keep-folder,
 .diff-view-section-header:not(.is-expanded) .diff-view-filepath,
 .diff-view-section-header:not(.is-expanded) .diff-view-actions > button:not(.diff-view-btn-accept, .drift-more),
 .diff-view-section:not(:only-child) > .diff-view-section-header:not(.is-expanded) ~ .diff-view-unchanged-note {
@@ -1091,20 +1096,13 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	font-size: var(--font-ui-smaller);
 }
 
-.drift-compact-info:not(:empty) {
-	border-inline-start: 1px solid var(--text-muted);
-	padding-inline: 8px;
-	font-weight: 600;
-}
-
 .diff-view-actions .drift-more {
 	padding-inline: 6px;
 	border: 1px solid var(--text-muted);
 }
 
 /* The decision stays on the right in either comparison mode. */
-.diff-view-section-header .diff-view-actions > :is(.diff-view-btn-open, .diff-view-btn-reject, .drift-secondary),
-.diff-view-section-header > .diff-keep-folder,
+.diff-view-section-header .diff-view-actions > :is(.diff-view-btn-open, .diff-view-btn-reject),
 .diff-view-section-header.drift-has-move.is-expanded .diff-view-btn-accept,
 .diff-view-section-header:not(.is-expanded) .drift-move-action {
 	display: none;

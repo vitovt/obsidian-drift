@@ -154,7 +154,7 @@ export class RenameReviewModal extends Modal {
 					return false;
 				};
 				if (this.diff.onKeepGroup) {
-					const keep = actions.createEl("button", {cls: "mod-cta diff-keep-group", text: "Keep linked reviews as is…"});
+					const keep = actions.createEl("button", {cls: "mod-cta diff-keep-group", text: "Close linked reviews without deciding…"});
 					keep.title = "Check the linked group before keeping the current files and paths.";
 					keep.addEventListener("click", () => {
 						if (!current()) return;

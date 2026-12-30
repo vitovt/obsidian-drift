@@ -11,7 +11,7 @@ describe('Reviews whose changes were reverted', () => {
     await ObsidianApp.modifyFileExternally('returned.md', original);
     await $('.diff-view-unchanged-note').waitForDisplayed();
     expect(await $('.diff-view-unchanged-note').getText()).toContain('changed earlier, then returned');
-    expect(await $('.diff-view-unchanged-badge').getText()).toBe('No changes');
+    expect(await $('.drift-kind').getText()).toBe('Unchanged');
     expect(await $('.diff-view-btn-reject').isDisplayed()).toBe(false);
     expect(await $('.diff-view-merge').isDisplayed()).toBe(false);
     expect(await $('button=Close review').isDisplayed()).toBe(true);

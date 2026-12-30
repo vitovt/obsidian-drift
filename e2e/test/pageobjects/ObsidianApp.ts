@@ -305,6 +305,12 @@ class ObsidianApp {
     await $(".menu-item-title*=Restore original").click();
   }
 
+  /** Selects an item in the menu for many files. */
+  async clickBulkMenu(label: string) {
+    await $(".drift-bulk-more").click();
+    await $(`.menu-item-title*=${label}`).click();
+  }
+
   /** Reads a file's content from the test vault via Node fs. */
   async readFileFromVault(filePath: string): Promise<string> {
     const fullPath = path.join(TEST_VAULT_DIR, filePath);

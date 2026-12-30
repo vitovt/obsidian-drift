@@ -7,7 +7,7 @@ import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/c
 import {Compartment, EditorState} from "@codemirror/state";
 import type {ExternalDiffSettings} from "./settings";
 import {applyKeep, planKeep, type KeepHost} from "./keepAsIs";
-import {keepHint, readyToKeep, reviewLabels, summarizeReviews, reviewDecision} from "./reviewActions";
+import {keepHint, readyToKeep, reviewLabels, summarizeReviews, reviewDecision, type BulkScope} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
 import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
 import {InlineMove} from "./inlineMove";
@@ -17,7 +17,7 @@ import {renamePaths, renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
-import {folderAction, folderCounts, inFolder, ReviewFolderPicker} from "./reviewFolders";
+import {folderScopes, inFolder, ReviewFolderPicker, type FolderScope} from "./reviewFolders";
 import type {RequestKeep} from "./keepAsIsModal";
 import {reviewKey} from "./reviewKeys";
 import {ReviewNavigation} from "./reviewNavigation";
@@ -29,7 +29,9 @@ import {ReviewControls} from "./reviewControls";
 import {hasDraft, unresolvedRename, renameOnly, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
 import {createHorizontalScrollSync, synchronizedScroll} from "./syncScroll";
 import {patienceDiff} from "./patienceDiff";
-import {compactReview, needsReview} from "./compactReview";
+import {compactReview, moreButton} from "./compactReview";
+import {showBulkMenu, showFileMenu} from "./reviewMenus";
+import {listAction} from "./reviewStatus";
 import {wordDiff} from "./wordDiff";
 import {foldUnchangedExtension, applyContext, toggleFold} from "./foldUnchanged";
 
@@ -259,7 +261,6 @@ export class DiffView extends ItemView {
 				if (section.suggestions && !section.inline) renderRenameSuggestions(section.suggestions, section.diff, this.settings.trackFileRenames);
 			}
 			this.updateOmissions();
-			this.updateExportAvailability();
 			if (area) restore?.(area);
 			return;
 		}
@@ -298,12 +299,10 @@ export class DiffView extends ItemView {
 			section.unchanged = unchanged;
 			if (section.mergeContainer?.isConnected) this.setExpanded(path, section, section.expanded);
 		}
-		section.unchangedBadge?.toggle(unchanged);
 		section.unchangedNote?.toggle(unchanged);
 		section.unchangedNote?.setText(diff.returnedToOriginal
 			? "This file changed earlier, then returned to the saved original. No content changes remain."
 			: "No changes remain. The current file contents match the saved original.");
-		section.rejectButton?.toggle(!unchanged);
 		this.updateFileActions(path, section);
 		section.reviewControls?.update(diff.conflicted, diff.missing, diff.deleted);
 		// During initial layout, count the whole queue once after all headers exist.
@@ -313,23 +312,23 @@ export class DiffView extends ItemView {
 	private updateFileActions(path: string, section: FileSection): void {
 		const {diff} = section;
 		const compact = !section.expanded && this.mode === "Continuous";
-		const review = compact && needsReview(diff);
+		const action = listAction(diff);
+		const review = compact && action.review;
 		if (compact) section.compact?.();
 		const linked = unresolvedRename(diff);
 		if (section.acceptButton) {
 			section.acceptButton.disabled = !compact && linked && !diff.onKeepGroup;
 			section.acceptButton.classList.toggle("diff-keep-group", !compact && linked);
 		}
-		if (section.rejectButton) section.rejectButton.disabled = unresolvedRename(diff);
+		section.unchangedBadge?.toggle(!compact && noContentChanges(diff));
+		section.rejectButton?.toggle(!linked && !noContentChanges(diff));
 		const labels = reviewLabels(diff);
-		section.acceptButton?.setText(review ? "Review" : compact && !noContentChanges(diff) ? "Keep" : linked ? "Keep linked reviews as is…" : labels.keep);
+		section.acceptButton?.setText(review ? action.text : linked ? "Close linked reviews without deciding…" : labels.keep);
 		section.rejectButton?.setText(labels.restore);
-		if (section.acceptButton) section.acceptButton.title = review ? "Expand comparison" : linked
-			? "Check connected reviews and keep the current files and paths without confirming a rename."
+		if (section.acceptButton) section.acceptButton.title = review ? action.hint : linked
+			? "Close both sides of the possible rename. Drift does not record a rename."
 			: diff.deleted ? `Leave ${path} deleted and close its review. Other files are not changed.` : keepHint(diff);
-		if (section.rejectButton) section.rejectButton.title = unresolvedRename(diff)
-			? "Expand this file to keep linked reviews as is, confirm a rename or separate the files."
-			: diff.deleted ? `Restore the saved original at ${path}. Other files are not changed.` : labels.restore;
+		if (section.rejectButton) section.rejectButton.title = diff.deleted ? `Restore the saved original at ${path}. Other files are not changed.` : labels.restore;
 	}
 
 	onOpen(): Promise<void> {
@@ -413,8 +412,37 @@ export class DiffView extends ItemView {
 		return Promise.resolve();
 	}
 
-	private updateExportAvailability(): void {
-		this.toolbar?.setExportEnabled(Array.from(this.sections.values()).some(({diff}) => !unresolvedRename(diff) && (diff.oldContent !== diff.draftContent || !!diff.deleted || !!diff.originalPath || !!diff.created)));
+	private openFileMenu(button: HTMLElement, path: string, section: FileSection, folders: FolderScope[], expand?: () => void): void {
+		const {diff} = section;
+		const extra: [string, () => void][] = [];
+		if (diff.deleted && !diff.deletionOnly && !unresolvedRename(diff)) extra.push(["Restore result…", () => this.acceptFile(path, true)]);
+		if (diff.missing && !diff.deleted) extra.push(["Discard review…", () => new ConfirmActionModal(this.app, "Discard missing-file review?",
+			"This removes the saved comparison and draft. It does not change files.", "Discard review", () => { void this.keepDeletion(path, section); }).open()]);
+		const single = this.mode === "Review";
+		showFileMenu(button, {
+			diff, extra, folders, move: section.inline,
+			open: !single && this.app.vault.getAbstractFileByPath(path) instanceof TFile ? () => { void this.openReviewedFile(path, section); } : undefined,
+			expand: section.expanded && this.mode !== "Overview" ? undefined : expand,
+			restore: single ? undefined : () => this.confirmFile(path),
+			keepFolder: scope => this.requestKeep?.(scope.paths, scope.question),
+		});
+	}
+
+	private openBulkMenu(button: HTMLElement, entries: [string, FileSection][], scope: BulkScope): void {
+		const counts = summarizeReviews(entries.map(([, section]) => section.diff));
+		const paths = entries.map(([path]) => path);
+		showBulkMenu(button, {
+			scope, count: entries.length, unchanged: counts.unchanged, restorable: counts.restore,
+			canExport: [...this.sections.values()].some(({diff}) => !unresolvedRename(diff) &&
+				(diff.oldContent !== diff.draftContent || !!diff.deleted || !!diff.originalPath || !!diff.created)),
+			closeUnchanged: () => { void this.handleAcceptAll(paths, true); },
+			closeAll: () => this.requestKeep?.(paths, `Close ${scope} reviews without deciding?`),
+			restore: () => this.confirmRestoreAll(entries, scope),
+			exportDiff: () => {
+				const {entries: files, omitted} = selectExportEntries([...this.sections].map(([path, section]) => [path, section.diff] as const));
+				new ExportModal(this.app, files, this.settings.exportFilenameTemplate, this.settings.exportContextLines, this.settings.exportUnicodePaths, omitted).open();
+			},
+		});
 	}
 
 	private render(restore?: (area: HTMLElement) => void): void {
@@ -450,8 +478,16 @@ export class DiffView extends ItemView {
 			for (const section of this.sections.values()) this.releaseSection(section);
 			this.overview.render(container, bar, this.sections, {
 				open: (path, queue) => { this.queue = queue; this.focusFile(path); },
-				keep: (paths, scope) => this.requestKeep?.(paths, scope),
-				batch: (paths, unchangedOnly) => { void this.handleAcceptAll(paths, unchangedOnly); },
+				keepFolder: scope => this.requestKeep?.(scope.paths, scope.question),
+				keepReady: paths => { void this.handleAcceptAll(paths); },
+				fileMenu: (button, path, folders) => {
+					const section = this.sections.get(path);
+					if (section) this.openFileMenu(button, path, section, folders);
+				},
+				bulkMenu: (button, paths, scope) => {
+					const chosen = new Set(paths);
+					this.openBulkMenu(button, [...this.sections].filter(([path]) => chosen.has(path)), scope);
+				},
 				accept: path => { void this.handleAccept(path, false, false); },
 			});
 			if (focused?.matches(".drift-overview-tools input")) {
@@ -474,7 +510,6 @@ export class DiffView extends ItemView {
 		}
 		const frame = container.createDiv({cls: "drift-scroll-frame"});
 		const scrollArea = frame.createDiv({cls: "diff-view-scroll"});
-		const counts = folderCounts(this.sections.keys());
 		scrollArea.hide(); // One layout after all editors exist instead of one for each.
 
 		for (const [path, section] of this.sections) {
@@ -507,10 +542,6 @@ export class DiffView extends ItemView {
 				this.updateBulkCounts();
 			});
 
-			const folder = folderAction(header, path, counts, (folder, scope) => {
-				const paths = [...this.sections.keys()].filter(name => inFolder(name, folder));
-				this.requestKeep?.(paths, scope);
-			});
 			const left = header.createDiv({cls: "diff-view-section-left"});
 			section.chevron = left.createSpan({cls: `diff-view-chevron ${section.expanded ? "is-expanded" : ""}`, text: "›"});
 			const filename = left.createSpan({cls: "diff-view-filepath"});
@@ -529,7 +560,7 @@ export class DiffView extends ItemView {
 				this.fold(path, section, !section.expanded);
 				if (section.expanded || pinned) alignSection(scrollArea, block);
 			});
-			section.unchangedBadge = header.createSpan({text: "No changes", cls: "diff-view-unchanged-badge"});
+			section.unchangedBadge = header.createSpan({text: "Unchanged", cls: "diff-view-unchanged-badge"});
 
 			const actions = header.createDiv({cls: "diff-view-actions"});
 			section.openButton = actions.createEl("button", {cls: "clickable-icon diff-view-btn-open", attr: {"aria-label": "Open file in new tab"}});
@@ -540,22 +571,16 @@ export class DiffView extends ItemView {
 
 			section.acceptButton = acceptBtn;
 			section.rejectButton = rejectBtn;
-			section.compact = compactReview(left, actions, path, section.diff,
-				parent => this.overview.summary(parent, section.diff), () => left.click(), folder, section.openButton, rejectBtn, () => section.expanded, () => section.inline);
-			if (section.diff.deleted && !section.diff.deletionOnly) {
-				const save = actions.createEl("button", {cls: "drift-secondary", text: "Restore result"});
-				save.disabled = unresolvedRename(section.diff);
-				save.addEventListener("click", () => { this.acceptFile(path, true); });
-			}
-			if (section.diff.missing && !section.diff.deleted) {
-				const discard = actions.createEl("button", {cls: "drift-secondary", text: "Discard review"});
-				discard.addEventListener("click", () => new ConfirmActionModal(this.app, "Discard missing-file review?", "This removes the saved comparison and draft. It does not change files.", "Discard review", () => { void this.keepDeletion(path, section); }).open());
-			}
+			section.compact = compactReview(left, path, section.diff, parent => this.overview.summary(parent, section.diff));
+			moreButton(actions, `More actions for ${path}`, button => {
+				const paths = [...this.sections.keys()];
+				this.openFileMenu(button, path, section, folderScopes(paths, path), focusedMode ? undefined : () => left.click());
+			});
 			section.unchangedNote = block.createDiv({cls: "diff-view-unchanged-note", attr: {role: "status", "aria-live": "polite"}});
 			this.updateReviewStatus(path);
 			acceptBtn.addEventListener("click", e => {
 				e.stopPropagation();
-				if (!section.expanded && needsReview(section.diff)) left.click();
+				if (!section.expanded && listAction(section.diff).review) left.click();
 				else this.acceptFile(path);
 			});
 			rejectBtn.addEventListener("click", (e) => { e.stopPropagation(); this.confirmFile(path); });
@@ -684,9 +709,9 @@ export class DiffView extends ItemView {
 			}, () => {
 				const paths = this.bulkEntries().filter(([, section]) => !readyToKeep(section.diff)).map(([path]) => path);
 				if (paths[0]) { this.queue = paths; this.focusFile(paths[0]); }
-			}, () => { void this.handleAcceptAll(undefined, true); }, () => { void this.handleAcceptAll(); }, () => this.confirmRestoreAll(), () => {
-				const {entries, omitted} = selectExportEntries([...this.sections].map(([path, section]) => [path, section.diff] as const));
-				new ExportModal(this.app, entries, this.settings.exportFilenameTemplate, this.settings.exportContextLines, this.settings.exportUnicodePaths, omitted).open();
+			}, () => { void this.handleAcceptAll(); }, button => {
+				const entries = this.bulkEntries();
+				this.openBulkMenu(button, entries, entries.some(([, section]) => section.selected) ? "selected" : "all");
 			}, () => {
 				const selectAll = ![...this.sections.values()].every(section => section.selected);
 				for (const section of this.sections.values()) {
@@ -703,11 +728,7 @@ export class DiffView extends ItemView {
 					if (section.checkbox) section.checkbox.checked = section.selected;
 				}
 				this.updateBulkCounts();
-			}).open(), () => {
-				const entries = this.bulkEntries();
-				this.requestKeep?.(entries.map(([path]) => path), entries.some(([, section]) => section.selected) ? "selected files" : "all files");
-			}));
-		this.updateExportAvailability();
+			}).open()));
 
 		this.omissionStatus = container.createDiv({cls: "diff-view-review-status", attr: {"aria-live": "polite"}});
 		this.updateOmissions();
@@ -845,7 +866,6 @@ export class DiffView extends ItemView {
 									this.reviewNavigation?.refresh();
 								});
 							}
-							this.updateExportAvailability();
 						}
 						this.updateReviewStatus(path);
 					}),
@@ -987,11 +1007,10 @@ export class DiffView extends ItemView {
 		return entries.some(([, section]) => section.selected) ? entries.filter(([, section]) => section.selected) : entries;
 	}
 
-	private confirmRestoreAll(): void {
-		const entries = this.bulkEntries();
+	private confirmRestoreAll(entries: [string, FileSection][], scope: BulkScope): void {
 		const counts = summarizeReviews(entries.map(([, section]) => section.diff));
 		const approved = new Map(entries.map(([path, section]) => [path, {diff: section.diff, decision: reviewDecision(section.diff)}]));
-		new ConfirmActionModal(this.app, entries.some(([, section]) => section.selected) ? "Restore selected originals?" : "Restore all originals?",
+		new ConfirmActionModal(this.app, `Restore ${scope} originals?`,
 			`Restore ${counts.restore} files to their original contents and paths. This includes ${counts.deleted} deleted files, ${counts.renamed} renames, and ${counts.created} new files to move to trash. ${counts.drafts} edited drafts will be discarded. ${counts.unresolved + counts.conflicts} unresolved or unavailable reviews are excluded.`,
 			"Restore originals", () => { void this.handleRejectAll(approved); }).open();
 	}
