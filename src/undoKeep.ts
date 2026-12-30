@@ -115,8 +115,9 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 			rebuildRenameSources(pending);
 			await refresh(snapshots[0]!.path!, previous);
 		};
-		const {files, renames, unclear} = planKeep(new Map(snapshots.map(review => [review.path!, review as PendingDiff])), snapshots.map(review => review.path!));
-		const summary = destination ? count(1, "rename") : keepSummary({files, renames, unclear});
+		// These reviews are closed, so also count a file that a group keep does not include.
+		const {files, renames, unclear, stay} = planKeep(new Map(snapshots.map(review => [review.path!, review as PendingDiff])), snapshots.map(review => review.path!));
+		const summary = destination ? count(1, "rename") : keepSummary({files: [...files, ...stay.map(({path}) => path)], renames, unclear});
 		undo = reopen;
 		button.disabled = false;
 		kept.setText(`Kept ${summary}. `);
