@@ -15,8 +15,8 @@ describe("Detection UX", () => {
     await ObsidianApp.focusNote(filePath);
     await ObsidianApp.editAsUser(filePath, "whatever");
 
-    // Click Proceed to resolve diff
-    await ObsidianApp.clickModalButton("diff-edit-warning-modal", "Proceed");
+    // Click Keep and edit to resolve diff
+    await ObsidianApp.clickModalButton("diff-edit-warning-modal", "Keep and edit");
     await browser.pause(1000);
 
     // Diff should be removed

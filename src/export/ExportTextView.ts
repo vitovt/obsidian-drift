@@ -13,7 +13,7 @@ export class ExportTextView extends FileView {
 	}
 
 	getViewType(): string { return EXPORT_TEXT_VIEW; }
-	getDisplayText(): string { return this.file?.name ?? "Diff export"; }
+	getDisplayText(): string { return this.file?.name ?? "Exported changes"; }
 	getIcon(): string { return "file-diff"; }
 
 	async onLoadFile(file: TFile): Promise<void> {
@@ -26,7 +26,7 @@ export class ExportTextView extends FileView {
 		} catch {
 			if (this.file !== file || version !== this.readVersion) return;
 			this.contentEl.empty();
-			this.contentEl.createEl("p", {text: "Could not read the exported file."});
+			this.contentEl.createEl("p", {text: "Drift cannot read this file."});
 		}
 	}
 

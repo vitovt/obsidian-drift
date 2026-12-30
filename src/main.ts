@@ -6,7 +6,8 @@ import {EditorView, ViewUpdate} from "@codemirror/view";
 import {EditorState, Transaction, Extension} from "@codemirror/state";
 import {DEFAULT_SETTINGS, ExternalDiffSettings, ExternalDiffSettingTab, manualEditorEvents} from "./settings";
 import {DiffView, DIFF_VIEW_TYPE, PendingDiff} from "./DiffView";
-import {PersistedDiffEntry, restoreReview} from "./reviewDraft";
+import {count} from "./reviewActions";
+import {hasDraft, PersistedDiffEntry, restoreReview} from "./reviewDraft";
 import {SavedDraftModal, restoreSavedDraft} from "./savedDraftModal";
 import {EXPORT_TEXT_VIEW, ExportTextView} from "./export/ExportTextView";
 import {formatExportFilename} from "./export/filename";
@@ -303,7 +304,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		}
 		await this.renameMatcher?.restore(this.savedRenameCandidates);
 		this.savedRenameCandidates = [];
-		if (unavailable.size) new Notice(`Drift could not read ${unavailable.size} files. Their previous checkpoints were kept; reload Drift to retry.`, 10000);
+		if (unavailable.size) new Notice(`Drift cannot read ${count(unavailable.size)}. To try again, turn Drift off and on.`, 10000);
 		await this.saveState();
 	}
 
@@ -322,7 +323,7 @@ export default class ExternalDiffPlugin extends Plugin {
 			return this.persistence.save(data);
 		}).catch(error => {
 			console.error("Drift: could not save review state", error);
-			new Notice("Drift could not save reviews. Keep this session open and check storage before restarting.", 10000);
+			new Notice("Drift cannot save the list. Do not close Obsidian. Check the free disk space.", 10000);
 		});
 		return this.saveQueue;
 	}
@@ -432,7 +433,7 @@ export default class ExternalDiffPlugin extends Plugin {
 
 				this.debugLog.write("editor.blocked-by-review", () => ({path, userEvent: tr.annotation(Transaction.userEvent)}));
 				this.pendingEditWarning.add(path);
-				new EditWarningModal(this.app, () => {
+				new EditWarningModal(this.app, hasDraft(pending), () => {
 					this.pendingEditWarning.delete(path);
 					this.pendingDiffs.delete(path);
 					this.getExistingDiffView()?.removeFile(path);
@@ -897,21 +898,22 @@ class EditWarningModal extends Modal {
 	private onCancel: () => void;
 	private resolved = false;
 
-	constructor(app: App, onProceed: () => void, onCancel: () => void) {
+	constructor(app: App, private edited: boolean, onProceed: () => void, onCancel: () => void) {
 		super(app);
 		this.onProceed = onProceed;
 		this.onCancel = onCancel;
 	}
 
-	/** Render the warning with proceed/cancel buttons. */
+	/** Say what happens to the review, and to an edit that is only in Drift. */
 	onOpen(): void {
 		this.modalEl.addClass("diff-edit-warning-modal");
-		this.contentEl.createEl("h3", {text: "Pending external changes"});
+		// eslint-disable-next-line obsidianmd/ui/sentence-case -- Drift is a proper name.
+		this.contentEl.createEl("h3", {text: "This note is in the Drift list"});
 		this.contentEl.createEl("p", {
-			text: "Editing this file will accept its current disk contents and discard any review draft. Pending changes will no longer be visible in the diff viewer.",
+			text: "If you edit it here, Drift keeps the new version and removes the note from the list." + (this.edited ? " Your edit in Drift will be lost." : ""),
 		});
 		new Setting(this.contentEl)
-			.addButton(btn => btn.setButtonText("Proceed").setCta().onClick(() => {
+			.addButton(btn => btn.setButtonText("Keep and edit").setCta().onClick(() => {
 				this.resolved = true;
 				this.close();
 				this.onProceed();

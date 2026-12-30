@@ -72,6 +72,6 @@ export function showBulkMenu(button: HTMLElement, options: BulkMenu): void {
 		const {renames, questions} = options;
 		if (renames.length) item(`Yes, keep ${count(renames.length, "rename")}…`, "check", () => options.answerRenames(renames, "keep"));
 		if (questions.length) item(`${renameAnswers.no} (${questions.length})…`, "unlink", () => options.answerRenames(questions, "separate"));
-		if (options.canExport) item("Export diff…", "download", () => options.exportDiff());
+		if (options.canExport) item("Export changes…", "download", () => options.exportDiff());
 	});
 }

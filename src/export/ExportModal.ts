@@ -1,6 +1,7 @@
 import {App, ButtonComponent, Component, Modal, Notice, Setting, TextComponent} from "obsidian";
 import {availableFilename, formatExportFilename} from "./filename";
 import {inspectDestination, openExport, saveExport} from "./files";
+import {count} from "../reviewActions";
 import {createUnifiedExport, ExportEntry} from "./unifiedDiff";
 
 export class ExportModal extends Modal {
@@ -21,19 +22,18 @@ export class ExportModal extends Modal {
 
 	onOpen(): void {
 		this.lifetime.load();
-		this.titleEl.setText("Export diff");
-		if (this.omitted) this.contentEl.createEl("p", {text: `${this.omitted} unresolved rename items omitted. Resolve them in the viewer to include them.`});
-		this.contentEl.createEl("p", {text: `${this.entries.length} files · Original → Result · ${this.context} context lines`});
-		this.contentEl.createEl("p", {text: "Exports the current review snapshot to the vault root."});
-		new Setting(this.contentEl).setName("Filename").addText(text => {
+		this.titleEl.setText("Export changes");
+		if (this.omitted) this.contentEl.createEl("p", {text: `${count(this.omitted)} not included. First answer the question: Renamed?`});
+		this.contentEl.createEl("p", {text: `${count(this.entries.length)} · old version → new version · ${count(this.context, "nearby line")}`});
+		this.contentEl.createEl("p", {text: "Drift saves the file in the main folder of the vault."});
+		new Setting(this.contentEl).setName("File name").addText(text => {
 			this.filename = text;
 			text.inputEl.addClass("diff-export-filename");
 			text.setDisabled(true).onChange(() => { void this.validate(); });
 		});
 		this.status = this.contentEl.createDiv({cls: "diff-export-status", attr: {"aria-live": "polite"}});
-		this.status.setText("Preparing export…");
+		this.status.setText("Preparing…");
 		new Setting(this.contentEl).setName("Open after export")
-			.setDesc("Open .md and .txt in a new tab; use the system application for other extensions.")
 			.addToggle(toggle => toggle.setValue(this.openAfterExport).onChange(value => { this.openAfterExport = value; }));
 		new Setting(this.contentEl)
 			.addButton(button => button.setButtonText("Cancel").onClick(() => this.close()))
@@ -69,8 +69,8 @@ export class ExportModal extends Modal {
 			this.status.toggleClass("is-error", !!result.error || result.exists);
 			this.status.toggleClass("is-available", !result.error && !result.exists);
 			this.status.setText(result.error ?? (result.exists
-				? "File exists and will be overwritten!"
-				: "Filename is available. A new file will be created."));
+				? "This file exists. Drift will replace it."
+				: "Drift will create a new file."));
 			this.exportButton.setDisabled(!!result.error || !this.patch || this.saving);
 			return !result.error;
 		} catch (error) {
@@ -87,11 +87,11 @@ export class ExportModal extends Modal {
 		const name = this.filename.getValue();
 		try {
 			const file = await saveExport(this.app, name, this.patch);
-			new Notice(`Diff exported to ${file.path}`);
+			new Notice(`Saved to ${file.path}`);
 			this.close();
 			if (this.openAfterExport) {
 				try { await openExport(this.app, file); }
-				catch { new Notice(`Export saved to ${file.path}, but it could not be opened.`); }
+				catch { new Notice(`Saved to ${file.path}. Drift cannot open it.`); }
 			}
 		} catch (error) {
 			this.saving = false;
@@ -105,7 +105,7 @@ export class ExportModal extends Modal {
 		if (this.closed) return;
 		this.status.removeClass("is-available");
 		this.status.addClass("is-error");
-		this.status.setText(error instanceof Error ? error.message : "Could not export the diff.");
+		this.status.setText(error instanceof Error ? error.message : "Drift cannot export the changes.");
 	}
 
 	onClose(): void {

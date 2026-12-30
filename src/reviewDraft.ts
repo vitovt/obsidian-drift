@@ -97,7 +97,7 @@ export function restoreReview(entry: PersistedDiffEntry, current: string): Revie
 
 export class ReviewConflictError extends Error {
 	constructor() {
-		super("The file changed after this review started.");
+		super("The file changed again. Compare again.");
 	}
 }
 

@@ -106,7 +106,7 @@ Above the list there are two buttons:
 - **Keep N files** keeps the files without a question. N is always the number of files that Drift will keep.
 - **Compare N files** opens the files with a question, one by one.
 
-If you select files or use a filter, the buttons use only those files. The **…** menu beside them has **Restore old versions (N)…** and **Export diff…**. Before a restore, Drift shows how many files come back, get their old name or go to the trash, and how many edits will be lost. Files with the status **Renamed?** or **Compare again?** do not change.
+If you select files or use a filter, the buttons use only those files. The **…** menu beside them has **Restore old versions (N)…** and **Export changes…**. Before a restore, Drift shows how many files come back, get their old name or go to the trash, and how many edits will be lost. Files with the status **Renamed?** or **Compare again?** do not change.
 
 **Compare again** does not write to the file. The file as it is now becomes the old version, and your edit stays on the right. This starts a new undo history. Your edits stay after a restart, also if the file is not there.
 
@@ -124,7 +124,7 @@ External tools can deliver a rename as deletion plus creation, in either order. 
 - **Yes, compare** joins the two files in the list. The old version comes from the missing file. The new version is the file on disk. If you edited one or both files in Drift, a popup asks which text to use.
 - Drift cannot join two files if the new file has other changes in the list, for example its own rename. Then a popup tells you the reason, and **Yes, keep** and **No, different files** work.
 - **Choose another file…** works for every missing file, also if rename tracking is off. **Find similar files** reads all Markdown files in the vault, except files larger than 256 KiB. You can choose a larger file yourself.
-- After **Ask again**, Drift saves your later edits of the joined file. **Saved drafts…** shows them until the file leaves the list.
+- After **Ask again**, Drift saves your later edits of the joined file. **My saved edits…** shows them until the file leaves the list. **Use this edit** does not change the file.
 
 Files with the question **Renamed?** are not part of **Keep**, **Restore** and export for many files.
 
@@ -147,17 +147,17 @@ If a file changes and later gets its old text back, it stays in the list with th
 
 A comparison folds the lines without changes. If a line is too long, one scroll bar moves both versions sideways. The two icons beside the number of nearby lines are **Wrap long lines** and **Mark changed words**. The settings have the same names. Both are off by default. They do not change your edits.
 
-## Export a review
+## Export changes
 
-**Export diff** saves pending Original → Result comparisons as a unified patch without resolving reviews. The snapshot includes collapsed sections and edited drafts. Unchanged content-only reviews are omitted. Unresolved rename sources/candidates are excluded, with a visible count.
+**Export changes…** saves the list as a patch file (unified diff). The files stay in the list. The export has your edits, and also the files whose comparison is hidden. It does not have files with the status **No difference**. Files with the status **Renamed?** are not included, and the window shows their number.
 
-Exports are saved in the vault root. Settings provide a filename template (`drift-%Y-%m-%d_%H-%M.diff.txt`), context lines (default `3`), and readable Unicode paths (on by default). Supported filename tokens are `%Y`, `%m`, `%d`, `%H`, `%M`, `%S`, and `%%`, using local time. Folder paths are not permitted. The dialog suggests a free filename; selecting an occupied filename shows a red overwrite message, and **Export** overwrites it without another popup.
+Drift saves the file in the main folder of the vault. You can change the file name. If the file exists, a red text tells you that Drift will replace it. In the settings you can set the default file name (`drift-%Y-%m-%d_%H-%M.diff.txt`), the nearby lines (`3`) and how to write names with special letters. The date codes are `%Y`, `%m`, `%d`, `%H`, `%M`, `%S`, and `%%` for a percent sign.
 
-**Open after export** initially defaults on. Markdown opens in a new Obsidian tab, text in a read-only Drift tab, and other extensions through the system application. A failed open leaves the export saved.
+With **Open after export**, Obsidian opens `.md` files, Drift opens `.txt` files, and your system opens other files.
 
 Patches preserve viewer order, CRLF, and missing final newlines. Creation reviews use `/dev/null` as the source; tracked deletions use it as the destination. A deletion exports the deletion even if a draft remains available for recovery. Rename sections use the **current path** with uppercase warning comments: the patch does not rename files. Pure renames export metadata only. Empty-file creation/deletion uses Git metadata; use Git for those cases.
 
-From a vault containing the Original versions:
+In a vault with the old versions:
 
 ```sh
 git apply --check drift-2026-10-02_14-05.diff.txt

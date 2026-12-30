@@ -1,13 +1,13 @@
 export const DEFAULT_EXPORT_TEMPLATE = "drift-%Y-%m-%d_%H-%M.diff.txt";
 
 export function filenameError(name: string): string | null {
-	if (!name || name !== name.trim()) return "Enter a filename without leading or trailing spaces.";
+	if (!name || name !== name.trim()) return "Enter a file name without spaces at the start or end.";
 	if (name === "." || name === ".." || /[/\\:*?"<>|]/.test(name) ||
 		Array.from(name).some(char => char.charCodeAt(0) < 32) || name.endsWith(".")) {
-		return "Use a filename only, without folders or reserved characters.";
+		return "Enter only a file name. Do not use folders or these characters: \\ / : * ? \" < > |";
 	}
-	if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) return "This filename is reserved by the operating system.";
-	if (new TextEncoder().encode(name).length > 255) return "The filename is too long.";
+	if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) return "Your system does not allow this file name.";
+	if (new TextEncoder().encode(name).length > 255) return "The file name is too long.";
 	return null;
 }
 
@@ -18,7 +18,7 @@ export function formatExportFilename(template: string, date = new Date()): strin
 		H: pad(date.getHours()), M: pad(date.getMinutes()), S: pad(date.getSeconds()), "%": "%",
 	};
 	const name = template.replace(/%(.|$)/g, (_, token: string) => {
-		if (tokens[token] === undefined) throw new Error("Use only %Y, %m, %d, %H, %M, %S or %% in the filename template.");
+		if (tokens[token] === undefined) throw new Error("Use only %Y, %m, %d, %H, %M, %S or %% in the file name.");
 		return tokens[token];
 	});
 	const error = filenameError(name);

@@ -2,6 +2,10 @@ import {Notice, TFile, type App} from "obsidian";
 import type {DiffView, PendingDiff} from "./DiffView";
 import {ReviewConflictError, writeReviewedContent, unresolvedRename, noContentChanges} from "./reviewDraft";
 
+const changedAgain = "The file changed again. Compare again.";
+const cannotRead = "Drift cannot read this file. Nothing changed.";
+const answerFirst = "First answer the question: Renamed?";
+
 interface ReviewHost {
 	app: App;
 	reviews: Map<string, PendingDiff>;
@@ -37,7 +41,7 @@ export class ReviewOperations {
 				this.host.baselines.set(path, current);
 				this.host.view()?.addFile(path, diff);
 				this.host.changed();
-				new Notice("The file changed again. Its review remains open.");
+				new Notice(changedAgain);
 				return false;
 			}
 			reviews.delete(path);
@@ -45,7 +49,7 @@ export class ReviewOperations {
 			this.host.changed();
 			return true;
 		} catch {
-			new Notice("Could not check the file. The review remains open; no files were changed.");
+			new Notice(cannotRead);
 			return false;
 		} finally { applying.delete(path); }
 	}
@@ -55,10 +59,10 @@ export class ReviewOperations {
 		const recovering = diff.missing || diff.deleted;
 		this.host.refreshMissing();
 		const file = this.host.app.vault.getAbstractFileByPath(path);
-		if (unresolvedRename(diff)) { new Notice("Resolve the possible rename before applying this review."); return false; }
+		if (unresolvedRename(diff)) { new Notice(answerFirst); return false; }
 
 		if (diff.conflicted && !diff.missing) {
-			new Notice("Review the latest file changes before applying this draft.");
+			new Notice(changedAgain);
 			return false;
 		}
 		this.host.applying.add(path);
@@ -77,9 +81,9 @@ export class ReviewOperations {
 			const restorePath = diff.originalPath && !accept;
 			if (restorePath) {
 				const target = diff.originalPath!;
-				if (this.host.app.vault.getAbstractFileByPath(target)) throw new Error("The original path is occupied. Nothing was changed.");
+				if (this.host.app.vault.getAbstractFileByPath(target)) throw new Error("Another file has the old name.");
 				const parent = target.slice(0, target.lastIndexOf("/"));
-				if (target.includes("/") && !this.host.app.vault.getAbstractFileByPath(parent)) throw new Error("The original folder is missing. Restore it before restoring the path.");
+				if (target.includes("/") && !this.host.app.vault.getAbstractFileByPath(parent)) throw new Error("The old folder is not there. Create it, then try again.");
 			}
 			if (!(file instanceof TFile)) {
 				if (accept && !recovering) throw new ReviewConflictError();
@@ -131,10 +135,10 @@ export class ReviewOperations {
 			if (error instanceof ReviewConflictError) {
 				diff.conflicted = true;
 				this.host.view()?.updateReviewStatus(path);
-				new Notice("The file changed again. Review the latest changes before applying your draft.");
+				new Notice(changedAgain);
 			} else {
 				console.error("Drift: could not apply review", error);
-				new Notice(`Could not finish applying the review. ${error instanceof Error ? error.message : ""} Your draft is still available; check the file before retrying.`, 12000);
+				new Notice(`Drift cannot do this. ${error instanceof Error ? error.message : ""} Your edit is safe in Drift.`, 12000);
 			}
 			this.host.changed();
 			return false;
@@ -154,11 +158,11 @@ export class ReviewOperations {
 	}
 
 	keepDeletion(path: string, diff: PendingDiff): Promise<boolean> {
-		if (unresolvedRename(diff)) { new Notice("Resolve the possible rename first."); return Promise.resolve(false); }
+		if (unresolvedRename(diff)) { new Notice(answerFirst); return Promise.resolve(false); }
 		if (this.host.reviews.get(path) !== diff || this.host.applying.has(path)) return Promise.resolve(false);
 		if (this.host.app.vault.getAbstractFileByPath(path)) {
 			this.host.refreshMissing();
-			new Notice("The file has reappeared. Review its current contents before continuing.");
+			new Notice("The file is back. Compare again.");
 			return Promise.resolve(false);
 		}
 		this.host.reviews.delete(path);
@@ -188,7 +192,7 @@ export class ReviewOperations {
 			this.host.changed();
 		} catch (error) {
 			console.error("Drift: could not read latest version", error);
-			new Notice("Could not read the latest version. Your draft is still available.");
+			new Notice(cannotRead);
 		}
 	}
 

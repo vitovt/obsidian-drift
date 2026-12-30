@@ -7,14 +7,17 @@ export function answer(run: Promise<void> | undefined): void {
 	void run?.catch(error => new Notice(error instanceof Error ? error.message : "This did not work. Nothing changed. Try again."));
 }
 
+export function savedEdits(container: HTMLElement, diff: PendingDiff): void {
+	if (!diff.savedDrafts?.length || !diff.onSavedDrafts) return;
+	const saved = container.createEl("button", {text: `My saved edits (${diff.savedDrafts.length})…`});
+	saved.title = "See your other edits of this file.";
+	saved.addEventListener("click", () => diff.onSavedDrafts?.());
+}
+
 /** Update the question independently of the editable comparison. A file with similar files shows it in the comparison. */
 export function renderRenameSuggestions(container: HTMLElement, diff: PendingDiff, tracking: boolean): void {
 	container.empty();
-	if (diff.savedDrafts?.length && diff.onSavedDrafts) {
-		const saved = container.createEl("button", {text: `Saved drafts… (${diff.savedDrafts.length})`});
-		saved.title = "Recover versions preserved by undoing an association. Available until this review is resolved.";
-		saved.addEventListener("click", () => diff.onSavedDrafts?.());
-	}
+	savedEdits(container, diff);
 	if (diff.missing || diff.deleted) {
 		if (diff.renameDecisionPending) container.createDiv({text: `Was ${diff.path} renamed?`});
 		else if (tracking && !diff.renameDismissed) container.createDiv({text: "Drift found no similar file. You can choose a file."});

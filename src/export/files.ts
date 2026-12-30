@@ -12,7 +12,7 @@ export async function inspectDestination(app: App, name: string): Promise<Destin
 	const error = filenameError(name);
 	if (error) return {exists: false, error};
 	const stat = await app.vault.adapter.stat(name);
-	return {exists: stat?.type === "file", error: stat?.type === "folder" ? "A folder has this name. Choose a filename." : null};
+	return {exists: stat?.type === "file", error: stat?.type === "folder" ? "A folder has this name. Choose another name." : null};
 }
 
 /** Overwriting is authorized in the dialog by its inline warning, not a popup. */
@@ -34,7 +34,7 @@ export async function openExport(app: App, file: TFile): Promise<void> {
 	} else if (extension === "txt") {
 		await app.workspace.getLeaf("tab").setViewState({type: EXPORT_TEXT_VIEW, state: {file: file.path}, active: true});
 	} else {
-		if (!(app.vault.adapter instanceof FileSystemAdapter)) throw new Error("System opening is only available for a local vault.");
+		if (!(app.vault.adapter instanceof FileSystemAdapter)) throw new Error("Drift can open this file only in a local vault.");
 		const error = await shell.openPath(app.vault.adapter.getFullPath(file.path));
 		if (error) throw new Error(error);
 	}

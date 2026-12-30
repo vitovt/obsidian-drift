@@ -23,7 +23,7 @@ export function addExportSettings(container: HTMLElement, plugin: ExternalDiffPl
 				preview.setText(`Example: ${formatExportFilename(value)}`);
 				preview.removeClass("is-error");
 			} catch (error) {
-				preview.setText(error instanceof Error ? error.message : "Invalid template.");
+				preview.setText(error instanceof Error ? error.message : "This file name is not correct.");
 				preview.addClass("is-error");
 				return;
 			}

@@ -79,8 +79,8 @@ describe('Combining rename reviews', () => {
     await ObsidianApp.waitForDiffSectionCount(2);
     expect((await read()).find((r: any) => r.path === 'old.md')).toMatchObject({result: 'source draft',
       saved: [{label: 'My edit after the rename answer', content: 'edited after linking'}]});
-    await $('button*=Saved drafts').click();
-    await $('button=Restore this draft').click();
+    await $('button*=My saved edits').click();
+    await $('button=Use this edit').click();
     expect((await read()).find((r: any) => r.path === 'old.md').result).toBe('edited after linking');
     expect(await ObsidianApp.readFileFromVault('moved.md')).toBe(b);
   });

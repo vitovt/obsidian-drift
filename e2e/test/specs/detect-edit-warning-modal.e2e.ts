@@ -35,8 +35,8 @@ describe("Detection UX", () => {
     const modalVisible2 = await ObsidianApp.isModalVisible("diff-edit-warning-modal");
     expect(modalVisible2).toBe(true);
 
-    // Click Proceed — diff should resolve
-    await ObsidianApp.clickModalButton("diff-edit-warning-modal", "Proceed");
+    // Click Keep and edit — diff should resolve
+    await ObsidianApp.clickModalButton("diff-edit-warning-modal", "Keep and edit");
     await browser.pause(1000);
 
     const containers = await $$(".diff-view-container");

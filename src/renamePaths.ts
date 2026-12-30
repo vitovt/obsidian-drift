@@ -25,7 +25,7 @@ export function renamePath(container: HTMLElement, label: string, path: string, 
 	setIcon(button, "copy");
 	setTooltip(button, `Copy path: ${path}`);
 	button.addEventListener("click", () => {
-		void navigator.clipboard.writeText(path).then(() => new Notice("Path copied"), () => new Notice("Could not copy path."));
+		void navigator.clipboard.writeText(path).then(() => new Notice("Path copied"), () => new Notice("Drift cannot copy the path."));
 	});
 }
 

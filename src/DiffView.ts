@@ -12,7 +12,7 @@ import {ConfirmActionModal} from "./ConfirmActionModal";
 import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
 import {InlineMove} from "./inlineMove";
 import type {MovePreview} from "./renameAssociationOperations";
-import {answer, renderRenameSuggestions} from "./renameSuggestions";
+import {answer, renderRenameSuggestions, savedEdits} from "./renameSuggestions";
 import {renamePaths, renderFilename} from "./renamePaths";
 import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
 import {selectExportEntries} from "./export/reviewEntries";
@@ -208,7 +208,7 @@ export class DiffView extends ItemView {
 	private saveDisplay(): void {
 		this.updateSettings();
 		void this.saveDisplaySettings().catch(error => {
-			new Notice(error instanceof Error ? error.message : "Could not save display settings.");
+			new Notice(error instanceof Error ? error.message : "Drift cannot save the settings.");
 		});
 	}
 
@@ -629,10 +629,7 @@ export class DiffView extends ItemView {
 					this.reviewNavigation?.refresh();
 				}, () => section.inline === inline && !!section.header?.isConnected && this.sections.get(path) === section);
 				section.inline = inline;
-				if (section.diff.savedDrafts?.length) {
-					const saved = section.suggestions.createEl("button", {text: `Saved drafts… (${section.diff.savedDrafts.length})`});
-					saved.addEventListener("click", () => section.diff.onSavedDrafts?.());
-				}
+				savedEdits(section.suggestions, section.diff);
 			} else renderRenameSuggestions(section.suggestions, section.diff, this.settings.trackFileRenames);
 			section.layoutKey = key;
 			if (section.reviewControls) {
