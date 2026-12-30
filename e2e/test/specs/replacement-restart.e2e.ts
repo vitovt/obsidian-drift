@@ -37,7 +37,7 @@ describe("Replacement saves and offline reconciliation", () => {
     await ObsidianApp.openDiffViewer();
     await ObsidianApp.focusDiffTab();
     expect((await ObsidianApp.getMergeViewContent())?.b).toBe("Saved review draft");
-    await $("button=Review latest changes").click();
+    await $("button=Compare again").click();
     await browser.waitUntil(async () => (await ObsidianApp.getMergeViewContent())?.a === "Changed while closed");
     expect(await ObsidianApp.readFileFromVault("note.md")).toBe("Changed while closed");
     await ObsidianApp.clickAccept(0);

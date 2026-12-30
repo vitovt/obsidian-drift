@@ -11,10 +11,10 @@ describe('Reviews whose changes were reverted', () => {
     await ObsidianApp.modifyFileExternally('returned.md', original);
     await $('.diff-view-unchanged-note').waitForDisplayed();
     expect(await $('.diff-view-unchanged-note').getText()).toContain('changed earlier, then returned');
-    expect(await $('.drift-kind').getText()).toBe('Unchanged');
+    expect(await $('.drift-kind').getText()).toBe('No difference');
     expect(await $('.diff-view-btn-reject').isDisplayed()).toBe(false);
     expect(await $('.diff-view-merge').isDisplayed()).toBe(false);
-    expect(await $('button=Close review').isDisplayed()).toBe(true);
+    expect(await $('button=Keep').isDisplayed()).toBe(true);
     await browser.saveScreenshot('/tmp/drift-unchanged-review.png');
     await $('.diff-view-section-left').click();
     expect(await $('.diff-view-merge').isDisplayed()).toBe(true);
@@ -41,14 +41,14 @@ describe('Reviews whose changes were reverted', () => {
     await browser.waitUntil(async () => (await ObsidianApp.getMergeViewContent())?.b === original + '\nNew external update');
     expect(await $('.diff-view-unchanged-note').isDisplayed()).toBe(false);
     expect(await $('.drift-more').isDisplayed()).toBe(true);
-    expect(await $('button=Keep current').isDisplayed()).toBe(true);
+    expect(await $('button=Keep').isDisplayed()).toBe(true);
     await ObsidianApp.modifyFileExternally('returned.md', original);
-    await $('button=Close review').waitForExist();
+    await $('button=Keep').waitForExist();
     const before = await browser.execute(() => {
       // @ts-expect-error Obsidian global
       return app.vault.getAbstractFileByPath('returned.md').stat.mtime;
     });
-    await $('button=Close review').click();
+    await $('button=Keep').click();
     await browser.waitUntil(async () => browser.execute(() => {
       // @ts-expect-error Obsidian global
       return app.plugins.plugins.drift.pendingDiffs.size === 0;

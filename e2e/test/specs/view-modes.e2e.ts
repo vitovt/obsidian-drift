@@ -30,7 +30,7 @@ describe("Review modes", () => {
     expect((await $$(".cm-mergeView")).length).toBe(1);
     expect(await $(".diff-view-section-header .diff-view-review-labels").isDisplayed()).toBe(true);
     expect(await $(".diff-view-btn-reject").isDisplayed()).toBe(true);
-    expect(await $(".diff-view-btn-reject").getText()).toBe("Restore original");
+    expect(await $(".diff-view-btn-reject").getText()).toBe("Restore old version");
     const openTabs = () => browser.execute(() =>
       // @ts-expect-error Obsidian global
       app.workspace.getLeavesOfType("markdown").filter((leaf: any) => leaf.view.file?.path === "first.md").length);
@@ -105,7 +105,7 @@ describe("Review modes", () => {
     expect(await $(".drift-bulk").getText()).toContain("1 hidden excluded");
     await $('[aria-label="Deselect matching files"]').click();
     await $('[aria-label="Select matches in Work"]').click();
-    expect(await $(".drift-keep-ready").getText()).toBe("Keep 2 selected");
+    expect(await $(".drift-keep-ready").getText()).toBe("Keep 2 files");
     await $(".drift-overview-row .drift-name").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await $(".diff-view-filepath").getText()).toBe("Work/a.md");
@@ -151,7 +151,7 @@ describe("Review modes", () => {
 
   it("refreshes conflict filters and retains the search input on an unchanged sync", async () => {
     await $('.drift-modes [aria-label="Overview"]').click();
-    await $('[aria-label="Change type"]').selectByAttribute("value", "Conflict");
+    await $('[aria-label="Change type"]').selectByAttribute("value", "Compare again?");
     expect((await $$(".drift-overview-row")).length).toBe(0);
     const retained = await browser.execute(() => {
       // @ts-expect-error Obsidian global
@@ -168,7 +168,7 @@ describe("Review modes", () => {
     });
     expect(retained).toBe(true);
     expect(await $(".drift-overview-row .drift-name").getText()).toBe("a.md");
-    expect(await $(".drift-kind").getText()).toBe("Conflict");
+    expect(await $(".drift-kind").getText()).toBe("Compare again?");
     expect(await $(".drift-overview-row .drift-row-keep").isExisting()).toBe(false);
   });
 });

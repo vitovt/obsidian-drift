@@ -13,7 +13,7 @@ describe("Reject functionality", () => {
     await $(".modal").$("button=Cancel").click();
     expect(await ObsidianApp.readFileFromVault(filePath)).toBe("Rejected external change");
     await ObsidianApp.clickReject(0);
-    await $(".modal").$("button=Restore original").click();
+    await $(".modal").$("button=Restore old version").click();
 
     // Wait for Obsidian to write the reverted content
     await browser.pause(2000);

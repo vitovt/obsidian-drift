@@ -2,25 +2,23 @@ import {Menu} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import type {InlineMove} from "./inlineMove";
 import type {BatchRenameAction} from "./renameBatch";
-import type {BulkScope} from "./reviewActions";
 import {count, renameAnswers, reviewLabels} from "./reviewActions";
 import {answer} from "./renameSuggestions";
-import {noContentChanges, unresolvedRename} from "./reviewDraft";
+import {unresolvedRename} from "./reviewDraft";
 
 export interface FileMenu {
 	diff: PendingDiff;
 	/** Omit actions that the view already shows as buttons. */
 	open?: () => void;
-	expand?: () => void;
 	restore?: () => void;
-	extra: [label: string, run: () => void][];
+	/** Only for a deleted file whose two versions are different. */
+	restoreNew?: () => void;
 	folder?: {count: number; keep(): void};
 	/** The pair on screen, if the view shows the comparison. */
 	move?: InlineMove;
 }
 
 export interface BulkMenu {
-	scope: BulkScope;
 	restorable: number;
 	canExport: boolean;
 	/** Deleted files with a similar file, and all files that wait for an answer. */
@@ -45,11 +43,9 @@ export function showFileMenu(button: HTMLElement, options: FileMenu): void {
 	const {diff, move} = options;
 	showBelow(button, item => {
 		if (options.open) item("Open file in new tab", "external-link", options.open);
-		if (options.expand) item("Expand comparison", "unfold-vertical", options.expand);
-		if (options.restore && !unresolvedRename(diff) && !noContentChanges(diff)) {
-			item(reviewLabels(diff).restore! + "…", diff.created ? "trash" : "undo", options.restore);
-		}
-		for (const [label, run] of options.extra) item(label, "file", run);
+		const {restore} = reviewLabels(diff);
+		if (options.restore && restore && !unresolvedRename(diff)) item(restore + "…", diff.created ? "trash" : "undo", options.restore);
+		if (options.restoreNew) item("Restore new version…", "file-plus", options.restoreNew);
 		const {folder} = options;
 		if (folder?.count) item(`Keep folder (${folder.count})`, "folder-check", () => folder.keep());
 		if (unresolvedRename(diff)) {
@@ -72,7 +68,7 @@ export function showFileMenu(button: HTMLElement, options: FileMenu): void {
 /** The same actions for many files in Overview and Continuous. */
 export function showBulkMenu(button: HTMLElement, options: BulkMenu): void {
 	showBelow(button, item => {
-		if (options.restorable) item(`Restore ${options.scope} originals (${options.restorable})…`, "undo", () => options.restore());
+		if (options.restorable) item(`Restore old versions (${options.restorable})…`, "undo", () => options.restore());
 		const {renames, questions} = options;
 		if (renames.length) item(`Yes, keep ${count(renames.length, "rename")}…`, "check", () => options.answerRenames(renames, "keep"));
 		if (questions.length) item(`${renameAnswers.no} (${questions.length})…`, "unlink", () => options.answerRenames(questions, "separate"));

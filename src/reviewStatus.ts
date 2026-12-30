@@ -4,32 +4,35 @@ import {keepHint, readyToKeep, reviewLabels} from "./reviewActions";
 import {candidateLabel} from "./renameSimilarity";
 import {hasDraft, noContentChanges, unresolvedRename} from "./reviewDraft";
 
-/** All statuses, the most urgent first. Every view uses these words. */
+/** All statuses, the most urgent first. Every view uses these words. A question mark means that the user must answer. */
 const icons = {
-	"Conflict": "alert-triangle",
-	"Possible rename": "git-compare",
-	"Draft": "pencil",
+	"Renamed?": "git-compare",
+	"Compare again?": "alert-triangle",
+	"Save my edit?": "pencil",
+	"Deleted?": "file-question",
 	"Deleted": "file-minus",
-	"Missing": "file-question",
 	"Renamed": "corner-up-right",
-	"New": "file-plus",
-	"Unchanged": "check",
-	"Modified": "file-pen",
+	"New file": "file-plus",
+	"No difference": "check",
+	"Changed": "file-pen",
 } as const;
+export const compareFile = "Compare";
+export const compareHint = "See the old and new versions.";
+
 export type ReviewStatus = keyof typeof icons;
 export const reviewStatusNames = Object.keys(icons) as ReviewStatus[];
 
 export function reviewStatuses(diff: PendingDiff): ReviewStatus[] {
 	const found = new Set<ReviewStatus>();
-	if (diff.conflicted) found.add("Conflict");
-	if (unresolvedRename(diff)) found.add("Possible rename");
-	if (hasDraft(diff)) found.add("Draft");
-	if (diff.deleted) found.add("Deleted");
-	else if (diff.missing) found.add("Missing");
+	const gone = diff.missing || diff.deleted;
+	if (unresolvedRename(diff)) found.add("Renamed?");
+	if (diff.conflicted && !gone) found.add("Compare again?");
+	if (hasDraft(diff) && !gone) found.add("Save my edit?");
+	if (gone) found.add(unresolvedRename(diff) || readyToKeep(diff) ? "Deleted" : "Deleted?");
 	if (diff.originalPath) found.add("Renamed");
-	if (diff.created) found.add("New");
-	if (noContentChanges(diff)) found.add("Unchanged");
-	if (!found.size || (!diff.created && !diff.missing && !diff.deleted && diff.oldContent !== diff.newContent)) found.add("Modified");
+	if (diff.created) found.add("New file");
+	if (noContentChanges(diff)) found.add("No difference");
+	if (!found.size || (!diff.created && !gone && diff.oldContent !== diff.newContent)) found.add("Changed");
 	return reviewStatusNames.filter(name => found.has(name));
 }
 
@@ -49,5 +52,5 @@ export function renderStatus(parent: HTMLElement, diff: PendingDiff, lineCounts:
 /** The main button of a file in a list. Files that need a decision never close from the list. */
 export function listAction(diff: PendingDiff): {text: string; hint: string; review: boolean} {
 	return readyToKeep(diff) ? {text: reviewLabels(diff).keep!, hint: keepHint(diff), review: false}
-		: {text: "Review", hint: "Open the comparison. This file needs your decision.", review: true};
+		: {text: compareFile, hint: compareHint, review: true};
 }

@@ -2,8 +2,8 @@ import {setIcon} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import {moreButton} from "./compactReview";
 import {unresolvedRename} from "./reviewDraft";
-import {bulkHints, keepLabel, readyToKeep, reviewOthersLabel, type BulkScope} from "./reviewActions";
-import {listAction, renderStatus, reviewStatuses, reviewStatusNames} from "./reviewStatus";
+import {bulkHints, compareLabel, keepLabel, readyToKeep} from "./reviewActions";
+import {compareFile, compareHint, listAction, renderStatus, reviewStatuses, reviewStatusNames} from "./reviewStatus";
 import {iconButton, updateSelectionButton} from "./diffToolbar";
 import {patienceDiff} from "./patienceDiff";
 
@@ -16,7 +16,7 @@ interface Actions {
 	open(path: string, queue: string[]): void;
 	keepReady(paths: string[]): void;
 	fileMenu(button: HTMLElement, path: string): void;
-	bulkMenu(button: HTMLElement, paths: string[], scope: BulkScope): void;
+	bulkMenu(button: HTMLElement, paths: string[]): void;
 	accept(path: string): void;
 }
 
@@ -83,8 +83,8 @@ export class Overview {
 			this.counts.set(diff, counts);
 		}
 		const stats = parent.createSpan({cls: "drift-stats"});
-		if (counts.added) stats.createSpan({cls: "drift-added", text: `+${counts.added}`});
-		if (counts.removed) stats.createSpan({cls: "drift-removed", text: `−${counts.removed}`});
+		stats.createSpan({cls: "drift-added", text: `+${counts.added}`});
+		stats.createSpan({cls: "drift-removed", text: `−${counts.removed}`});
 	}
 
 	render(container: HTMLElement, tools: HTMLElement, sections: Map<string, Row>, actions: Actions): void {
@@ -142,20 +142,19 @@ export class Overview {
 			bulk.createSpan({text: `${matches.length} of ${entries.length} ${entries.length === 1 ? "file" : "files"}${selected.length ? ` · ${selected.length} selected` : ""}${hidden ? ` · ${hidden} hidden excluded` : ""}`});
 			const scope = selected.length ? selected : matches;
 			const blocked = !!hidden && !selected.length;
-			const kind: BulkScope = selected.length ? "selected" : reset.disabled ? "all" : "matching";
 			const ready = scope.filter(([, row]) => readyToKeep(row.diff)).map(([path]) => path);
 			const others = scope.filter(([, row]) => !readyToKeep(row.diff)).map(([path]) => path);
 			if (!blocked && ready.length) {
-				const keep = bulk.createEl("button", {cls: "diff-view-btn mod-cta drift-keep-ready", text: keepLabel(kind, scope.length, ready.length)});
+				const keep = bulk.createEl("button", {cls: "diff-view-btn mod-cta drift-keep-ready", text: keepLabel(ready.length)});
 				keep.title = bulkHints.keep;
 				keep.addEventListener("click", () => actions.keepReady(ready));
 			}
 			if (!blocked && others.length) {
-				const review = bulk.createEl("button", {cls: "diff-view-btn drift-review-remaining", text: reviewOthersLabel(others.length, ready.length)});
-				review.title = bulkHints.review;
+				const review = bulk.createEl("button", {cls: "diff-view-btn drift-review-remaining", text: compareLabel(others.length)});
+				review.title = bulkHints.compare;
 				review.addEventListener("click", () => actions.open(others[0]!, others));
 			}
-			const more = moreButton(bulk, "More bulk actions", button => actions.bulkMenu(button, scope.map(([path]) => path), kind), "drift-bulk-more");
+			const more = moreButton(bulk, "More actions", button => actions.bulkMenu(button, scope.map(([path]) => path)), "drift-bulk-more");
 			more.disabled = !scope.length || blocked;
 			if (blocked) more.title = "Some selected files are hidden by the filter. Clear the selection first.";
 			if (hidden || selected.length) {
@@ -204,8 +203,8 @@ export class Overview {
 					open.addEventListener("click", () => actions.open(path, this.paths));
 					renderStatus(item, diff, parent => this.summary(parent, diff));
 					const action = listAction(diff);
-					const review = item.createEl("button", {cls: "diff-view-btn", text: "Review"});
-					review.title = "Open the comparison.";
+					const review = item.createEl("button", {cls: "diff-view-btn", text: compareFile});
+					review.title = compareHint;
 					review.addEventListener("click", () => actions.open(path, this.paths));
 					if (!action.review) {
 						const keep = item.createEl("button", {cls: "diff-view-btn drift-row-keep", text: action.text});
@@ -214,7 +213,7 @@ export class Overview {
 							if (this.current(diff) && sections.get(path) === row) actions.accept(path);
 						});
 					}
-					moreButton(item, `More actions for ${path}`, button => actions.fileMenu(button, path));
+					moreButton(item, "More actions", button => actions.fileMenu(button, path));
 				}
 			}
 			list.scrollTop = this.scroll;

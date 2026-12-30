@@ -22,10 +22,10 @@ describe("Persistence", () => {
       return !!app.plugins.plugins.drift?.baselineReady;
     }));
     await ObsidianApp.openDiffViewer();
-    await $("button=Close review").waitForExist();
+    await $("button=Keep").waitForExist();
     await ObsidianApp.focusDiffTab();
     expect(await $(".diff-view-unchanged-note").getText()).toContain("No content changes remain");
-    await $("button=Close review").click();
+    await $("button=Keep").click();
     expect(await ObsidianApp.readFileFromVault("returned.md")).toBe(originalContent);
   });
 });

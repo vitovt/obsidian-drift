@@ -26,18 +26,18 @@ describe("Labels in the lists", () => {
     await ObsidianApp.focusDiffTab();
     const overview = await browser.execute(() => Object.fromEntries([...document.querySelectorAll(".drift-overview-row")].map(row =>
       [row.querySelector(".drift-name")!.getAttribute("title"), [row.querySelector(".drift-kind")!.textContent,
-        row.querySelector(".drift-row-keep")?.textContent ?? "Review"]])));
+        row.querySelector(".drift-row-keep")?.textContent ?? "Compare"]])));
     expect(overview).toEqual({
-      "changed.md": ["Modified", "Keep current"], "draft.md": ["Draft", "Review"], "same.md": ["Unchanged", "Close review"],
-      "fresh.md": ["New", "Keep new file"], "removed.md": ["Deleted", "Keep deletion"],
-      "old.md": ["Possible rename", "Review"], "target.md": ["Possible rename", "Review"],
+      "changed.md": ["Changed", "Keep"], "draft.md": ["Save my edit?", "Compare"], "same.md": ["No difference", "Keep"],
+      "fresh.md": ["New file", "Keep"], "removed.md": ["Deleted", "Keep deleted"],
+      "old.md": ["Renamed?", "Compare"], "target.md": ["Renamed?", "Compare"],
     });
-    expect(await $(".drift-keep-ready").getText()).toBe("Keep 4 ready");
-    expect(await $(".drift-review-remaining").getText()).toBe("Review 3 others");
+    expect(await $(".drift-keep-ready").getText()).toBe("Keep 4 files");
+    expect(await $(".drift-review-remaining").getText()).toBe("Compare 3 files");
     await browser.saveScreenshot("/tmp/drift-labels-overview.png");
-    await $('[aria-label="More actions for changed.md"]').click();
+    await (await $$(".drift-overview-row .drift-more"))[0]!.click();
     await browser.saveScreenshot("/tmp/drift-labels-menu.png");
-    await $(".menu-item-title*=Restore original").click();
+    await $(".menu-item-title*=Restore old version").click();
     await $(".modal").$("button=Cancel").click();
     await $("button=Continuous").click();
     await $(".diff-view-toolbar").waitForDisplayed();
@@ -46,10 +46,10 @@ describe("Labels in the lists", () => {
       [row.querySelector(".drift-compact-title")!.getAttribute("title"), [row.querySelector(".drift-kind")!.textContent,
         row.querySelector(".diff-view-btn-accept")!.textContent]])));
     expect(continuous).toEqual(overview);
-    expect(await $(".drift-keep-ready").getText()).toBe("Keep 4 ready");
-    expect(await $(".drift-review-remaining").getText()).toBe("Review 3 others");
+    expect(await $(".drift-keep-ready").getText()).toBe("Keep 4 files");
+    expect(await $(".drift-review-remaining").getText()).toBe("Compare 3 files");
     await browser.saveScreenshot("/tmp/drift-labels-continuous.png");
-    await $("button=Keep 4 ready").click();
+    await $("button=Keep 4 files").click();
     await $(".drift-undo-bar").waitForDisplayed();
     await browser.saveScreenshot("/tmp/drift-labels-undo.png");
   });

@@ -17,7 +17,7 @@ describe("Quick review", () => {
     });
     await ObsidianApp.focusDiffTab();
     await $('[aria-label="Filter reviews"]').setValue("same");
-    expect(await $(".drift-keep-ready").getText()).toBe("Keep 2 matching");
+    expect(await $(".drift-keep-ready").getText()).toBe("Keep 2 files");
     await $(".drift-keep-ready").click();
     await $(".drift-undo-keep").waitForDisplayed();
     expect(await $(".drift-undo-keep").getText()).toContain("(2)");
@@ -29,7 +29,7 @@ describe("Quick review", () => {
     await $(".drift-undo-bar").waitForExist({reverse: true});
     expect((await $$(".drift-overview-row")).length).toBe(5);
     await browser.saveScreenshot("/tmp/drift-overview7.png");
-    await $("button=Review 1 other").click();
+    await $("button=Compare 1 file").click();
     expect(await $(".diff-view-filepath").getText()).toBe("draft.md");
     await $("button=Overview").click();
     expect(await browser.execute(() => {
@@ -42,10 +42,10 @@ describe("Quick review", () => {
     expect(await $(".drift-loading").isExisting()).toBe(false);
     await $('[aria-label="Collapse all files"]').click();
     await browser.saveScreenshot("/tmp/drift-compact.png");
-    await ObsidianApp.clickFileMenu("changed.md", "Restore original");
+    await ObsidianApp.clickFileMenu("changed.md", "Restore old version");
     await $(".modal").$("button=Cancel").click();
     expect(await ObsidianApp.readFileFromVault("changed.md")).toBe("current");
-    await $("button=Review 1 other").click();
+    await $("button=Compare 1 file").click();
     expect(await browser.execute(() => {
       const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="Continuous"]')!;
       if (!button.title) return false;
@@ -55,7 +55,7 @@ describe("Quick review", () => {
     await $(".diff-view-toolbar").waitForDisplayed();
     expect(await $(".drift-loading").isExisting()).toBe(false);
     expect((await $$(".diff-view-section-header.is-expanded")).length).toBe(0);
-    await $("button=Keep 4 ready").click();
+    await $("button=Keep 4 files").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await ObsidianApp.readFileFromVault("draft.md")).toBe("current");
   });

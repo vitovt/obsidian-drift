@@ -310,6 +310,7 @@ class ObsidianApp {
       const title = [...document.querySelectorAll<HTMLElement>(".drift-compact-title, .drift-overview-row .drift-name")].find(el => el.title === name);
       const more = title?.closest(".diff-view-section-header, .drift-overview-row")?.querySelector<HTMLElement>(".drift-more");
       if (!more) throw new Error(`No menu for ${name}`);
+      more.scrollIntoView({block: "center"});
       more.click();
     }, filePath);
     await $(`.menu-item-title*=${label}`).click();

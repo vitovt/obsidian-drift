@@ -7,7 +7,7 @@ import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/c
 import {Compartment, EditorState} from "@codemirror/state";
 import type {ExternalDiffSettings} from "./settings";
 import {applyKeep, type KeepHost} from "./keepAsIs";
-import {keepHint, restoreHint, readyToKeep, reviewLabels, summarizeReviews, reviewDecision, type BulkScope} from "./reviewActions";
+import {keepHint, restoreHint, readyToKeep, reviewLabels, summarizeReviews, reviewDecision, count} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
 import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
 import {InlineMove} from "./inlineMove";
@@ -323,7 +323,7 @@ export class DiffView extends ItemView {
 			section.acceptButton.title = action.hint;
 		}
 		if (section.rejectButton) {
-			section.rejectButton.toggle(!!labels.restore && !noContentChanges(diff));
+			section.rejectButton.toggle(!!labels.restore);
 			section.rejectButton.setText(labels.restore ?? "");
 			section.rejectButton.title = restoreHint(diff);
 		}
@@ -362,38 +362,41 @@ export class DiffView extends ItemView {
 			if (key === "a") { if (section.inline) section.inline.decide(); else this.acceptFile(path); }
 			return;
 		}
-		if (key === "r") { this.confirmFile(path); return; }
-		if (key === "a" && readyToKeep(diff)) void this.handleAccept(path);
+		if (key === "r" && reviewLabels(diff).restore) this.confirmFile(path);
+		else if (key === "a" && readyToKeep(diff)) void this.handleAccept(path);
 		else if (key === "ctrl/cmd+enter" && diff.draftContent !== diff.newContent && !diff.missing && !diff.deleted && !diff.conflicted) this.acceptFile(path);
-		else new Notice("Use the file actions to review this decision.");
+		else new Notice("This key does not work here. Use the buttons.");
 	}
 
 	private acceptFile(path: string, saveResult = false): void {
 		const diff = this.sections.get(path)?.diff;
 		if (!diff) return;
 		if (unresolvedRename(diff)) { if (reviewLabels(diff).keep) answer(diff.onKeepRename?.()); return; }
-		if (saveResult || (diff.deleted && (hasDraft(diff) || diff.conflicted)) || (diff.missing && !diff.deleted) || diff.savedDrafts?.length ||
-			(diff.renameUndo && hasDraft({...diff, draftContent: diff.newContent}))) {
-			this.confirmFile(path, "accept", saveResult);
-		} else void this.handleAccept(path);
+		if (diff.conflicted && !diff.missing) { void diff.onReviewLatest(); return; }
+		const saved = diff.savedDrafts?.length || diff.renameUndo && hasDraft({...diff, draftContent: diff.newContent});
+		if (saveResult || (diff.missing || diff.deleted ? hasDraft(diff) : saved)) this.confirmFile(path, "accept", saveResult);
+		else void this.handleAccept(path);
 	}
 
 	private confirmFile(path: string, operation: "restore" | "accept" = "restore", saveResult = false): void {
 		const diff = this.sections.get(path)?.diff;
-		if (!diff || unresolvedRename(diff) || noContentChanges(diff)) return;
+		if (!diff || unresolvedRename(diff)) return;
 		const restore = operation === "restore";
 		const labels = reviewLabels(diff);
-		const action = (restore ? labels.restore : saveResult ? "Restore result" : labels.keep)!;
+		const action = restore ? labels.restore : saveResult ? "Restore new version" : labels.keep;
+		if (!action) return;
 		const decision = reviewDecision(diff);
 		const destination = restore && diff.originalPath ? path + " → " + diff.originalPath : path;
-		const message = restore ? "This changes the file and discards any drafts."
-			: saveResult || (diff.missing && !diff.deleted) ? "This recreates the file and closes the review."
-			: diff.deleted ? "Keeping the deletion discards the saved comparison and any drafts. The file remains deleted."
-			: "Closing this review discards saved alternatives.";
+		const edited = hasDraft(diff);
+		const message = !restore ? saveResult ? "Drift creates the file again."
+			: diff.missing || diff.deleted ? "Your edit will be lost." : "Your other saved edits will be lost."
+			: renameOnly(diff) ? "The file gets its old name."
+			: diff.created ? "The new file goes to the trash." + (edited ? " Your edit will be lost." : "")
+			: `The new version${edited ? " and your edit" : ""} will be lost.`;
 		new ConfirmActionModal(this.app, action + "?", destination + " — " + message, action, () => {
 			const current = reviewDecision(diff);
 			if (this.sections.get(path)?.diff !== diff || decision.some((v, i) => v !== current[i])) {
-				new Notice("Review changed. Check it again before continuing.");
+				new Notice("The file changed while this window was open. Compare again.");
 				return;
 			}
 			if (restore) void this.handleReject(path);
@@ -409,17 +412,14 @@ export class DiffView extends ItemView {
 		return Promise.resolve();
 	}
 
-	private openFileMenu(button: HTMLElement, path: string, section: FileSection, expand?: () => void): void {
+	private openFileMenu(button: HTMLElement, path: string, section: FileSection): void {
 		const {diff} = section;
-		const extra: [string, () => void][] = [];
-		if (diff.deleted && !diff.deletionOnly && !unresolvedRename(diff)) extra.push(["Restore result…", () => this.acceptFile(path, true)]);
-		if (diff.missing && !diff.deleted) extra.push(["Discard review…", () => new ConfirmActionModal(this.app, "Discard missing-file review?",
-			"This removes the saved comparison and draft. It does not change files.", "Discard review", () => { void this.keepDeletion(path, section); }).open()]);
 		const single = this.mode === "Review";
+		const gone = !!(diff.missing || diff.deleted) && !unresolvedRename(diff);
 		showFileMenu(button, {
-			diff, extra, move: section.inline,
+			diff, move: section.inline,
+			restoreNew: gone && diff.draftContent !== diff.oldContent ? () => this.acceptFile(path, true) : undefined,
 			open: !single && this.app.vault.getAbstractFileByPath(path) instanceof TFile ? () => { void this.openReviewedFile(path, section); } : undefined,
-			expand: section.expanded && this.mode !== "Overview" ? undefined : expand,
 			restore: section.expanded && this.mode !== "Overview" ? undefined : () => this.confirmFile(path),
 			folder: this.mode === "Continuous" ? this.folderToKeep(path) : undefined,
 		});
@@ -431,16 +431,16 @@ export class DiffView extends ItemView {
 		return {count: paths.length, keep: () => { void this.handleAcceptAll(paths); }};
 	}
 
-	private openBulkMenu(button: HTMLElement, entries: [string, FileSection][], scope: BulkScope): void {
+	private openBulkMenu(button: HTMLElement, entries: [string, FileSection][]): void {
 		const counts = summarizeReviews(entries.map(([, section]) => section.diff));
 		showBulkMenu(button, {
-			scope, restorable: counts.restore,
+			restorable: counts.restore,
 			renames: entries.filter(([, {diff}]) => batchRenameSource(diff) && diff.renameCandidates?.length).map(([path]) => path),
 			questions: entries.filter(([, {diff}]) => batchRenameSource(diff)).map(([path]) => path),
 			answerRenames: (paths, action) => this.batchRename?.(paths, action),
 			canExport: [...this.sections.values()].some(({diff}) => !unresolvedRename(diff) &&
 				(diff.oldContent !== diff.draftContent || !!diff.deleted || !!diff.originalPath || !!diff.created)),
-			restore: () => this.confirmRestoreAll(entries, scope),
+			restore: () => this.confirmRestoreAll(entries),
 			exportDiff: () => {
 				const {entries: files, omitted} = selectExportEntries([...this.sections].map(([path, section]) => [path, section.diff] as const));
 				new ExportModal(this.app, files, this.settings.exportFilenameTemplate, this.settings.exportContextLines, this.settings.exportUnicodePaths, omitted).open();
@@ -504,9 +504,9 @@ export class DiffView extends ItemView {
 					const section = this.sections.get(path);
 					if (section) this.openFileMenu(button, path, section);
 				},
-				bulkMenu: (button, paths, scope) => {
+				bulkMenu: (button, paths) => {
 					const chosen = new Set(paths);
-					this.openBulkMenu(button, [...this.sections].filter(([path]) => chosen.has(path)), scope);
+					this.openBulkMenu(button, [...this.sections].filter(([path]) => chosen.has(path)));
 				},
 				accept: path => { void this.handleAccept(path, false, false); },
 			});
@@ -580,21 +580,19 @@ export class DiffView extends ItemView {
 				this.fold(path, section, !section.expanded);
 				if (section.expanded || pinned) alignSection(scrollArea, block);
 			});
-			section.unchangedBadge = header.createSpan({text: "Unchanged", cls: "diff-view-unchanged-badge"});
+			section.unchangedBadge = header.createSpan({text: "No difference", cls: "diff-view-unchanged-badge"});
 
 			const actions = header.createDiv({cls: "diff-view-actions"});
 			section.openButton = actions.createEl("button", {cls: "clickable-icon diff-view-btn-open", attr: {"aria-label": "Open file in new tab"}});
 			setIcon(section.openButton, "external-link");
 			section.openButton.addEventListener("click", () => { void this.openReviewedFile(path, section); });
-			const rejectBtn = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-reject", text: "Restore original"});
-			const acceptBtn = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-accept", text: "Keep current"});
+			const rejectBtn = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-reject"});
+			const acceptBtn = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-accept"});
 
 			section.acceptButton = acceptBtn;
 			section.rejectButton = rejectBtn;
 			section.compact = compactReview(left, path, section.diff, parent => this.overview.summary(parent, section.diff));
-			moreButton(actions, `More actions for ${path}`, button => {
-				this.openFileMenu(button, path, section, focusedMode ? undefined : () => left.click());
-			});
+			moreButton(actions, "More actions", button => this.openFileMenu(button, path, section));
 			section.unchangedNote = block.createDiv({cls: "diff-view-unchanged-note", attr: {role: "status", "aria-live": "polite"}});
 			this.updateReviewStatus(path);
 			acceptBtn.addEventListener("click", e => {
@@ -735,8 +733,7 @@ export class DiffView extends ItemView {
 				const paths = this.bulkEntries().filter(([, section]) => !readyToKeep(section.diff)).map(([path]) => path);
 				if (paths[0]) { this.queue = paths; this.focusFile(paths[0]); }
 			}, () => { void this.handleAcceptAll(); }, button => {
-				const entries = this.bulkEntries();
-				this.openBulkMenu(button, entries, entries.some(([, section]) => section.selected) ? "selected" : "all");
+				this.openBulkMenu(button, this.bulkEntries());
 			}, () => {
 				const selectAll = ![...this.sections.values()].every(section => section.selected);
 				for (const section of this.sections.values()) {
@@ -830,7 +827,7 @@ export class DiffView extends ItemView {
 			labels.createSpan({text: "Destination on disk"});
 		} else {
 			section.reviewControls = this.addChild(new ReviewControls(section.mergeContainer,
-				() => section.mergeView?.b, section.diff.onReviewLatest));
+				() => section.mergeView?.b));
 			if (this.mode === "Review") section.header?.appendChild(section.reviewControls.labels);
 			if (renameOnly(section.diff)) {
 				section.mergeContainer.createDiv({text: "No content changes.", cls: "diff-view-review-status"});
@@ -937,7 +934,7 @@ export class DiffView extends ItemView {
 	private async handleAccept(path: string, saveResult = false, advance = true, record = this.recordKeep): Promise<void> {
 		const section = this.sections.get(path);
 		if (!section || this.applying.has(path) || unresolvedRename(section.diff)) return;
-		if (section.diff.deleted && !saveResult) {
+		if ((section.diff.deleted || section.diff.missing) && !saveResult) {
 			await this.keepDeletion(path, section, advance, record);
 			return;
 		}
@@ -946,7 +943,7 @@ export class DiffView extends ItemView {
 			: section.diff.draftContent;
 		this.applying.add(path);
 		try {
-			const kept = this.recordKeep && !section.diff.missing && !section.diff.deleted && content === section.diff.newContent &&
+			const kept = this.recordKeep && !saveResult && content === section.diff.newContent &&
 				this.app.vault.getAbstractFileByPath(path) instanceof TFile;
 			const completed = noContentChanges(section.diff) ? await section.diff.onCloseUnchanged?.() : await section.diff.onAccept(content);
 			if (completed && kept) record?.([section.diff]);
@@ -958,7 +955,7 @@ export class DiffView extends ItemView {
 
 	private async keepDeletion(path: string, section: FileSection, advance = true, record = this.recordKeep): Promise<void> {
 		if (!await section.diff.onKeepDeletion()) return;
-		if (section.diff.deleted) record?.([section.diff]);
+		record?.([section.diff]);
 		if (this.sections.get(path) === section) this.removeFile(path, advance);
 	}
 
@@ -1024,12 +1021,17 @@ export class DiffView extends ItemView {
 		return entries.some(([, section]) => section.selected) ? entries.filter(([, section]) => section.selected) : entries;
 	}
 
-	private confirmRestoreAll(entries: [string, FileSection][], scope: BulkScope): void {
+	private confirmRestoreAll(entries: [string, FileSection][]): void {
 		const counts = summarizeReviews(entries.map(([, section]) => section.diff));
 		const approved = new Map(entries.map(([path, section]) => [path, {diff: section.diff, decision: reviewDecision(section.diff)}]));
-		new ConfirmActionModal(this.app, `Restore ${scope} originals?`,
-			`Restore ${counts.restore} files to their original contents and paths. This includes ${counts.deleted} deleted files, ${counts.renamed} renames, and ${counts.created} new files to move to trash. ${counts.drafts} edited drafts will be discarded. ${counts.unresolved + counts.conflicts} unresolved or unavailable reviews are excluded.`,
-			"Restore originals", () => { void this.handleRejectAll(approved); }).open();
+		const {deleted, renamed, created, drafts} = counts;
+		new ConfirmActionModal(this.app, `Restore old versions of ${count(counts.restore)}?`, [
+			"The new versions will be lost.",
+			deleted && `Deleted files that come back: ${deleted}`,
+			renamed && `Files that get their old name: ${renamed}`,
+			created && `New files that go to the trash: ${created}`,
+			drafts && `Files with an edit in Drift that will be lost: ${drafts}`,
+		].filter(line => typeof line === "string"), `Restore ${count(counts.restore)}`, () => { void this.handleRejectAll(approved); }).open();
 	}
 
 	/** Verify the scoped batch against disk, then refresh once and record a single Undo. */
@@ -1046,17 +1048,16 @@ export class DiffView extends ItemView {
 
 	/** Reject all files and close the diff view. */
 	private async handleRejectAll(approved?: Map<string, {diff: PendingDiff; decision: readonly unknown[]}>): Promise<void> {
-		let skipped = 0;
 		for (const [path, section] of [...this.sections]) {
 			if (approved && !approved.has(path)) continue;
 			const expected = approved?.get(path);
 			const current = approved && reviewDecision(section.diff);
-			if (current && (!expected || expected.diff !== section.diff || expected.decision.some((value, index) => value !== current[index]))) { skipped++; continue; }
-			if (unresolvedRename(section.diff) || section.diff.conflicted && !section.diff.missing) { skipped++; continue; }
+			if (current && (!expected || expected.diff !== section.diff || expected.decision.some((value, index) => value !== current[index]))) continue;
+			if (unresolvedRename(section.diff) || section.diff.conflicted && !section.diff.missing) continue;
 			if (noContentChanges(section.diff)) continue;
 			await this.handleReject(path, false);
 		}
-		new Notice(`Restoration finished. ${skipped} unresolved reviews skipped; ${this.sections.size} reviews remain open, including any failed operations.`);
+		new Notice(this.sections.size ? `Done. ${count(this.sections.size)} ${this.sections.size === 1 ? "stays" : "stay"} in the list.` : "Done.");
 	}
 
 	/** Remove a resolved file and re-render or close if empty. */

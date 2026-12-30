@@ -92,7 +92,7 @@ describe('Batch rename decisions', () => {
         sources: plugin.pendingDiffs.get('second.md').renameSources};
     });
     expect(state).toEqual({dismissed: true, second: true, sources: []});
-    expect(await $('button=Keep 3 selected').isEnabled()).toBe(true);
+    expect(await $('button=Keep 3 files').isEnabled()).toBe(true);
     expect(await ObsidianApp.readFileFromVault('first.md')).toBe(original);
     expect(await ObsidianApp.readFileFromVault('second.md')).toBe(current);
   });

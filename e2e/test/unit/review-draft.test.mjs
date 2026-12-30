@@ -1230,14 +1230,28 @@ test('bulk restoration never applies new or changed reviews outside its confirma
 
 test('keep and restore labels and counts describe actual lifecycle effects', () => {
   const {diff} = setup();
-  assert.equal(reviewLabels(diff).keep, 'Keep current');
+  assert.equal(reviewLabels(diff).keep, 'Keep');
   diff.originalPath = 'old.md';
-  assert.equal(reviewLabels(diff).restore, 'Restore original');
+  assert.equal(reviewLabels(diff).restore, 'Restore old version');
   diff.missing = true;
-  assert.equal(reviewLabels(diff).keep, 'Restore result');
+  assert.equal(reviewLabels(diff).keep, 'Keep deleted');
   const counts = summarizeReviews([diff]);
   assert.equal(counts.keep, 0); assert.equal(counts.restore, 1);
   assert.equal(counts.conflicts, 0); assert.equal(counts.unavailable, 1);
+});
+
+test('each status has only the buttons that it needs', () => {
+  const labels = fields => reviewLabels(Object.assign(setup().diff, fields));
+  const gone = {deleted: true, missing: true}, restore = 'Restore old version';
+  assert.deepEqual(labels({}), {keep: 'Keep', restore});
+  assert.deepEqual(labels({draftContent: 'edit'}), {keep: 'Save my edit', restore});
+  assert.deepEqual(labels({draftContent: 'edit', conflicted: true}), {keep: 'Compare again'});
+  assert.deepEqual(labels({created: true}), {keep: 'Keep', restore: 'Move to trash'});
+  assert.deepEqual(labels(gone), {keep: 'Keep deleted', restore});
+  assert.deepEqual(labels({missing: true, draftContent: 'edit', conflicted: true}), {keep: 'Keep deleted', restore});
+  assert.deepEqual(labels({...gone, created: true}), {keep: 'Keep deleted', restore: undefined});
+  assert.deepEqual(labels({...gone, renameCandidates: [{path: 'a.md', score: 1}]}), {keep: 'Yes, keep', restore: 'No, different files'});
+  assert.deepEqual(labels({renameSources: ['a.md', 'b.md']}), {});
 });
 
 test('initial copy create/modify events settle into one baseline, independently of empty-file setting', async () => {
@@ -1923,7 +1937,7 @@ test('external change and reversion keep a no-change review until explicit closu
   io.disk = 'original'; plugin.handleExternalChange(file.path, 'external', 'original');
   const review = plugin.pendingDiffs.get(file.path);
   assert.equal(noContentChanges(review), true); assert.equal(review.returnedToOriginal, true);
-  assert.equal(reviewLabels(review).keep, 'Close review');
+  assert.equal(reviewLabels(review).keep, 'Keep');
   const counts = summarizeReviews([review]);
   assert.equal(counts.unchanged, 1); assert.equal(counts.restore, 0);
   assert.equal(selectExportEntries(plugin.pendingDiffs).entries.length, 0);
@@ -1996,7 +2010,7 @@ test('no-change sections collapse once, allow inspection and reopen on subsequen
   section.expanded = false;
   review.newContent = review.draftContent = 'new changes';
   view.updateReviewStatus(file.path); assert.equal(section.expanded, true);
-  assert.equal(reviewLabels(review).keep, 'Keep current');
+  assert.equal(reviewLabels(review).keep, 'Keep');
 });
 
 test('an atomic replacement returning original content keeps the explanatory review', async () => {

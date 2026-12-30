@@ -1,4 +1,4 @@
-import {hasDraft, renameOnly, unresolvedRename, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
+import {hasDraft, unresolvedRename, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
 
 type Review = ReviewSnapshot & {missing?: boolean};
 
@@ -25,23 +25,26 @@ export function reviewLabels(diff: Review): {keep?: string; restore?: string} {
 		if ((diff.renameSources?.length ?? 0) > 1) return {};
 		return {keep: diff.renameCandidates?.length || diff.renameSources?.length ? renameAnswers.keep : undefined, restore: renameAnswers.no};
 	}
+	if (diff.conflicted && !diff.missing) return {keep: "Compare again"};
+	if (noContentChanges(diff)) return {keep: "Keep"};
+	const gone = diff.missing || diff.deleted;
 	return {
-		keep: noContentChanges(diff) ? "Close review" : diff.deleted ? "Keep deletion" : diff.missing ? "Restore result" : diff.draftContent !== diff.newContent ? "Save result" : diff.created ? "Keep new file" : renameOnly(diff) ? "Keep rename" : "Keep current",
-		restore: diff.created ? "Trash new file" : diff.deleted ? diff.deletionOnly ? "Restore file" : "Restore original" : renameOnly(diff) ? "Restore original path" : "Restore original",
+		keep: gone ? "Keep deleted" : diff.draftContent !== diff.newContent ? "Save my edit" : "Keep",
+		restore: !diff.created ? "Restore old version" : gone ? undefined : "Move to trash",
 	};
 }
 
 export function keepHint(diff: Review): string {
 	if (unresolvedRename(diff)) return renameHints.keep;
-	if (noContentChanges(diff)) return "Close this unchanged review.";
-	if (diff.deleted) return "Keep this file deleted and close its review.";
-	if (diff.missing) return "Recreate the missing file with the result shown.";
-	if (hasDraft(diff)) return "Write your edited result to disk and close this review.";
-	return "Accept the current path and contents without writing to disk.";
+	if (diff.missing || diff.deleted) return "The file stays deleted. It leaves the list.";
+	if (diff.conflicted) return "See the file as it is now, and your edit.";
+	if (diff.draftContent !== diff.newContent) return "Drift writes your text to the file.";
+	return "The file stays as it is now. It leaves the list.";
 }
 
 export function restoreHint(diff: Review): string {
-	return unresolvedRename(diff) ? renameHints.no : reviewLabels(diff).restore ?? "";
+	if (unresolvedRename(diff)) return renameHints.no;
+	return diff.created ? "Drift moves the new file to the trash. It asks first." : "Drift puts the old version back. It asks first.";
 }
 
 export function readyToKeep(diff: Review): boolean {
@@ -76,19 +79,17 @@ export function count(value: number, noun = "file"): string {
 	return `${value} ${noun}${value === 1 ? "" : "s"}`;
 }
 
-export type BulkScope = "all" | "matching" | "selected";
-
-export function keepLabel(scope: BulkScope, count: number, ready: number): string {
-	if (scope === "all") return `Keep ${ready} ready`;
-	return ready < count ? `Keep ${ready} ready of ${count} ${scope}` : `Keep ${ready} ${scope}`;
+/** The files without a question. The number is always the number of files that Drift will keep. */
+export function keepLabel(ready: number): string {
+	return `Keep ${count(ready)}`;
 }
 
-/** The files that "Keep ready" leaves open. */
-export function reviewOthersLabel(others: number, ready: number): string {
-	return `Review ${others} ${ready ? "other" : "file"}${others === 1 ? "" : "s"}`;
+/** The files with a question. */
+export function compareLabel(others: number): string {
+	return `Compare ${count(others)}`;
 }
 
 export const bulkHints = {
-	keep: "Keep the current files and deletions. Drafts, conflicts and possible renames stay open.",
-	review: "Open only the files that need your decision, one by one.",
+	keep: "The files stay as they are now. Files with a question stay in the list.",
+	compare: "These files have a question. See them one by one.",
 };

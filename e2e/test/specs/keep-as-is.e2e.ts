@@ -92,11 +92,9 @@ describe("Folder acceptance", () => {
     expect(choices).toEqual(["Vault root · 1", "Work · 1", "Work and subfolders · 2", "Work/Sub · 1", "Workshop · 1"]);
     await $(".suggestion-item*=Work and subfolders").click();
     expect((await $$(".diff-view-select:checked")).length).toBe(2);
-    await $('[aria-label="More actions for Work/a.md"]').click();
-    await $(".menu-item-title*=Keep folder (1)").click();
+    await ObsidianApp.clickFileMenu("Work/a.md", "Keep folder (1)");
     await ObsidianApp.waitForDiffSectionCount(3);
-    await $('[aria-label="More actions for root.md"]').click();
-    await $(".menu-item-title*=Keep folder (1)").click();
+    await ObsidianApp.clickFileMenu("root.md", "Keep folder (1)");
     await ObsidianApp.waitForDiffSectionCount(2);
     expect(await $(".diff-view-filepath").getText()).toBe("Work/Sub/b.md");
   });

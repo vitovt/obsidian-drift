@@ -1,5 +1,5 @@
 import {moreButton} from "./compactReview";
-import {bulkHints, keepLabel, reviewOthersLabel} from "./reviewActions";
+import {bulkHints, compareLabel, keepLabel} from "./reviewActions";
 import {Component, setIcon, setTooltip} from "obsidian";
 
 
@@ -56,9 +56,9 @@ export class DiffToolbar extends Component {
 			this.registerDomEvent(this.keepButton, "click", keepReady);
 		}
 		this.remaining = actions.createEl("button", {cls: "diff-view-btn drift-review-remaining"});
-		this.remaining.title = bulkHints.review;
+		this.remaining.title = bulkHints.compare;
 		this.registerDomEvent(this.remaining, "click", reviewOthers);
-		moreButton(actions, "More bulk actions", openMenu, "drift-bulk-more");
+		moreButton(actions, "More actions", openMenu, "drift-bulk-more");
 		this.summary = toolbar.createDiv({cls: "drift-review-summary"});
 		this.counts = this.summary.createDiv({cls: "diff-view-bulk-counts", attr: {"aria-live": "polite"}});
 	}
@@ -66,9 +66,9 @@ export class DiffToolbar extends Component {
 		const count = selected || total;
 		const others = count - counts.keep;
 		this.remaining.toggle(others > 0);
-		this.remaining.setText(reviewOthersLabel(others, counts.keep));
+		this.remaining.setText(compareLabel(others));
 		updateSelectionButton(this.selectionButton, selected, total);
-		this.keepButton?.setText(keepLabel(selected ? "selected" : "all", count, counts.keep));
+		this.keepButton?.setText(keepLabel(counts.keep));
 		this.keepButton?.toggle(counts.keep > 0);
 		this.counts.setText([`${total} pending`, selected && `${selected} selected`, counts.unchanged && `${counts.unchanged} unchanged`,
 			counts.drafts && `${counts.drafts} draft${counts.drafts === 1 ? "" : "s"}`, counts.unresolved && `${counts.unresolved} awaiting rename decisions`,

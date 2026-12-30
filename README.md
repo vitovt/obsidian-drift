@@ -84,29 +84,33 @@ Routine saves wait for five seconds without changes, so continuous typing keeps 
 
 The left pane shows **Original**. The right pane shows **Result (Editable)**. Restoring a block with the arrow, typing in Result, and Undo/Redo change the draft only.
 
-| Situation | Actions |
+Each file has one status. If the status has a question mark, you must answer. The other files are ready to keep.
+
+| Status | Actions |
 | --- | --- |
-| Content changed | **Keep current** acknowledges the file without writing. **Restore original** restores the previous contents. |
-| Draft edited | **Save result** writes the draft after checking that the file has not changed again. |
-| File renamed | **Keep rename** keeps its current path. **Restore original path** reverses a pure rename. For a rename with content changes, **Restore original** restores both contents and path. |
-| File deleted | **Keep deletion** leaves it deleted. **Restore file** recreates the original. If a content draft existed, **Restore result** can recreate that draft. |
-| File missing without deletion metadata | **Restore result**, **Restore original**, or **Discard review**. Discarding a review asks before removing its saved draft. |
-| New-file review enabled | **Keep new file**, **Save result** after editing, or **Trash new file**, using Obsidian's deletion preference. |
+| **Changed**, **Renamed** | **Keep**: the file stays as it is now. **Restore old version**: the old text, name and place come back. |
+| **New file** | **Keep**, or **Move to trash**. Obsidian's setting for deleted files applies. |
+| **Deleted** | **Keep deleted**, or **Restore old version**: Drift creates the file again. |
+| **No difference** | **Keep**. The file changed, but it is now the same as the old version. |
+| **Renamed?** | See [Renamed files](#renamed-files). |
+| **Deleted?** | The file is not there, but Drift did not see the deletion, or you have an edit of this file. **Keep deleted**, or **Restore old version**. |
+| **Save my edit?** | You changed the text in Drift, but it is not in the file. **Save my edit** writes it to the file. |
+| **Compare again?** | The file changed after you edited it in Drift. **Compare again** shows the file as it is now beside your edit. |
 
-Keeping a deletion asks before discarding an edited draft. Restoring a missing file creates missing parent folders and never overwrites an occupied path. Restoring a renamed path requires its original parent folder to exist and the destination to be free. Case-only restoration may be blocked on case-insensitive filesystems. Content writes and path changes are separate operations; a partial failure leaves the review available with an error explaining what to check. Drift uses `Vault.rename` and does not additionally update links in other notes.
+**Keep** never changes a file, so it does not ask first. You can undo it for one minute. **Keep deleted** asks only if you have an edit that will be lost. **Restore old version** and **Move to trash** change a file, so they always ask first. For a deleted file, the **…** menu also has **Restore new version** if its last text was different.
 
-Restore and Trash ask for confirmation whether invoked by mouse or keyboard. Keep and Close acknowledge the current state. Saving an edited result requires an explicit save. Bulk Keep protects edited and saved alternative drafts, including drafts in rename history.
+Restoring a deleted file also creates its folders, and never replaces another file. To restore an old name, the old folder must be there and the old name must be free. Some systems do not allow a restore if only capital letters are different. Drift changes the text and the name in two steps. If one step does not work, the file stays in the list with a message. Drift does not update links in other notes.
 
-Overview and Continuous show the same two bulk buttons:
+Above the list there are two buttons:
 
-- **Keep N ready** keeps the current files and deletions, and never writes files. It includes unchanged files. It does not close drafts, missing files, conflicts or possible renames. With a selection or a filter, the button names the scope, for example **Keep 2 ready of 3 selected**.
-- **Review N others** opens only the files that need your decision, one by one.
+- **Keep N files** keeps the files without a question. N is always the number of files that Drift will keep.
+- **Compare N files** opens the files with a question, one by one.
 
-The **…** menu beside them contains **Restore all originals…** and **Export diff…**. Restore shows a confirmation with the number of files, renames, deletions, new files to trash and drafts to discard. It restores original contents **and paths**. Possible renames and conflicts stay open.
+If you select files or use a filter, the buttons use only those files. The **…** menu beside them has **Restore old versions (N)…** and **Export diff…**. Before a restore, Drift shows how many files come back, get their old name or go to the trash, and how many edits will be lost. Files with the status **Renamed?** or **Compare again?** do not change.
 
-If the file changes while you have an edited draft, Drift keeps the draft and shows **Review latest changes**. This starts a comparison with the latest disk text on the left and your saved draft on the right. It does not write the file. The new left side becomes the baseline for **Restore original**. Undo history resets when starting that new comparison or reloading the plugin; otherwise it survives collapsing and reopening comparisons. Draft text survives restarts, including when its file has disappeared.
+**Compare again** does not write to the file. The file as it is now becomes the old version, and your edit stays on the right. This starts a new undo history. Your edits stay after a restart, also if the file is not there.
 
-Editing a note directly while an external review is pending shows a warning before discarding that review and draft. Typing-only reviews, when enabled, do not repeatedly interrupt ordinary typing.
+If you edit a note that is in the Drift list, Drift warns you before your edit in Drift is lost. If the list shows only your own typing, there is no warning.
 
 ## Renames and synchronization
 

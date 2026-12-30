@@ -4,7 +4,7 @@ import {renderStatus} from "./reviewStatus";
 
 export function moreButton(parent: HTMLElement, label: string, open: (button: HTMLElement) => void, cls = "drift-more"): HTMLButtonElement {
 	const more = parent.createEl("button", {cls: `diff-view-btn ${cls}`, attr: {"aria-label": label, "aria-haspopup": "menu"}});
-	more.title = "Show more actions.";
+	more.title = label;
 	setIcon(more, "ellipsis");
 	more.addEventListener("click", () => open(more));
 	return more;
