@@ -2,7 +2,7 @@ import {browser, $, $$, expect} from '@wdio/globals';
 import ObsidianApp from '../pageobjects/ObsidianApp';
 
 describe('Review header actions', () => {
-  it('selects all from an empty or partial selection and clears a complete selection', async () => {
+  it('selects all files, or clears the selection if any file is selected', async () => {
     await ObsidianApp.createNoteViaApi('first.md', 'First current contents');
     await ObsidianApp.createNoteViaApi('second.md', 'Second current contents');
     await browser.execute(async () => {
@@ -23,17 +23,16 @@ describe('Review header actions', () => {
     const toggle = $('.diff-view-toggle-selection');
     const checked = async () => (await $$('.diff-view-select:checked')).length;
     expect(await checked()).toBe(0);
-    expect(await toggle.getAttribute('aria-label')).toBe('Select all files');
+    expect(await toggle.getAttribute('aria-label')).toBe('Select all');
     await toggle.click();
     expect(await checked()).toBe(3);
-    expect(await toggle.getAttribute('aria-label')).toBe('Clear selection');
+    expect(await toggle.getAttribute('aria-label')).toBe('Select none');
     await toggle.click();
     expect(await checked()).toBe(0);
     await $('.diff-view-select').click();
     expect(await checked()).toBe(1);
     expect(await toggle.getAttribute('aria-pressed')).toBe('mixed');
-    await toggle.click();
-    expect(await checked()).toBe(3);
+    expect(await toggle.getAttribute('aria-label')).toBe('Select none');
     await toggle.click();
     expect(await checked()).toBe(0);
     const boxes = await $$('.diff-view-select');
@@ -46,7 +45,6 @@ describe('Review header actions', () => {
     try { await boxes[0].click(); } finally { await browser.releaseActions(); }
     expect(await checked()).toBe(1);
     expect(await boxes[2].isSelected()).toBe(true);
-    await toggle.click();
     await toggle.click();
   });
 

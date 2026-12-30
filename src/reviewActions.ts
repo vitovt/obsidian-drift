@@ -92,4 +92,5 @@ export function compareLabel(others: number): string {
 export const bulkHints = {
 	keep: "The files stay as they are now. Files with a question stay in the list.",
 	compare: "These files have a question. See them one by one.",
+	hidden: "The filter hides your selected files. Select \"Show all files\".",
 };

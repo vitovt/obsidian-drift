@@ -6,7 +6,9 @@ Review changes to Markdown notes in one place inside Obsidian. Drift compares th
 
 ## Select files
 
-Use the checkbox beside a file to limit the bulk actions to selected files. With no selection, they apply to all files. The compact selection icon beside Expand/Collapse selects all files when none or some are selected; when all are selected, it clears every checkbox. Its icon and tooltip show the next action. Clearing selection returns to the all-files scope. Unresolved rename decisions and other existing safety exclusions still apply; export continues to include all eligible reviews independently of selection.
+Use the checkboxes to choose files. The buttons above the list then use only those files. Without a selection, they use all shown files. **Shift + click** selects or clears all files between two checkboxes.
+
+One button above the list is **Select all** if nothing is selected, and **Select none** if something is selected. **Select none** also clears files that the filter hides. The line beside it shows the numbers, for example "3 of 7 files shown · 2 selected · 1 more selected but hidden". Files that the filter hides never change. **Show all files** removes the filter and keeps your selection.
 
 The **Word wrap** and **Word-level highlighting** icons beside the context selector toggle the same saved options as Settings. Active buttons show which options are enabled, and changes apply to all open diff panels.
 
@@ -133,8 +135,6 @@ To answer for many files, use the **…** menu above the list. It uses the selec
 - **Yes, keep N renames…** shows all pairs of old and new names, by folder. One click keeps them, and one **Undo keep** puts them back. Pairs with a question stay in the list: two or more similar files, an edit, or a file that changed.
 - **No, different files (N)…** also shows the files first. It does not keep the deletions.
 
-Select a checkbox, then **Shift + click** another checkbox to select or clear the range between them in the current review order. The last checkbox determines whether the range is selected or cleared.
-
 Deletions wait 500 ms so temporary replacements can settle. Delete/create saves at the same path compare the replacement against the previous baseline. A returning original with unchanged contents and no edited draft clears an obsolete review. An unconfirmed external rename round trip can still leave a review for the temporary filename; the plugin does not invent an association.
 
 Matching uses at most eight suggestions at 80% similarity or above. Empty files are not matched; short or highly repetitive files require exact contents. Automatic fingerprints accept up to 256 Ki characters and 60,000 tokens. Recent creation candidates are bounded by 128 paths, 30 minutes since their last observation, and 2 Mi characters. Source fingerprint caching has the same count/text bounds, but **all pending missing sources are examined in batches**, including older unresolved deletions. Fingerprinting and comparison yield between batches. A visible status indicates matching in progress or candidates excluded by size/capacity limits.
@@ -232,7 +232,7 @@ Open a file from **Overview** or select **Review** in the top bar to work on a s
 
 **Overview** groups pending files by their immediate folder. The icons above the list expand or collapse all folders and select or deselect all files. They act only on files that match the current filter. Filter by path or change type. The line counts compare Original and Result and are omitted for comparisons over 128 Ki characters. A possible rename shows its similarity score instead. Select a filename or **Review** to step through the matching files. Returning to **Overview** retains your search, filter, selection, collapsed folders and scroll position.
 
-A folder checkbox and **Keep folder** cover the matching rows directly under that heading. Search for a folder path ending in `/` to include descendants across headings. With a filter, the buttons apply only to matching files, including files in collapsed groups. With a selection, only checked matches are included. Hidden selections stay checked and are excluded. Clear the selection to act on all matches. **Continuous** uses the entire list and its existing selection rules.
+A folder checkbox and **Keep folder** cover the matching rows directly under that heading. Search for a folder path ending in `/` to include descendants across headings. With a filter, the buttons apply only to matching files, including files in collapsed groups. 
 
 Choose **Settings → Drift → Review display → Default view** to start in a particular mode. **Automatic** opens Overview when a tab starts with five or more pending files and Continuous for smaller queues. Incoming changes never switch an open tab to another mode just because the count increased.
 
@@ -244,7 +244,7 @@ On an expanded file, **A** keeps the current version and advances. **Ctrl+Enter*
 
 ### Undo a keep
 
-For 60 seconds after a manual keep, select **Undo** below the list, **Undo keep** in the status bar, or run **Drift: Undo last keep**. The latest single or bulk keep can be reopened even after the tab closes. Drift checks the entire batch and leaves it closed if a file has changed or a new review overlaps it. Undo reopens comparisons without writing notes. It expires on reload and does not reverse saves, restorations or trash operations.
+For one minute after a manual keep, select **Undo keep** below the list. If the Drift tab is closed, the button is in the status bar. There is also a command, **Drift: Undo keep**. The latest single or bulk keep can be reopened even after the tab closes. Drift checks the entire batch and leaves it closed if a file has changed or a new review overlaps it. Undo reopens comparisons without writing notes. It expires on reload and does not reverse saves, restorations or trash operations.
 
 ### Folder review policies
 

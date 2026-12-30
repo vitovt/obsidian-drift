@@ -3,6 +3,9 @@ import type {ViewMode} from "./viewModes";
 import type {PendingDiff} from "./DiffView";
 import {snapshotReview} from "./reviewDraft";
 import {rebuildRenameSources} from "./renameAssociation";
+import {count} from "./reviewActions";
+
+export const undoHint = "Put these files back in the list. You have one minute.";
 
 export type RecordKeep = (reviews: PendingDiff[], destination?: string) => void;
 
@@ -25,22 +28,26 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 	position: () => KeepPosition | undefined, refresh: (path: string, previous?: KeepPosition) => Promise<void>,
 	announce: (offer?: UndoOffer) => void): RecordKeep {
 	const status = plugin.addStatusBarItem();
-	const button = status.createEl("button", {cls: "drift-undo-keep"});
-	button.title = "Reopen the last kept reviews and return to the first restored file.";
+	const kept = status.createSpan();
+	const button = status.createEl("button", {cls: "drift-undo-keep", text: "Undo keep"});
+	button.title = undoHint;
 	const vault = plugin.app.vault;
 	let undo: (() => Promise<void>) | undefined;
 	let timer: number | undefined;
+	// The Drift tab has its own button. Show this one only if the tab is not open.
+	const show = () => status.toggle(!!undo && !position());
 	const clear = () => {
 		window.clearTimeout(timer);
 		undo = undefined;
-		status.hide();
+		show();
 		announce();
 	};
 	clear();
 	plugin.register(clear);
+	plugin.registerEvent(plugin.app.workspace.on("layout-change", show));
 	plugin.registerDomEvent(button, "click", () => { void undo?.(); });
 	plugin.addCommand({
-		id: "undo-last-keep", name: "Undo last keep",
+		id: "undo-last-keep", name: "Undo keep",
 		checkCallback: checking => {
 			if (!undo || button.disabled) return false;
 			if (!checking) void undo();
@@ -85,7 +92,7 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 			} catch {
 				if (undo === reopen) {
 					clear();
-					new Notice("Could not verify the files or reviews. Nothing was reopened.");
+					new Notice("Drift cannot undo this keep, because a file changed.");
 				}
 				return;
 			}
@@ -107,8 +114,8 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 		};
 		undo = reopen;
 		button.disabled = false;
-		button.setText(`Undo keep (${reviews.length})`);
-		status.show();
+		kept.setText(`Kept ${count(reviews.length)}. `);
+		show();
 		announce({count: reviews.length, run: () => { void reopen(); }});
 		timer = window.setTimeout(clear, 60000);
 	};

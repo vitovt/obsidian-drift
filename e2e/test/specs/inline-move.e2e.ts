@@ -41,9 +41,9 @@ describe("Inline move review", () => {
     await $(".drift-move-action").click();
     await $("button=Compare again").click();
     await $("button=Yes, keep").click();
-    await $(".drift-undo-keep").waitForDisplayed();
+    await $(".drift-undo-bar").waitForDisplayed();
     expect(await $(".diff-view-filepath").getText()).toBe("next.md");
-    await $(".drift-undo-keep").click();
+    await ObsidianApp.undoKeep();
     await $("button=Yes, keep").waitForDisplayed();
     expect(await $(".diff-review-navigation .drift-counter").getText()).toBe("File 1 / 2");
     await $("button=Continuous").click();
@@ -77,7 +77,7 @@ describe("Inline move review", () => {
     await $("button=Yes, keep").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await ObsidianApp.readFileFromVault("Projects/history/Report.md")).toContain("Approved");
-    await $(".drift-undo-keep").click();
+    await ObsidianApp.undoKeep();
     await ObsidianApp.waitForDiffSectionCount(2);
     await browser.waitUntil(async () => browser.execute(() => {
       const area = document.querySelector(".diff-view-scroll")!;

@@ -17,17 +17,23 @@ describe("Undo keep", () => {
     const keep = async () => {
       await $("button=Keep folder (2)").click();
       await $(".drift-overview-list").waitForExist({reverse: true});
-      expect(await $(".drift-undo-keep").getText()).toContain("(2)");
+      await $(".drift-undo-keep").waitForDisplayed();
+      expect(await $(".status-bar").getText()).toContain("Kept 2 files.");
     };
     await keep();
     await $(".drift-undo-keep").click();
     await $(".drift-overview-list").waitForDisplayed();
     expect((await $$(".drift-overview-row")).length).toBe(2);
+    await $(".drift-undo-keep").waitForDisplayed({reverse: true});
     expect(await ObsidianApp.readFileFromVault("a.md")).toBe("current");
     await keep();
     await ObsidianApp.modifyFileExternally("b.md", "newer");
-    await $(".drift-undo-keep").click();
-    await $(".drift-undo-keep").waitForDisplayed({reverse: true});
+    // The new change opens the Drift tab, so undo moves from the status bar to the tab.
+    await ObsidianApp.waitForDiffTab();
+    await ObsidianApp.focusDiffTab();
+    expect(await $(".drift-undo-keep").isDisplayed()).toBe(false);
+    await ObsidianApp.undoKeep();
+    await $(".drift-undo-bar").waitForExist({reverse: true});
     expect(await browser.execute(() => {
       // @ts-expect-error Obsidian global
       return app.plugins.plugins.drift.pendingDiffs.has("a.md");

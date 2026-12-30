@@ -1,5 +1,5 @@
 import {moreButton} from "./compactReview";
-import {bulkHints, compareLabel, keepLabel} from "./reviewActions";
+import {bulkHints, compareLabel, count, keepLabel} from "./reviewActions";
 import {Component, setIcon, setTooltip} from "obsidian";
 
 
@@ -12,15 +12,14 @@ export function iconButton(parent: HTMLElement, icon: string, label: string): HT
 	return button;
 }
 
-/** One button selects everything or, when everything is selected, clears it. */
-export function updateSelectionButton(button: HTMLButtonElement, selected: number, total: number,
-	select = "Select all files", clear = "Clear selection"): void {
-	const all = total > 0 && selected === total;
-	button.disabled = total === 0;
-	button.setAttribute("aria-label", all ? clear : select);
-	button.setAttribute("aria-pressed", all ? "true" : selected ? "mixed" : "false");
-	setIcon(button, all ? "list-x" : "list-checks");
-	setTooltip(button, all ? clear : select);
+/** One button: it selects all files, or it clears the selection if any file is selected. */
+export function updateSelectionButton(button: HTMLButtonElement, selected: number, total: number): void {
+	const label = selected ? "Select none" : "Select all";
+	button.disabled = !selected && total === 0;
+	button.setAttribute("aria-label", label);
+	button.setAttribute("aria-pressed", !selected ? "false" : selected < total ? "mixed" : "true");
+	setIcon(button, selected ? "list-x" : "list-checks");
+	setTooltip(button, label);
 }
 
 export class DiffToolbar extends Component {
@@ -42,11 +41,11 @@ export class DiffToolbar extends Component {
 			const button = iconButton(navigation, icon, label);
 			this.registerDomEvent(button, "click", () => expand(expanded, button));
 		}
-		this.selectionButton = iconButton(navigation, "list-checks", "Select all files");
+		this.selectionButton = iconButton(navigation, "list-checks", "Select all");
 		this.selectionButton.addClass("diff-view-toggle-selection");
 		updateSelectionButton(this.selectionButton, 0, 0);
 		this.registerDomEvent(this.selectionButton, "click", toggleSelection);
-		const folder = iconButton(navigation, "folder-search", "Select folder");
+		const folder = iconButton(navigation, "folder-search", "Select a folder");
 		folder.addClass("diff-select-folder");
 		this.registerDomEvent(folder, "click", selectFolder);
 		const actions = toolbar.createDiv({cls: "diff-view-toolbar-actions"});
@@ -62,16 +61,13 @@ export class DiffToolbar extends Component {
 		this.summary = toolbar.createDiv({cls: "drift-review-summary"});
 		this.counts = this.summary.createDiv({cls: "diff-view-bulk-counts", attr: {"aria-live": "polite"}});
 	}
-	setCounts(counts: {keep: number; unchanged?: number; drafts: number; unresolved: number; unavailable: number}, selected = 0, total = 0): void {
-		const count = selected || total;
-		const others = count - counts.keep;
+	setCounts(keep: number, selected: number, total: number): void {
+		const others = (selected || total) - keep;
 		this.remaining.toggle(others > 0);
 		this.remaining.setText(compareLabel(others));
 		updateSelectionButton(this.selectionButton, selected, total);
-		this.keepButton?.setText(keepLabel(counts.keep));
-		this.keepButton?.toggle(counts.keep > 0);
-		this.counts.setText([`${total} pending`, selected && `${selected} selected`, counts.unchanged && `${counts.unchanged} unchanged`,
-			counts.drafts && `${counts.drafts} draft${counts.drafts === 1 ? "" : "s"}`, counts.unresolved && `${counts.unresolved} awaiting rename decisions`,
-			counts.unavailable && `${counts.unavailable} unavailable`].filter(Boolean).join(" · "));
+		this.keepButton?.setText(keepLabel(keep));
+		this.keepButton?.toggle(keep > 0);
+		this.counts.setText(count(total) + (selected ? ` · ${selected} selected` : ""));
 	}
 }

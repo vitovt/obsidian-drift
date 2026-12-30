@@ -2,7 +2,7 @@ import {setIcon} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import {moreButton} from "./compactReview";
 import {unresolvedRename} from "./reviewDraft";
-import {bulkHints, compareLabel, keepLabel, readyToKeep} from "./reviewActions";
+import {bulkHints, compareLabel, count, keepLabel, readyToKeep} from "./reviewActions";
 import {compareFile, compareHint, listAction, renderStatus, reviewStatuses, reviewStatusNames} from "./reviewStatus";
 import {iconButton, updateSelectionButton} from "./diffToolbar";
 import {patienceDiff} from "./patienceDiff";
@@ -89,24 +89,24 @@ export class Overview {
 
 	render(container: HTMLElement, tools: HTMLElement, sections: Map<string, Row>, actions: Actions): void {
 		tools.addClass("drift-overview-tools");
-		const search = tools.createEl("input", {type: "search", placeholder: "Find a file or folder", attr: {"aria-label": "Filter reviews"}});
+		const search = tools.createEl("input", {type: "search", placeholder: "Find a file or folder", attr: {"aria-label": "Find"}});
 		search.value = this.query;
-		const filter = tools.createEl("select", {attr: {"aria-label": "Change type"}});
+		const filter = tools.createEl("select", {attr: {"aria-label": "Status"}});
 		const entries = [...sections].sort(([a], [b]) => groupName(a).localeCompare(groupName(b)) || a.localeCompare(b));
 		for (const [, row] of entries) this.versions.set(row.diff, this.version(row.diff));
 		const tags = new Map(entries.map(([path, row]) => [path, kinds(row.diff)]));
 		for (const kind of filters) {
-			const count = entries.filter(([path]) => tags.get(path)?.includes(kind)).length;
-			filter.createEl("option", {value: kind, text: `${kind} (${count})`});
+			const found = entries.filter(([path]) => tags.get(path)?.includes(kind)).length;
+			filter.createEl("option", {value: kind, text: `${kind} (${found})`});
 		}
 		filter.value = this.filter;
-		const reset = tools.createEl("button", {text: "Clear filters", cls: "diff-view-btn"});
-		reset.title = "Show all pending reviews without clearing selections.";
+		const reset = tools.createEl("button", {text: "Show all files", cls: "diff-view-btn"});
+		reset.title = "Your selection stays.";
 		const bulk = container.createDiv({cls: "drift-bulk"});
 		const list = container.createDiv({cls: "drift-overview-list"});
 		list.addEventListener("scroll", () => { this.scroll = list.scrollTop; });
 		const draw = () => {
-			reset.disabled = !this.query && this.filter === "All";
+			reset.toggle(!!this.query || this.filter !== "All");
 			const term = this.query.trim().toLowerCase();
 			const matches = entries.filter(([path, {diff}]) => tags.get(path)?.includes(this.filter) &&
 				[path, diff.originalPath, ...diff.renameCandidates?.map(item => item.path) ?? []].some(name => name?.toLowerCase().includes(term)));
@@ -131,15 +131,18 @@ export class Overview {
 				});
 			}
 			const everything = matches.length === entries.length;
-			const toggle = iconButton(bulk, "list-checks", "Select all files");
-			updateSelectionButton(toggle, selected.length, matches.length, everything ? "Select all files" : "Select matching files",
-				everything ? "Deselect all files" : "Deselect matching files");
+			const chosen = selected.length + hidden;
+			const toggle = iconButton(bulk, "list-checks", "Select all");
+			updateSelectionButton(toggle, chosen, matches.length);
 			toggle.addEventListener("click", () => {
-				const select = selected.length < matches.length;
-				for (const [, row] of matches) row.selected = select;
+				// "Select none" also clears the files that the filter hides.
+				if (chosen) for (const [, row] of entries) row.selected = false;
+				else for (const [, row] of matches) row.selected = true;
 				draw();
 			});
-			bulk.createSpan({text: `${matches.length} of ${entries.length} ${entries.length === 1 ? "file" : "files"}${selected.length ? ` · ${selected.length} selected` : ""}${hidden ? ` · ${hidden} hidden excluded` : ""}`});
+			bulk.createSpan({text: [everything ? count(entries.length) : `${matches.length} of ${count(entries.length)} shown`,
+				selected.length && `${selected.length} selected`,
+				hidden && `${hidden}${selected.length ? " more" : ""} selected but hidden`].filter(Boolean).join(" · ")});
 			const scope = selected.length ? selected : matches;
 			const blocked = !!hidden && !selected.length;
 			const ready = scope.filter(([, row]) => readyToKeep(row.diff)).map(([path]) => path);
@@ -156,13 +159,8 @@ export class Overview {
 			}
 			const more = moreButton(bulk, "More actions", button => actions.bulkMenu(button, scope.map(([path]) => path)), "drift-bulk-more");
 			more.disabled = !scope.length || blocked;
-			if (blocked) more.title = "Some selected files are hidden by the filter. Clear the selection first.";
-			if (hidden || selected.length) {
-				const clear = bulk.createEl("button", {text: "Clear selection"});
-				clear.title = "Deselect all files, including hidden selections.";
-				clear.addEventListener("click", () => { for (const [, row] of entries) row.selected = false; draw(); });
-			}
-			if (!matches.length) list.createDiv({cls: "diff-view-empty", text: "No matching reviews."});
+			if (blocked) more.title = bulkHints.hidden;
+			if (!matches.length) list.createDiv({cls: "diff-view-empty", text: "No files to show."});
 			const groups = new Map<string, typeof matches>();
 			for (const entry of matches) {
 				const folder = groupName(entry[0]);
@@ -173,7 +171,7 @@ export class Overview {
 				const label = folder || "Vault root";
 				const group = list.createEl("section", {cls: "drift-folder-group", attr: {"aria-label": label}});
 				const head = group.createDiv({cls: "drift-folder"});
-				check(head, `Select matches in ${label}`, files.map(([, row]) => row), draw);
+				check(head, `Select all in ${label}`, files.map(([, row]) => row), draw);
 				const folded = this.collapsed.has(folder);
 				const title = head.createEl("button", {cls: "drift-name", attr: {"aria-expanded": String(!folded), title: label}});
 				setIcon(title.createSpan(), folded ? "chevron-right" : "chevron-down");

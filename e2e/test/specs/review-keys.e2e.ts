@@ -14,10 +14,10 @@ describe("Review shortcuts", () => {
       (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
     });
     await ObsidianApp.focusDiffTab();
-    const search = $('[aria-label="Filter reviews"]');
+    const search = $('[aria-label="Find"]');
     await search.setValue("jknpsar");
     expect(await search.getValue()).toBe("jknpsar");
-    await $("button=Clear filters").click();
+    await $("button=Show all files").click();
     await $(".drift-overview-row .drift-name").click();
     for (const [key, file] of [["j", "two.md"], ["k", "one.md"], ["s", "one.md"]]) {
       await browser.keys(key);
@@ -35,8 +35,8 @@ describe("Review shortcuts", () => {
     expect(await ObsidianApp.readFileFromVault("one.md")).toBe("current");
     await browser.keys("a");
     await browser.waitUntil(async () => (await $(".diff-view-filepath").getText()) === "two.md");
-    await $(".drift-undo-keep").click();
-    await $(".drift-undo-keep").waitForDisplayed({reverse: true});
+    await ObsidianApp.undoKeep();
+    await $(".drift-undo-bar").waitForExist({reverse: true});
     expect(await browser.execute(() => {
       // @ts-expect-error Obsidian global
       return app.plugins.plugins.drift.pendingDiffs.get("one.md")?.oldContent;

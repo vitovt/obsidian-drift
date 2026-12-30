@@ -304,6 +304,12 @@ class ObsidianApp {
     await btn.click();
   }
 
+  /** Undo keep is in the Drift tab, or in the status bar if the tab is closed. */
+  async undoKeep() {
+    await $("button=Undo keep").waitForDisplayed();
+    await $("button=Undo keep").click();
+  }
+
   /** Selects an item in the … menu of a file, in any view. */
   async clickFileMenu(filePath: string, label: string) {
     await browser.execute((name: string) => {

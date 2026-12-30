@@ -1,5 +1,5 @@
 import {contextSelect, updateContextSelect, type ReviewContext} from "./reviewContext";
-import type {KeepPosition, RecordKeep, UndoOffer} from "./undoKeep";
+import {undoHint, type KeepPosition, type RecordKeep, type UndoOffer} from "./undoKeep";
 import {Scope, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
 import {Change, MergeView} from "@codemirror/merge";
 import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
@@ -455,9 +455,9 @@ export class DiffView extends ItemView {
 		const offer = this.undoOffer?.();
 		if (!offer || !this.sections.size) return;
 		const bar = container.createDiv({cls: "drift-undo-bar", attr: {role: "status"}});
-		bar.createSpan({text: `Closed ${offer.count} ${offer.count === 1 ? "review" : "reviews"}.`});
-		const button = bar.createEl("button", {cls: "diff-view-btn", text: "Undo"});
-		button.title = "Open these reviews again. You have one minute.";
+		bar.createSpan({text: `Kept ${count(offer.count)}.`});
+		const button = bar.createEl("button", {cls: "diff-view-btn", text: "Undo keep"});
+		button.title = undoHint;
 		button.addEventListener("click", () => { button.disabled = true; offer.run(); });
 	}
 
@@ -695,7 +695,7 @@ export class DiffView extends ItemView {
 		if (mode === "Review" && this.mode === "Overview") {
 			const paths = this.overview.paths;
 			const path = this.activePath && paths.includes(this.activePath) ? this.activePath : paths[0];
-			if (!path) { new Notice("No matching reviews."); return; }
+			if (!path) { new Notice("No files to show."); return; }
 			this.queue = paths;
 			this.focusFile(path);
 			return;
@@ -735,10 +735,10 @@ export class DiffView extends ItemView {
 			}, () => { void this.handleAcceptAll(); }, button => {
 				this.openBulkMenu(button, this.bulkEntries());
 			}, () => {
-				const selectAll = ![...this.sections.values()].every(section => section.selected);
+				const select = ![...this.sections.values()].some(section => section.selected);
 				for (const section of this.sections.values()) {
-					section.selected = selectAll;
-					if (section.checkbox) section.checkbox.checked = selectAll;
+					section.selected = select;
+					if (section.checkbox) section.checkbox.checked = select;
 				}
 				this.updateBulkCounts();
 			}, () => new ReviewFolderPicker(this.app, [...this.sections.keys()], paths => {
@@ -1013,7 +1013,7 @@ export class DiffView extends ItemView {
 	private updateBulkCounts(): void {
 		if (!this.toolbar) return;
 		const selected = [...this.sections.values()].filter(section => section.selected).length;
-		this.toolbar?.setCounts(summarizeReviews(this.bulkEntries().map(([, section]) => section.diff)), selected, this.sections.size);
+		this.toolbar.setCounts(this.bulkEntries().filter(([, {diff}]) => readyToKeep(diff)).length, selected, this.sections.size);
 	}
 
 	private bulkEntries(): [string, FileSection][] {

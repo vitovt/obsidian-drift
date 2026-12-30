@@ -91,38 +91,41 @@ describe("Review modes", () => {
     expect(await $('[aria-label="Collapse all folders"]').isEnabled()).toBe(false);
     await $('[aria-label="Expand all folders"]').click();
     expect((await $$(".drift-overview-row")).length).toBe(4);
-    await $('[aria-label="Select all files"]').click();
+    await $('[aria-label="Select all"]').click();
     expect((await $$(".drift-overview-row input:checked")).length).toBe(4);
-    await $('[aria-label="Deselect all files"]').click();
+    await $('[aria-label="Select none"]').click();
     expect((await $$(".drift-overview-row input:checked")).length).toBe(0);
     await $('[aria-label="Select Personal/d.md"]').click();
-    const search = $('[aria-label="Filter reviews"]');
+    const search = $('[aria-label="Find"]');
     await search.setValue("work/");
     expect((await $$(".drift-overview-row")).length).toBe(3);
     expect(await $(".drift-bulk-more").isEnabled()).toBe(false);
-    await $('[aria-label="Select matching files"]').click();
-    expect((await $$(".drift-overview-row input:checked")).length).toBe(3);
-    expect(await $(".drift-bulk").getText()).toContain("1 hidden excluded");
-    await $('[aria-label="Deselect matching files"]').click();
-    await $('[aria-label="Select matches in Work"]').click();
+    expect(await $(".drift-bulk").getText()).toContain("3 of 4 files shown · 1 selected but hidden");
+    await $('[aria-label="Select all in Work"]').click();
     expect(await $(".drift-keep-ready").getText()).toBe("Keep 2 files");
+    expect(await $(".drift-bulk").getText()).toContain("2 selected · 1 more selected but hidden");
     await $(".drift-overview-row .drift-name").click();
     await ObsidianApp.waitForDiffSectionCount(1);
     expect(await $(".diff-view-filepath").getText()).toBe("Work/a.md");
     await $('[aria-label="Next file"]').click();
     expect(await $(".diff-view-filepath").getText()).toBe("Work/b.md");
     await $("button=Overview").click();
-    expect(await $('[aria-label="Filter reviews"]').getValue()).toBe("work/");
+    expect(await $('[aria-label="Find"]').getValue()).toBe("work/");
     expect((await $$(".drift-overview-row input:checked")).length).toBe(2);
     await $(".drift-keep-ready").click();
     await browser.waitUntil(async () => (await $$(".drift-overview-row")).length === 1);
     await $(".drift-overview-row .drift-name").click();
     await $(".diff-view-btn-accept").click();
     await $(".drift-overview-list").waitForDisplayed();
-    expect(await $(".drift-overview-list").getText()).toContain("No matching");
-    await $("button=Clear filters").click();
+    expect(await $(".drift-overview-list").getText()).toContain("No files to show");
+    await $("button=Show all files").click();
     expect(await $(".drift-overview-row .drift-name").getText()).toBe("d.md");
     expect(await $('[aria-label="Select Personal/d.md"]').isSelected()).toBe(true);
+    expect(await $("button=Show all files").isDisplayed()).toBe(false);
+    await search.setValue("nothing");
+    await $('[aria-label="Select none"]').click();
+    await $("button=Show all files").click();
+    expect(await $('[aria-label="Select Personal/d.md"]').isSelected()).toBe(false);
   });
 
   it("opens a large queue in Overview and respects explicit mode preferences on reopen", async () => {
@@ -151,7 +154,7 @@ describe("Review modes", () => {
 
   it("refreshes conflict filters and retains the search input on an unchanged sync", async () => {
     await $('.drift-modes [aria-label="Overview"]').click();
-    await $('[aria-label="Change type"]').selectByAttribute("value", "Compare again?");
+    await $('[aria-label="Status"]').selectByAttribute("value", "Compare again?");
     expect((await $$(".drift-overview-row")).length).toBe(0);
     const retained = await browser.execute(() => {
       // @ts-expect-error Obsidian global
