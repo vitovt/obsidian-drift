@@ -3,6 +3,7 @@ import type {PendingDiff} from "./DiffView";
 import type {RequestKeep} from "./keepAsIsModal";
 import {hasDraft, noContentChanges, unresolvedRename} from "./reviewDraft";
 import {keepHint, keepLabel, readyToKeep} from "./reviewActions";
+import {iconButton, updateSelectionButton} from "./diffToolbar";
 import {candidateLabel} from "./renameSimilarity";
 import {patienceDiff} from "./patienceDiff";
 
@@ -123,7 +124,30 @@ export class Overview {
 			const hidden = entries.filter(([, row]) => row.selected).length - selected.length;
 			bulk.empty();
 			list.empty();
-			check(bulk, "Select matching files", matches.map(([, row]) => row), draw);
+			const folders = new Set(matches.map(([path]) => groupName(path)));
+			for (const [icon, label, folded] of [
+				["unfold-vertical", "Expand all folders", false],
+				["fold-vertical", "Collapse all folders", true],
+			] as const) {
+				const button = iconButton(bulk, icon, label);
+				button.disabled = [...folders].every(folder => this.collapsed.has(folder) === folded);
+				button.addEventListener("click", () => {
+					for (const folder of folders) {
+						if (folded) this.collapsed.add(folder);
+						else this.collapsed.delete(folder);
+					}
+					draw();
+				});
+			}
+			const everything = matches.length === entries.length;
+			const toggle = iconButton(bulk, "list-checks", "Select all files");
+			updateSelectionButton(toggle, selected.length, matches.length, everything ? "Select all files" : "Select matching files",
+				everything ? "Deselect all files" : "Deselect matching files");
+			toggle.addEventListener("click", () => {
+				const select = selected.length < matches.length;
+				for (const [, row] of matches) row.selected = select;
+				draw();
+			});
 			bulk.createSpan({text: `${matches.length} of ${entries.length} ${entries.length === 1 ? "file" : "files"}${selected.length ? ` · ${selected.length} selected` : ""}${hidden ? ` · ${hidden} hidden excluded` : ""}`});
 			const scope = selected.length ? selected : matches;
 			const unchanged = scope.filter(([, row]) => noContentChanges(row.diff)).map(([path]) => path);

@@ -4,6 +4,23 @@ import {Component, Menu, setIcon, setTooltip} from "obsidian";
 
 export type DiffDisplaySetting = "wordWrap" | "wordLevelHighlighting";
 
+export function iconButton(parent: HTMLElement, icon: string, label: string): HTMLButtonElement {
+	const button = parent.createEl("button", {cls: "clickable-icon", attr: {"aria-label": label}});
+	setIcon(button, icon);
+	setTooltip(button, label);
+	return button;
+}
+
+/** One button selects everything or, when everything is selected, clears it. */
+export function updateSelectionButton(button: HTMLButtonElement, selected: number, total: number,
+	select = "Select all files", clear = "Clear selection"): void {
+	const all = total > 0 && selected === total;
+	button.disabled = total === 0;
+	button.setAttribute("aria-label", all ? clear : select);
+	button.setAttribute("aria-pressed", all ? "true" : selected ? "mixed" : "false");
+	setIcon(button, all ? "list-x" : "list-checks");
+	setTooltip(button, all ? clear : select);
+}
 
 export class DiffToolbar extends Component {
 	private remaining: HTMLButtonElement;
@@ -30,18 +47,15 @@ export class DiffToolbar extends Component {
 			["unfold-vertical", "Expand all files", true],
 			["fold-vertical", "Collapse all files", false],
 		] as const) {
-			const button = navigation.createEl("button", {cls: "clickable-icon", attr: {"aria-label": label}});
-			setIcon(button, icon);
-			setTooltip(button, label);
+			const button = iconButton(navigation, icon, label);
 			this.registerDomEvent(button, "click", () => expand(expanded, button));
 		}
-		this.selectionButton = navigation.createEl("button", {cls: "clickable-icon diff-view-toggle-selection", attr: {"aria-label": "Select all files", "aria-pressed": "false"}});
-		setIcon(this.selectionButton, "list-checks");
-		setTooltip(this.selectionButton, "Select all files");
+		this.selectionButton = iconButton(navigation, "list-checks", "Select all files");
+		this.selectionButton.addClass("diff-view-toggle-selection");
+		updateSelectionButton(this.selectionButton, 0, 0);
 		this.registerDomEvent(this.selectionButton, "click", toggleSelection);
-		const folder = navigation.createEl("button", {cls: "clickable-icon diff-select-folder", attr: {"aria-label": "Select folder"}});
-		setIcon(folder, "folder-search");
-		setTooltip(folder, "Select folder");
+		const folder = iconButton(navigation, "folder-search", "Select folder");
+		folder.addClass("diff-select-folder");
 		this.registerDomEvent(folder, "click", selectFolder);
 		const actions = toolbar.createDiv({cls: "diff-view-toolbar-actions"});
 		this.closeButton = actions.createEl("button", {cls: "diff-view-btn drift-close-unchanged"});
@@ -92,12 +106,7 @@ export class DiffToolbar extends Component {
 		this.remaining.toggle(count > counts.keep);
 		this.remaining.setText(`Review ${count - counts.keep} remaining`);
 		this.keepAsIs.setText(`Keep ${scope} as is (${count})…`);
-		const allSelected = total > 0 && selected === total;
-		this.selectionButton.disabled = total === 0;
-		this.selectionButton.setAttribute("aria-label", allSelected ? "Clear selection" : "Select all files");
-		this.selectionButton.setAttribute("aria-pressed", allSelected ? "true" : selected ? "mixed" : "false");
-		setIcon(this.selectionButton, allSelected ? "list-x" : "list-checks");
-		setTooltip(this.selectionButton, allSelected ? "Clear selection" : "Select all files");
+		updateSelectionButton(this.selectionButton, selected, total);
 		if (this.keepButton) { this.keepButton.setText(keepLabel(scope, count, counts.keep)); this.keepButton.toggle(counts.keep > (counts.unchanged ?? 0)); this.keepButton.disabled = counts.keep === 0; }
 		this.restoreCount = counts.restore;
 		this.selected = !!selected;
