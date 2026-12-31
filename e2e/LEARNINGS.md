@@ -8,15 +8,19 @@ Install dependencies in this directory with `npm ci`. Then run from `e2e/`:
 
 ```sh
 # Set the Electron version embedded in your installed Obsidian application.
-OBSIDIAN_ELECTRON_VERSION=43.3.0 npm run wdio
+OBSIDIAN_ELECTRON_VERSION=43.10.1 npm run wdio
 
 # Linux without a desktop display:
-OBSIDIAN_ELECTRON_VERSION=43.3.0 xvfb-run -a npm run wdio \
+OBSIDIAN_ELECTRON_VERSION=43.10.1 xvfb-run -a npm run wdio \
   -- --spec ./test/specs/lifecycle-inbox.e2e.ts \
   --spec ./test/specs/replacement-restart.e2e.ts
 ```
 
-`OBSIDIAN_BINARY` overrides the application path. Defaults are `/opt/Obsidian/obsidian` on Linux and `/Applications/Obsidian.app/Contents/MacOS/Obsidian` on macOS. The default Electron version is the original test environment's 37.10.2; override it for other app versions so ChromeDriver matches. Newer test dependencies may recommend Node 22 even though the recorded run used Node 20.
+`OBSIDIAN_BINARY` overrides the application path. Defaults are `/opt/Obsidian/obsidian` on Linux and `/Applications/Obsidian.app/Contents/MacOS/Obsidian` on macOS. The default Electron version is 43.10.1; override it for other app versions so ChromeDriver matches. Newer test dependencies may recommend Node 22 even though the recorded run used Node 20.
+
+The configuration sets English, because the tests find buttons by their names, and X11, so that `xvfb-run` also hides the windows on a Wayland desktop.
+
+Loading WebdriverIO from a network drive can take minutes. Use a local copy of the repository.
 
 The pretest step rebuilds the plugin. The harness copies `main.js`, `manifest.json`, and `styles.css`, refreshes plugin manifests, enables Drift, waits for checkpoint initialization, and handles the delayed vault trust dialog. Do not assume that dialog is present immediately after opening the vault.
 
