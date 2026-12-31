@@ -16,6 +16,8 @@ describe("Look of the tools", () => {
     await browser.execute(async () => {
       // @ts-expect-error Obsidian global
       const host = app;
+      // Some themes put wide frames around the tab. The wide layout must have room for them.
+      (window as any).electronWindow.setBounds({x: 0, y: 0, width: 1400, height: 900});
       host.workspace.leftSplit.collapse();
       host.workspace.rightSplit.collapse();
       const plugin = host.plugins.plugins.drift;

@@ -6,6 +6,8 @@ import * as path from "node:path";
 import ObsidianApp from "./test/pageobjects/ObsidianApp";
 
 const testProfile = fs.mkdtempSync(path.join(os.tmpdir(), "drift-e2e-profile-"));
+// The installed application can be older than the version that it downloaded, for example ~/.config/obsidian/obsidian-1.16.2.asar.
+if (process.env.OBSIDIAN_ASAR && !process.env.WDIO_WORKER_ID) fs.copyFileSync(process.env.OBSIDIAN_ASAR, path.join(testProfile, path.basename(process.env.OBSIDIAN_ASAR)));
 // The tests find buttons by their English names.
 process.env.LANGUAGE = process.env.LANG = "en_US.UTF-8";
 const debug = process.env.DEBUG;

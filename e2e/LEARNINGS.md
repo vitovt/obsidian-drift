@@ -16,7 +16,7 @@ OBSIDIAN_ELECTRON_VERSION=43.10.1 xvfb-run -a npm run wdio \
   --spec ./test/specs/replacement-restart.e2e.ts
 ```
 
-`OBSIDIAN_BINARY` overrides the application path. Defaults are `/opt/Obsidian/obsidian` on Linux and `/Applications/Obsidian.app/Contents/MacOS/Obsidian` on macOS. The default Electron version is 43.10.1; override it for other app versions so ChromeDriver matches. Newer test dependencies may recommend Node 22 even though the recorded run used Node 20.
+`OBSIDIAN_BINARY` overrides the application path. `OBSIDIAN_ASAR` is the path of a downloaded update, for example `~/.config/obsidian/obsidian-1.16.2.asar`; without it, the tests use the version in the installed application. Defaults are `/opt/Obsidian/obsidian` on Linux and `/Applications/Obsidian.app/Contents/MacOS/Obsidian` on macOS. The default Electron version is 43.10.1; override it for other app versions so ChromeDriver matches. Newer test dependencies may recommend Node 22 even though the recorded run used Node 20.
 
 The configuration sets English, because the tests find buttons by their names, and X11, so that `xvfb-run` also hides the windows on a Wayland desktop.
 
