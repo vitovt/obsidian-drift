@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method -- Preserve original methods and explicitly forward their receivers. */
 import type {Vault} from "obsidian";
 
 /** Mark calls through public Vault APIs before their filesystem events fire. */
@@ -9,10 +8,12 @@ export class InternalOperations {
 
 	constructor(vault: Vault) {
 		const run = this.run.bind(this);
+		/* eslint-disable @typescript-eslint/unbound-method -- Preserve original methods and explicitly forward their receivers. */
 		const remove = vault.delete;
 		const trash = vault.trash;
 		const rename = vault.rename;
 		const create = vault.create;
+		/* eslint-enable @typescript-eslint/unbound-method -- The original methods are stored. */
 		const wrappedDelete: Vault["delete"] = function(this: Vault, file, force) {
 			return run(file.path, () => remove.call(this, file, force));
 		};

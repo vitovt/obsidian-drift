@@ -106,7 +106,7 @@ export default class ExternalDiffPlugin extends Plugin {
 	}
 
 	startDebugMonitoring(): void {
-		this.debugLog.monitor(document, () => this.app.workspace.getActiveFile()?.path);
+		this.debugLog.monitor(this.app.workspace.containerEl.ownerDocument, () => this.app.workspace.getActiveFile()?.path);
 	}
 
 	async onload() {
@@ -914,7 +914,6 @@ class EditWarningModal extends Modal {
 	/** Say what happens to the review, and to an edit that is only in Drift. */
 	onOpen(): void {
 		this.modalEl.addClass("diff-edit-warning-modal");
-		// eslint-disable-next-line obsidianmd/ui/sentence-case -- Drift is a proper name.
 		this.contentEl.createEl("h3", {text: "This note is in the Drift list"});
 		this.contentEl.createEl("p", {
 			text: "If you edit it here, Drift keeps the new version and removes the note from the list." + (this.edited ? " Your edit in Drift will be lost." : ""),

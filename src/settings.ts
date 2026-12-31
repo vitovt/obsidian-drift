@@ -149,7 +149,6 @@ export class ExternalDiffSettingTab extends PluginSettingTab {
 		const display = section("How to show it");
 		new Setting(display)
 			.setName("Start with")
-			// eslint-disable-next-line obsidianmd/ui/sentence-case -- List and All together are names of views.
 			.setDesc("Automatic uses List for 5 or more files, and All together for fewer.")
 			.addDropdown(dropdown => dropdown
 				.addOptions({Automatic: "Automatic", ...viewNames})

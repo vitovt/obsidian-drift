@@ -14,7 +14,6 @@ export function addExportSettings(container: HTMLElement, plugin: ExternalDiffPl
 	};
 	const filename = new Setting(container).setName("File name for export")
 		// Date format tokens are intentionally case-sensitive.
-		// eslint-disable-next-line obsidianmd/ui/sentence-case
 		.setDesc("Date codes: %Y %m %d %H %M %S.");
 	const preview = filename.descEl.createDiv({cls: "diff-export-status"});
 	filename.addText(text => {

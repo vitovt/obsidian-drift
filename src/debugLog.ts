@@ -8,7 +8,7 @@ export class DebugLog {
 	private file?: Promise<string>;
 	private lines: string[] = [];
 	private dropped = 0;
-	private timer?: ReturnType<typeof setTimeout>;
+	private timer?: number;
 	private queue: Promise<void> = Promise.resolve();
 	private flushing = false;
 	private failed = false;
@@ -38,7 +38,8 @@ export class DebugLog {
 		const inputCounts: Record<string, number> = {};
 		let lastInput = 0;
 		const input = (event: Event) => {
-			if (!(event.target instanceof Element) || !event.target.closest(".cm-editor")) return;
+			const target = event.target as Node | null;
+			if (!target?.instanceOf(Element) || !target.closest(".cm-editor")) return;
 			const type = event instanceof InputEvent ? event.inputType : event.type;
 			inputCounts[type] = (inputCounts[type] ?? 0) + 1;
 			const now = performance.now();
@@ -49,7 +50,7 @@ export class DebugLog {
 		const types = ["beforeinput", "paste", "compositionstart", "compositionend"];
 		for (const type of types) doc.addEventListener(type, input, true);
 		let expected = performance.now() + 1000;
-		const heartbeat = setInterval(() => {
+		const heartbeat = window.setInterval(() => {
 			const now = performance.now();
 			this.write("debug.performance", () => ({
 				eventLoopDelayMs: Math.max(0, now - expected),
@@ -62,7 +63,7 @@ export class DebugLog {
 			for (const key of Object.keys(inputCounts)) delete inputCounts[key];
 		}, 1000);
 		this.cleanupMonitoring = () => {
-			clearInterval(heartbeat);
+			window.clearInterval(heartbeat);
 			for (const type of types) doc.removeEventListener(type, input, true);
 		};
 	}
@@ -71,7 +72,7 @@ export class DebugLog {
 		this.paused = true;
 		this.cleanupMonitoring?.();
 		this.cleanupMonitoring = undefined;
-		if (this.timer) clearTimeout(this.timer);
+		if (this.timer) window.clearTimeout(this.timer);
 		this.timer = undefined;
 		await this.queue;
 		this.flush();
@@ -96,14 +97,14 @@ export class DebugLog {
 			event, settings: this.settings(), ...details(),
 		}));
 		this.serializationMs += performance.now() - started;
-		if (!this.timer) this.timer = setTimeout(() => this.flush(), 250);
+		if (!this.timer) this.timer = window.setTimeout(() => this.flush(), 250);
 	}
 
 	flush(): void {
-		if (this.timer) clearTimeout(this.timer);
+		if (this.timer) window.clearTimeout(this.timer);
 		this.timer = undefined;
 		if (this.flushing) {
-			if (!this.paused) this.timer = setTimeout(() => this.flush(), 250);
+			if (!this.paused) this.timer = window.setTimeout(() => this.flush(), 250);
 			return;
 		}
 		if (!this.file || !this.lines.length) return;
@@ -133,7 +134,7 @@ export class DebugLog {
 		this.failed = true;
 		this.cleanupMonitoring?.();
 		this.cleanupMonitoring = undefined;
-		if (this.timer) clearTimeout(this.timer);
+		if (this.timer) window.clearTimeout(this.timer);
 		this.timer = undefined;
 		this.lines = [];
 		this.reportError(`Drift could not write the error log: ${error instanceof Error ? error.message : String(error)}`);

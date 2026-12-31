@@ -87,7 +87,7 @@ export class RenameBatchModal extends Modal {
 							labels.get(row)?.addClass("diff-rename-batch-error");
 						}
 						status.setText(`${done} done · ${failed} failed · ${eligible.length - done - failed} left`);
-						await new Promise<void>(resolve => setTimeout(resolve, 0));
+						await new Promise<void>(resolve => window.setTimeout(resolve, 0));
 					}
 					// One answer for many files needs one Undo.
 					if (closed.length) this.kept(closed);

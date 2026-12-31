@@ -25,7 +25,7 @@ interface Host {
 /** Event-only candidate collection; no vault scan and no automatic associations. */
 export class RenameMatcher {
 	private created = new Map<string, Candidate>();
-	private timer: ReturnType<typeof setTimeout> | undefined;
+	private timer: number | undefined;
 	private generation = 0;
 	private disposed = false;
 	private sources = new Map<PendingDiff, Fingerprint | null>();
@@ -79,8 +79,8 @@ export class RenameMatcher {
 
 	schedule(): void {
 		this.generation++;
-		if (this.timer) clearTimeout(this.timer);
-		if (!this.disposed) this.timer = setTimeout(() => { this.timer = undefined; void this.refresh(); }, 250);
+		if (this.timer) window.clearTimeout(this.timer);
+		if (!this.disposed) this.timer = window.setTimeout(() => { this.timer = undefined; void this.refresh(); }, 250);
 	}
 
 	async refresh(): Promise<void> {
@@ -96,7 +96,7 @@ export class RenameMatcher {
 		this.host.changed();
 		for (const candidate of this.created.values()) {
 			if (candidate.print === undefined) candidate.print = fingerprint(candidate.text);
-			await new Promise<void>(resolve => setTimeout(resolve, 0));
+			await new Promise<void>(resolve => window.setTimeout(resolve, 0));
 			if (this.disposed || generation !== this.generation) return;
 		}
 		for (const source of this.sources.keys()) if (!sources.some(([, diff]) => diff === source)) this.sources.delete(source);
@@ -107,7 +107,7 @@ export class RenameMatcher {
 			for (const [path, diff] of sources) {
 				const text = diff.matchContent ?? diff.newContent;
 				if (batchCount >= MAX_CANDIDATES || batchText + text.length > MAX_TEXT) {
-					await new Promise<void>(resolve => setTimeout(resolve, 0));
+					await new Promise<void>(resolve => window.setTimeout(resolve, 0));
 					if (this.disposed || generation !== this.generation) return;
 					batchText = batchCount = 0;
 				}
@@ -135,13 +135,13 @@ export class RenameMatcher {
 						if (score >= 0.8) candidates.push({path: target, score});
 					}
 					if (++comparisons % 8 === 0) {
-						await new Promise<void>(resolve => setTimeout(resolve, 0));
+						await new Promise<void>(resolve => window.setTimeout(resolve, 0));
 						if (this.disposed || generation !== this.generation) return;
 					}
 				}
 				candidates.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
 				results.set(path, candidates.slice(0, 8));
-				await new Promise<void>(resolve => setTimeout(resolve, 0));
+				await new Promise<void>(resolve => window.setTimeout(resolve, 0));
 				if (this.disposed || generation !== this.generation) return;
 			}
 		}
@@ -265,7 +265,7 @@ export class RenameMatcher {
 	dispose(): void {
 		this.disposed = true;
 		this.generation++;
-		if (this.timer) clearTimeout(this.timer);
+		if (this.timer) window.clearTimeout(this.timer);
 		this.created.clear();
 		this.sources.clear();
 		this.associations.dispose();

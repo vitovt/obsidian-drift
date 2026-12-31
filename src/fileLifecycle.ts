@@ -18,11 +18,11 @@ interface LifecycleHost {
 /** Uses existing baselines only; no scans, hashes, or inferred renames. */
 export class FileLifecycle {
 	private deletedPaths = new Map<string, boolean>();
-	private timer: ReturnType<typeof setTimeout> | undefined;
+	private timer: number | undefined;
 	constructor(private host: LifecycleHost) {}
 
 	dispose(): void {
-		if (this.timer) clearTimeout(this.timer);
+		if (this.timer) window.clearTimeout(this.timer);
 		this.deletedPaths.clear();
 	}
 
@@ -33,7 +33,7 @@ export class FileLifecycle {
 		for (const path of paths) if (baselines.has(path) || reviews.has(path)) this.deletedPaths.set(path, internal);
 		if (this.timer || !this.deletedPaths.size) return;
 		// Batch folder deletions and allow atomic replacements to settle.
-		this.timer = setTimeout(() => this.flushDeletions(), 500);
+		this.timer = window.setTimeout(() => this.flushDeletions(), 500);
 	}
 
 	private flushDeletions(): void {

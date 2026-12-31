@@ -29,7 +29,7 @@ export async function searchRenameFiles(vault: Vault, sourcePath: string, text: 
 		}
 		if (i % 8 === 0) {
 			progress(i + 1, files.length);
-			await new Promise<void>(resolve => setTimeout(resolve, 0));
+			await new Promise<void>(resolve => window.setTimeout(resolve, 0));
 		}
 	}
 	return matches;

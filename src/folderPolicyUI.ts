@@ -29,7 +29,6 @@ class PolicyModal extends Modal {
 			describe();
 		}));
 		describe();
-		// eslint-disable-next-line obsidianmd/ui/sentence-case -- Undo keep is the name of a button.
 		area.createEl("p", {text: "\"Undo keep\" does not work for changes that a rule skipped."});
 		new Setting(area)
 			.addButton(button => button.setButtonText("Cancel").onClick(() => this.close()))
@@ -90,7 +89,7 @@ export function folderMenu(plugin: Drift): void {
 	};
 	plugin.app.workspace.onLayoutReady(connect);
 	plugin.registerEvent(plugin.app.workspace.on("layout-change", connect));
-	plugin.registerDomEvent(document, "contextmenu", connect, true);
+	plugin.registerDomEvent(plugin.app.workspace.containerEl.ownerDocument, "contextmenu", connect, true);
 	plugin.register(() => { disposed = true; unregister?.(); });
 }
 
@@ -98,7 +97,6 @@ export function policySettings(area: HTMLElement, plugin: Drift): void {
 	const render = () => {
 		area.empty();
 		new Setting(area).setName("Folder rules").setHeading()
-			// eslint-disable-next-line obsidianmd/ui/sentence-case -- Drift and the quoted option are names.
 			.setDesc("Choose what Drift shows for each folder. To remove a rule, select \"Same as the folder above\".")
 			.addButton(button => button.setButtonText("Add folder").onClick(() => new FolderPicker(plugin, render).open()));
 		for (const {folder, policy} of [...plugin.settings.folderRules].sort((a, b) => a.folder.localeCompare(b.folder))) {

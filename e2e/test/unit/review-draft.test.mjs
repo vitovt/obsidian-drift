@@ -2,6 +2,8 @@ import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
 import {build} from 'esbuild';
 import {createRequire} from 'node:module';
+// The plugin takes its timers from the main window.
+globalThis.window ??= globalThis;
 const rootRequire = createRequire(new URL('../../../package.json', import.meta.url));
 const {EditorState} = rootRequire('@codemirror/state');
 const {history, historyField, undo, redo, undoDepth} = rootRequire('@codemirror/commands');

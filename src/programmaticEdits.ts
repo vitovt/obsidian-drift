@@ -27,7 +27,7 @@ export class ProgrammaticEdits {
 				if (typeof original !== "function") continue;
 				const own = Object.getOwnPropertyDescriptor(editor, name);
 				// Preserve the Editor receiver while marking this tracker’s call scope.
-				// eslint-disable-next-line @typescript-eslint/no-this-alias
+				// eslint-disable-next-line @typescript-eslint/no-this-alias -- The wrapper needs its own receiver and the tracker.
 				const tracker = this;
 				const wrapped: Method = function(this: Editor, ...args) {
 					const currentPath = path();
