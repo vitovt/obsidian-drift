@@ -691,11 +691,11 @@ export default class ExternalDiffPlugin extends Plugin {
 		this.handleExternalChange(file.path, oldContent, newContent);
 	};
 
-	/** Check if a file is currently open in any editor pane. */
+	/** Check if a file is open in an editor. In reading mode, Obsidian does not send changes to the editor. */
 	private isFileOpenInEditor(path: string): boolean {
 		for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
 			const view = leaf.view as MarkdownView;
-			if (view.file?.path === path) return true;
+			if (view.file?.path === path && view.getMode() === "source") return true;
 		}
 		return false;
 	}
