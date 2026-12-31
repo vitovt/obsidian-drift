@@ -258,16 +258,18 @@
 	margin-inline-end: 8px;
 }
 
+/* The longest label sets the width of its column, so the two paths start at the same place. */
 .diff-rename-paths {
 	display: grid;
-	gap: 4px;
+	grid-template-columns: max-content minmax(0, 1fr) auto;
+	gap: 4px 10px;
 	font-size: var(--font-ui-small);
 }
 
 .diff-rename-paths > .diff-rename-path {
 	display: grid;
-	grid-template-columns: 3.2em minmax(0, 1fr) auto;
-	gap: 10px;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
 	align-items: baseline;
 }
 

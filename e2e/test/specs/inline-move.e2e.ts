@@ -1,5 +1,16 @@
 import ObsidianApp from "../pageobjects/ObsidianApp";
 
+/** The space between the end of each label and its path, and the left side of each path. */
+const names = (width: string) => browser.execute((size: string) => {
+  document.querySelector<HTMLElement>(".diff-view-container")!.closest<HTMLElement>(".workspace-split.mod-root")!.style.maxWidth = size;
+  return [...document.querySelectorAll(".drift-has-move .diff-rename-path, .drift-has-move ~ .diff-view-rename-suggestions .diff-rename-path")].map(row => {
+    const label = document.createRange();
+    label.selectNodeContents(row.querySelector(".drift-path-label")!);
+    const left = row.querySelector(".diff-rename-filename")!.getBoundingClientRect().left;
+    return {space: left - label.getBoundingClientRect().right, left};
+  });
+}, width);
+
 describe("Inline move review", () => {
   it("compares the destination, protects stale reads, advances and restores the decision", async () => {
     await browser.execute(async () => {
@@ -27,6 +38,11 @@ describe("Inline move review", () => {
     expect(await $(".drift-move-line").getText()).toContain("The name and the text changed.");
     expect(await $(".diff-rename-paths strong").getText()).toBe("runs");
     expect(await $(".diff-rename-path:last-child strong").getText()).toBe("history");
+    for (const width of ["560px", ""]) {
+      const [from, to] = await names(width);
+      expect(Math.min(from!.space, to!.space)).toBeGreaterThan(4);
+      expect(from!.left).toBe(to!.left);
+    }
     expect(await $(".diff-view-revert-btn").isExisting()).toBe(false);
     await browser.saveScreenshot("/tmp/drift-stage8-review.png");
     await browser.execute(() => {
