@@ -19,7 +19,7 @@ Repeated `beforeinput` details are sampled at most every 250 ms; full event coun
 
 For the slowdown, compare the same actions with debug on and off and send the log with the approximate time of the pause. These measurements distinguish an event-loop stall from slow asynchronous writes; they do not identify every possible cause of a stall.
 
-On the experimental editor-review branch, enable **Advanced → Error log** in the Drift settings. It defaults off. Each enable or plugin reload with debug enabled creates a new `obsidian-drift-debug-*` directory in the system temporary directory, containing `events.jsonl`. On Linux this is usually `/tmp`.
+Enable **Advanced → Error log** in the Drift settings. It defaults off. Each enable or plugin reload with debug enabled creates a new `obsidian-drift-debug-*` directory in the system temporary directory, containing `events.jsonl`. On Linux this is usually `/tmp`.
 
 Select **Copy location** to get the exact filename. The button also works after logging is disabled, until the plugin reloads. The log is local and is not written inside the vault. Existing logs are not deleted by Drift.
 
