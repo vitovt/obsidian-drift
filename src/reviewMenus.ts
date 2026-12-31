@@ -1,4 +1,4 @@
-import {Menu} from "obsidian";
+import {DriftMenu} from "./driftMenu";
 import type {PendingDiff} from "./DiffView";
 import type {InlineMove} from "./inlineMove";
 import type {BatchRenameAction} from "./renameBatch";
@@ -27,15 +27,13 @@ export interface BulkMenu {
 	answerRenames(paths: string[], action: BatchRenameAction): void;
 	restore(): void;
 	exportDiff(): void;
+	selectFolder?: () => void;
 }
 
 function showBelow(button: HTMLElement, fill: (item: (label: string, icon: string, run: () => void) => void) => void): void {
-	const menu = new Menu();
-	fill((label, icon, run) => {
-		menu.addItem(entry => entry.setTitle(label).setIcon(icon).onClick(() => { if (button.isConnected) run(); }));
-	});
-	const rect = button.getBoundingClientRect();
-	menu.showAtPosition({x: rect.left, y: rect.bottom});
+	const menu = new DriftMenu();
+	fill((label, icon, run) => menu.action(label, icon, () => { if (button.isConnected) run(); }));
+	menu.showBelow(button);
 }
 
 export function showFolderMenu(button: HTMLElement, label: string, run: () => void): void {
@@ -71,6 +69,7 @@ export function showFileMenu(button: HTMLElement, options: FileMenu): void {
 /** The same actions for many files in Overview and Continuous. */
 export function showBulkMenu(button: HTMLElement, options: BulkMenu): void {
 	showBelow(button, item => {
+		if (options.selectFolder) item("Select a folder…", "folder-search", options.selectFolder);
 		if (options.restorable) item(`Restore old versions (${options.restorable})…`, "undo", () => options.restore());
 		const {renames, questions} = options;
 		if (renames.length) item(`Yes, keep ${count(renames.length, "rename")}…`, "check", () => options.answerRenames(renames, "keep"));

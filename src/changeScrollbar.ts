@@ -20,7 +20,7 @@ export class ChangeScrollbar extends Component {
 		private select: (mark: ChangeMark) => void) {
 		super();
 		const track = this.track = area.parentElement!.createDiv({cls: "drift-change-track", attr: {
-			role: "scrollbar", tabindex: "0", "aria-label": "Map of changes", "aria-orientation": "vertical",
+			role: "scrollbar", tabindex: "0", "aria-orientation": "vertical",
 			"aria-valuemin": "0", "aria-valuemax": "100",
 			title: "Map of changes · Select a mark to go to the change",
 		}});

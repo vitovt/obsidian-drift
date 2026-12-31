@@ -1,13 +1,14 @@
-import {setIcon} from "obsidian";
+import {Component, setIcon} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import {moreButton} from "./compactReview";
 import {unresolvedRename} from "./reviewDraft";
-import {bulkHints, compareLabel, count, readyToKeep} from "./reviewActions";
 import {keepPlanner} from "./keepAsIs";
-import {keepFolderLabel, keepHintFor, keepManyLabel, keepScopes, keepTree, type KeepScope} from "./keepModal";
-import {folderAndSubfolders, parentFolder} from "./reviewFolders";
-import {compareFile, compareHint, listAction, renderStatus, reviewStatuses, reviewStatusNames} from "./reviewStatus";
-import {iconButton, updateSelectionButton} from "./diffToolbar";
+import {keepFolderLabel, keepHintFor, keepScopes, keepTree, type KeepScope} from "./keepModal";
+import {byFolder, folderAndSubfolders, parentFolder} from "./reviewFolders";
+import {compareFile, compareHint, listAction, renderStatus} from "./reviewStatus";
+import {DiffToolbar} from "./diffToolbar";
+import {bulkFiles, toggleSelection} from "./reviewFilter";
+import {addTooltip, labelledBy} from "./tooltip";
 import {patienceDiff} from "./patienceDiff";
 
 interface Row {
@@ -24,15 +25,8 @@ interface Actions {
 	accept(path: string): void;
 }
 
-const filters = ["All", ...reviewStatusNames] as const;
-type Filter = typeof filters[number];
-
-function kinds(diff: PendingDiff): Filter[] {
-	return ["All", ...reviewStatuses(diff)];
-}
-
-function check(parent: HTMLElement, label: string, rows: Row[], update: () => void): HTMLInputElement {
-	const box = parent.createEl("input", {type: "checkbox", attr: {"aria-label": label}});
+function check(parent: HTMLElement, rows: Row[], update: () => void): HTMLInputElement {
+	const box = parent.createEl("input", {type: "checkbox"});
 	box.checked = rows.length > 0 && rows.every(row => row.selected);
 	box.indeterminate = !box.checked && rows.some(row => row.selected);
 	box.disabled = !rows.length;
@@ -47,12 +41,11 @@ type Counts = {before: string; after: string; added: number; removed: number};
 
 /** Session state survives opening a comparison and returning to the list. */
 export class Overview {
-	private query = "";
-	private filter: Filter = "All";
+	/** The files on the screen, in the order of the list. */
+	paths: string[] = [];
 	private collapsed = new Set<string>();
 	private scroll = 0;
 	private counts = new WeakMap<PendingDiff, Counts>();
-	paths: string[] = [];
 	private versions = new WeakMap<PendingDiff, readonly unknown[]>();
 
 	private version(diff: PendingDiff): readonly unknown[] {
@@ -87,82 +80,42 @@ export class Overview {
 		stats.createSpan({cls: "drift-removed", text: `−${counts.removed}`});
 	}
 
-	render(container: HTMLElement, tools: HTMLElement, sections: Map<string, Row>, actions: Actions): void {
-		tools.addClass("drift-overview-tools");
-		const search = tools.createEl("input", {type: "search", placeholder: "Find a file or folder", attr: {"aria-label": "Find"}});
-		search.value = this.query;
-		const filter = tools.createEl("select", {attr: {"aria-label": "Status"}});
+	/** Show the start of the list, for example after the filter changes. */
+	top(): void {
+		this.scroll = 0;
+	}
+
+	render(container: HTMLElement, owner: Component, sections: ReadonlyMap<string, Row>, shown: ReadonlyMap<string, Row>, actions: Actions): DiffToolbar {
 		const plan = keepPlanner(new Map([...sections].map(([path, {diff}]) => [path, diff])));
-		const entries = [...sections].sort(([a], [b]) => parentFolder(a).localeCompare(parentFolder(b)) || a.localeCompare(b));
-		for (const [, row] of entries) this.versions.set(row.diff, this.version(row.diff));
-		const tags = new Map(entries.map(([path, row]) => [path, kinds(row.diff)]));
-		for (const kind of filters) {
-			const found = entries.filter(([path]) => tags.get(path)?.includes(kind)).length;
-			filter.createEl("option", {value: kind, text: `${kind} (${found})`});
-		}
-		filter.value = this.filter;
-		const reset = tools.createEl("button", {text: "Show all files", cls: "diff-view-btn"});
-		reset.title = "Your selection stays.";
-		const bulk = container.createDiv({cls: "drift-bulk"});
+		for (const row of sections.values()) this.versions.set(row.diff, this.version(row.diff));
+		const matches = byFolder(shown);
+		const paths = this.paths = matches.map(([path]) => path);
+		const folders = new Set(paths.map(parentFolder));
+		const toolbar = owner.addChild(new DiffToolbar(container, {
+			open: "Open all folders", close: "Close all folders",
+			fold: open => {
+				for (const folder of folders) {
+					if (open) this.collapsed.delete(folder);
+					else this.collapsed.add(folder);
+				}
+				draw();
+			},
+			select: () => { toggleSelection(sections, shown); draw(); },
+			keep: files => actions.keep(files.paths, files.scope),
+			compare: questions => actions.open(questions[0]!, questions),
+			menu: (button, files) => actions.bulkMenu(button, files),
+		}));
+		const everything = shown.size === sections.size;
 		const list = container.createDiv({cls: "drift-overview-list"});
 		list.addEventListener("scroll", () => { this.scroll = list.scrollTop; });
 		const draw = () => {
-			reset.toggle(!!this.query || this.filter !== "All");
-			const term = this.query.trim().toLowerCase();
-			const matches = entries.filter(([path, {diff}]) => tags.get(path)?.includes(this.filter) &&
-				[path, diff.originalPath, ...diff.renameCandidates?.map(item => item.path) ?? []].some(name => name?.toLowerCase().includes(term)));
-			this.paths = matches.map(([path]) => path);
-			const selected = matches.filter(([, row]) => row.selected);
-			const hidden = entries.filter(([, row]) => row.selected).length - selected.length;
-			bulk.empty();
-			list.empty();
-			const folders = new Set(matches.map(([path]) => parentFolder(path)));
-			for (const [icon, label, folded] of [
-				["unfold-vertical", "Open all folders", false],
-				["fold-vertical", "Close all folders", true],
-			] as const) {
-				const button = iconButton(bulk, icon, label);
-				button.disabled = [...folders].every(folder => this.collapsed.has(folder) === folded);
-				button.addEventListener("click", () => {
-					for (const folder of folders) {
-						if (folded) this.collapsed.add(folder);
-						else this.collapsed.delete(folder);
-					}
-					draw();
-				});
-			}
-			const everything = matches.length === entries.length;
-			const chosen = selected.length + hidden;
-			const toggle = iconButton(bulk, "list-checks", "Select all");
-			updateSelectionButton(toggle, chosen, matches.length);
-			toggle.addEventListener("click", () => {
-				// "Select none" also clears the files that the filter hides.
-				if (chosen) for (const [, row] of entries) row.selected = false;
-				else for (const [, row] of matches) row.selected = true;
-				draw();
+			const files = bulkFiles(sections, new Map(matches));
+			toolbar.update(files, plan(files.paths), shown.size, {
+				open: [...folders].some(folder => this.collapsed.has(folder)),
+				close: [...folders].some(folder => !this.collapsed.has(folder)),
+				all: sections.size,
 			});
-			bulk.createSpan({text: [everything ? count(entries.length) : `${matches.length} of ${count(entries.length)} shown`,
-				selected.length && `${selected.length} selected`,
-				hidden && `${hidden}${selected.length ? " more" : ""} selected but hidden`].filter(Boolean).join(" · ")});
-			const scope = selected.length ? selected : matches;
-			const blocked = !!hidden && !selected.length;
-			const range = selected.length ? keepScopes.selected : everything ? keepScopes.all : keepScopes.shown;
-			const chosenPaths = scope.map(([path]) => path);
-			const label = keepManyLabel(plan(chosenPaths), range);
-			const others = scope.filter(([, row]) => !readyToKeep(row.diff)).map(([path]) => path);
-			if (!blocked && label) {
-				const keep = bulk.createEl("button", {cls: "diff-view-btn mod-cta drift-keep-ready", text: label});
-				keep.title = keepHintFor(label);
-				keep.addEventListener("click", () => actions.keep(chosenPaths, range));
-			}
-			if (!blocked && others.length) {
-				const review = bulk.createEl("button", {cls: "diff-view-btn drift-review-remaining", text: compareLabel(others.length)});
-				review.title = bulkHints.compare;
-				review.addEventListener("click", () => actions.open(others[0]!, others));
-			}
-			const more = moreButton(bulk, "More actions", button => actions.bulkMenu(button, chosenPaths), "drift-bulk-more");
-			more.disabled = !scope.length || blocked;
-			if (blocked) more.title = bulkHints.hidden;
+			list.empty();
 			if (!matches.length) list.createDiv({cls: "diff-view-empty", text: "No files to show."});
 			const groups = new Map<string, typeof matches>();
 			for (const entry of matches) {
@@ -172,11 +125,12 @@ export class Overview {
 			}
 			for (const [folder, files] of groups) {
 				const label = folder || "Vault root";
-				const group = list.createEl("section", {cls: "drift-folder-group", attr: {"aria-label": label}});
+				const group = list.createEl("section", {cls: "drift-folder-group", attr: {"data-path": label}});
 				const head = group.createDiv({cls: "drift-folder"});
-				check(head, `Select all in ${label}`, files.map(([, row]) => row), draw);
+				check(head, files.map(([, row]) => row), draw).setAttribute("aria-label", `Select all in ${label}`);
 				const folded = this.collapsed.has(folder);
-				const title = head.createEl("button", {cls: "drift-name", attr: {"aria-expanded": String(!folded), title: label}});
+				const title = head.createEl("button", {cls: "drift-name", attr: {"aria-expanded": String(!folded)}});
+				addTooltip(title, label);
 				setIcon(title.createSpan(), folded ? "chevron-right" : "chevron-down");
 				setIcon(title.createSpan(), folded ? "folder" : "folder-open");
 				title.createSpan({cls: "drift-folder-path", text: label});
@@ -193,25 +147,27 @@ export class Overview {
 					keep.title = keepHintFor(keepText);
 					keep.addEventListener("click", () => actions.keep(own, everything ? keepScopes.folder(folder) : keepScopes.shownFolder(folder)));
 				}
-				const tree = everything ? folderAndSubfolders(this.paths, folder) : [];
+				const tree = everything ? folderAndSubfolders(paths, folder) : [];
 				if (tree.length > own.length) {
 					moreButton(head, "More actions", button => actions.folderMenu(button, keepTree, () => actions.keep(tree, keepScopes.tree(folder))));
 				}
 				if (folded) continue;
 				for (const [path, row] of files) {
-					const item = group.createDiv({cls: "drift-overview-row"});
-					check(item, `Select ${path}`, [row], draw);
+					const item = group.createDiv({cls: "drift-overview-row", attr: {"data-path": path}});
+					const box = check(item, [row], draw);
 					const {diff} = row;
 					const name = path.split("/").pop()!;
 					const target = diff.renameCandidates?.[0];
 					const text = diff.originalPath ? `${diff.originalPath} → ${name}` : target ? `${name} → ${target.path}?` : name;
-					const open = item.createEl("button", {cls: "drift-name", text, attr: {title: path}});
-					open.addEventListener("click", () => actions.open(path, this.paths));
+					const open = item.createEl("button", {cls: "drift-name", text});
+					addTooltip(open, path);
+					labelledBy(box, open);
+					open.addEventListener("click", () => actions.open(path, paths));
 					renderStatus(item, diff, parent => this.summary(parent, diff));
 					const action = listAction(diff);
-					const review = item.createEl("button", {cls: "diff-view-btn", text: compareFile});
+					const review = item.createEl("button", {cls: "diff-view-btn drift-row-compare", text: compareFile});
 					review.title = compareHint;
-					review.addEventListener("click", () => actions.open(path, this.paths));
+					review.addEventListener("click", () => actions.open(path, paths));
 					if (!action.review) {
 						const keep = item.createEl("button", {cls: "diff-view-btn drift-row-keep", text: action.text});
 						keep.title = action.hint;
@@ -224,21 +180,7 @@ export class Overview {
 			}
 			list.scrollTop = this.scroll;
 		};
-		reset.addEventListener("click", () => {
-			this.query = search.value = "";
-			filter.value = this.filter = "All";
-			this.scroll = 0;
-			draw();
-		});
-		const searchChanged = () => {
-			if (this.query === search.value) return;
-			this.query = search.value;
-			this.scroll = 0;
-			draw();
-		};
-		search.addEventListener("input", searchChanged);
-		search.addEventListener("change", searchChanged);
-		filter.addEventListener("change", () => { this.filter = filter.value as Filter; this.scroll = 0; draw(); });
 		draw();
+		return toolbar;
 	}
 }

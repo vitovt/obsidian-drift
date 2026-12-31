@@ -14,10 +14,10 @@ describe("Review shortcuts", () => {
       (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
     });
     await ObsidianApp.focusDiffTab();
-    const search = $('[aria-label="Find"]');
+    const search = $(".drift-review-bar input");
     await search.setValue("jknpsar");
     expect(await search.getValue()).toBe("jknpsar");
-    await $("button=Show all files").click();
+    await $('[aria-label="Show all files"]').click();
     await $(".drift-overview-row .drift-name").click();
     for (const [key, file] of [["j", "two.md"], ["k", "one.md"], ["s", "one.md"]]) {
       await browser.keys(key);

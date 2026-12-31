@@ -1,10 +1,15 @@
-import {Notice} from "obsidian";
+import {Notice, setIcon} from "obsidian";
 import type {PendingDiff} from "./DiffView";
 import {renameAnswers, renameHints} from "./reviewActions";
 
 /** Run an answer that can fail, and show the reason. */
 export function answer(run: Promise<void> | undefined): void {
 	void run?.catch(error => new Notice(error instanceof Error ? error.message : "This did not work. Nothing changed. Try again."));
+}
+
+/** The block above the comparison is a question or a note about the full file. */
+export function noteIcon(container: HTMLElement): void {
+	if (container.childElementCount) setIcon(container.createSpan({cls: "drift-note-icon"}), "circle-help");
 }
 
 export function savedEdits(container: HTMLElement, diff: PendingDiff): void {
@@ -17,6 +22,11 @@ export function savedEdits(container: HTMLElement, diff: PendingDiff): void {
 /** Update the question independently of the editable comparison. A file with similar files shows it in the comparison. */
 export function renderRenameSuggestions(container: HTMLElement, diff: PendingDiff, tracking: boolean): void {
 	container.empty();
+	fillSuggestions(container, diff, tracking);
+	noteIcon(container);
+}
+
+function fillSuggestions(container: HTMLElement, diff: PendingDiff, tracking: boolean): void {
 	savedEdits(container, diff);
 	if (diff.missing || diff.deleted) {
 		if (diff.renameDecisionPending) container.createDiv({text: `Was ${diff.path} renamed?`});

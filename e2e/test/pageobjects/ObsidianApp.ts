@@ -314,8 +314,8 @@ class ObsidianApp {
   /** Selects an item in the … menu of a file, in any view. */
   async clickFileMenu(filePath: string, label: string) {
     await browser.execute((name: string) => {
-      const title = [...document.querySelectorAll<HTMLElement>(".drift-compact-title, .drift-overview-row .drift-name")].find(el => el.title === name);
-      const more = title?.closest(".diff-view-section-header, .drift-overview-row")?.querySelector<HTMLElement>(".drift-more");
+      const row = [...document.querySelectorAll<HTMLElement>(".diff-view-section, .drift-overview-row")].find(el => el.dataset.path === name);
+      const more = row?.querySelector<HTMLElement>(".drift-more");
       if (!more) throw new Error(`No menu for ${name}`);
       more.scrollIntoView({block: "center"});
       more.click();
@@ -328,6 +328,41 @@ class ObsidianApp {
   async keepDialog(): Promise<string> {
     await $(".drift-keep-modal").waitForDisplayed();
     return (await $(".drift-keep-modal").getText()).replace(/\s+/g, " ");
+  }
+
+  /** Selects an item in an open menu of Drift. */
+  async clickMenuItem(label: string) {
+    await browser.waitUntil(() => browser.execute((name: string) => {
+      const item = [...document.querySelectorAll<HTMLElement>(".menu .menu-item:not(.is-disabled)")].find(el => el.querySelector(".drift-menu-title")?.textContent === name);
+      item?.click();
+      return !!item;
+    }, label), {timeoutMsg: `No menu item "${label}"`});
+  }
+
+  /** The two counters, for example "File 1 of 7 · Change 1 of 3". A narrow tab hides the words. */
+  async counters(): Promise<string> {
+    return browser.execute(() => [...document.querySelectorAll<HTMLElement>(".drift-counter")].map(el => el.textContent).join(" · "));
+  }
+
+  /** The value beside "Nearby lines" in the Display menu, for example "3" or "All lines". */
+  async nearbyLines(): Promise<string> {
+    await $(".drift-display").click();
+    await $(".menu .drift-menu-note").waitForDisplayed();
+    const text = await $(".menu .drift-menu-note").getText();
+    await browser.keys("Escape");
+    await $(".menu").waitForExist({reverse: true});
+    return text.replace("▾", "").trim();
+  }
+
+  async chooseNearbyLines(label: string) {
+    await $(".drift-display").click();
+    await this.clickMenuItem("Nearby lines");
+    await this.clickMenuItem(label);
+  }
+
+  async chooseFilter(status: string) {
+    await $(".drift-filter").click();
+    await this.clickMenuItem(status);
   }
 
   async clickBulkMenu(label: string) {

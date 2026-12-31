@@ -2,6 +2,15 @@
 	display: flex;
 	flex-direction: column;
 	height: 100%;
+	container: drift / inline-size;
+	/* A coloured background and its text. A blue page or a light text of a theme would hide the colour of a status. */
+	--drift-paper: white;
+	--drift-ink: color-mix(in srgb, var(--text-normal) 60%, black);
+}
+
+.theme-dark .diff-view-container {
+	--drift-paper: var(--background-primary);
+	--drift-ink: color-mix(in srgb, var(--text-normal) 60%, white);
 }
 
 .diff-view-empty {
@@ -10,34 +19,209 @@
 	text-align: center;
 }
 
-.diff-view-toolbar {
+/* Buttons have four levels:
+ * 1. main: the accent colour of the theme (.mod-cta),
+ * 2. normal: the button of the theme (.diff-view-btn),
+ * 3. quiet: icons, without a frame,
+ * 4. items of a menu: flat rows.
+ * A theme can draw a frame, a shadow and a background on all of them. Then all look equally important.
+ * So Drift sets these three for levels 3 and 4. Colours and fonts always come from the theme. */
+.diff-view-container button:is(.clickable-icon, .drift-more, .drift-bulk-more) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	min-width: 28px;
+	height: 28px;
+	padding: 0 5px;
+	border: 0 !important;
+	box-shadow: none !important;
+	background: transparent !important;
+	color: color-mix(in srgb, var(--text-normal) 80%, var(--background-primary));
+	opacity: 1;
+	--icon-size: 16px;
+}
+
+.diff-view-container button:is(.clickable-icon, .drift-more, .drift-bulk-more):not(:disabled):hover {
+	background: var(--background-modifier-hover) !important;
+	color: var(--text-normal);
+}
+
+/* The button is pressed, or some files are selected. */
+.diff-view-container button:is(.clickable-icon, .drift-more, .drift-bulk-more):not(:disabled):is(:active, .is-active) {
+	color: var(--text-accent);
+}
+
+.diff-view-container button:is(.clickable-icon, .drift-more, .drift-bulk-more, .drift-view-link):focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: -2px;
+}
+
+.diff-view-container button:is(.clickable-icon, .drift-more, .drift-bulk-more):disabled {
+	opacity: 0.35;
+}
+
+.menu .menu-item:has(.drift-menu-title) {
+	border: 0 !important;
+	box-shadow: none !important;
+	border-radius: var(--radius-s);
+	background: transparent !important;
+	font-weight: var(--font-normal);
+}
+
+.menu .menu-item:has(.drift-menu-title):is(.selected, :hover):not(.is-disabled) {
+	outline: none;
+	background: var(--background-modifier-hover) !important;
+}
+
+.menu .menu-item-title:has(.drift-menu-title) {
 	display: flex;
-	flex-wrap: wrap;
+	flex: 1;
+	justify-content: space-between;
+	gap: 24px;
+}
+
+.menu-item .drift-menu-title, .menu-item .drift-menu-note {
+	font-weight: var(--font-normal);
+}
+
+.drift-menu-note {
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+/* The choice that is on. */
+.menu .menu-item:has(.drift-menu-title.is-on):not(:hover, .selected) {
+	background: color-mix(in srgb, var(--interactive-accent) 15%, transparent) !important;
+}
+
+/* The icon, the name and the number of an item without files are equally weak. */
+.menu .menu-item.is-disabled:has(.drift-menu-title) {
+	opacity: 0.4;
+}
+
+.menu .menu-item.is-disabled:has(.drift-menu-title) :is(.menu-item-icon, .menu-item-title, .drift-menu-note) {
+	color: var(--text-normal);
+	opacity: 1;
+}
+
+.menu:has(.drift-menu-title) .menu-separator {
+	margin-block: 8px;
+	border-color: var(--background-modifier-border-focus);
+}
+
+/* An icon and a name. A narrow tab shows only the icon. */
+.diff-view-container .drift-named {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+
+.drift-named-icon svg, .drift-caret svg {
+	display: block;
+	width: 14px;
+	height: 14px;
+}
+
+.drift-review-remaining .drift-named-icon {
+	display: none;
+}
+
+/* The second row: select, files, changes, Display, actions. All but the actions have the same width in One by one and All together. */
+.diff-view-toolbar {
+	display: grid;
+	grid-template-columns: repeat(4, max-content) minmax(0, 1fr);
 	align-items: center;
 	flex-shrink: 0;
-	gap: 6px;
+	row-gap: 6px;
 	padding: 6px 12px;
 	border-bottom: 1px solid var(--background-modifier-border);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
 }
 
-.diff-view-toolbar-navigation,
-.diff-view-toolbar-actions {
+.diff-view-toolbar.is-list {
+	grid-template-columns: max-content minmax(0, 1fr) auto;
+}
+
+.diff-view-toggle-selection { grid-column: 1; margin-inline-end: 2px; }
+.drift-tools-files { grid-column: 2; }
+.drift-tools-changes { grid-column: 3; }
+.drift-tools-display { grid-column: 4; }
+.drift-tools-actions { grid-column: -2; }
+
+.is-list .drift-tools-changes, .is-list .drift-tools-position {
+	display: none;
+}
+
+.drift-tools, .drift-tools-position, .drift-bar-tools {
 	display: flex;
+	align-items: center;
+	gap: 2px;
+	white-space: nowrap;
+}
+
+.drift-tools-changes, .drift-tools-display {
+	margin-inline-start: 8px;
+	padding-inline-start: 8px;
+	border-inline-start: 1px solid var(--background-modifier-border);
+}
+
+.drift-tools-actions {
+	min-width: 0;
+	margin-inline-start: 8px;
+}
+
+.drift-tools-actions, .drift-bar-tools {
 	gap: 6px;
+	justify-content: flex-end;
 }
 
-.diff-view-toolbar-navigation {
-	justify-self: start;
-	flex-wrap: wrap;
+/* The places of the select button and the two fold buttons, so that all other buttons are at the same place in All together. */
+.drift-focused .drift-tools-files {
+	padding-inline: 30px 60px;
 }
 
-.diff-view-toolbar-navigation .clickable-icon[aria-pressed="true"] {
-	color: var(--text-accent);
-	background-color: var(--background-modifier-active-hover);
+.drift-summary {
+	min-width: 0;
+	padding-inline-start: 6px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--text-normal);
 }
 
-.diff-view-toolbar-actions {
-	display: contents;
+/* Less text in a narrow tab, but no button goes away. A screen reader still reads the names. */
+@container drift (max-width: 940px) {
+	.drift-display .drift-name-text { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+@container drift (max-width: 860px) {
+	:is(.drift-undo-keep, .drift-review-remaining) .drift-name-text { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
+	.drift-review-remaining .drift-named-icon { display: block; }
+	.drift-review-remaining::after { content: attr(data-count); }
+}
+
+@container drift (max-width: 760px) {
+	.drift-filter:not(.is-active) .drift-name-text, .drift-counter .drift-word { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
+	.drift-filter .drift-caret { display: none; }
+	.drift-filter.is-active .drift-name-text { max-width: 9ch; overflow: hidden; text-overflow: ellipsis; }
+	.diff-view-container .diff-review-navigation .drift-counter { min-width: 8ch; }
+}
+
+/* The last step: the select button and the actions for many files go to a line of their own.
+ * Display stays beside the changes. */
+@container drift (max-width: 640px) {
+	.diff-view-toolbar:not(.is-list) .drift-tools-files { grid-column: 1 / span 2; padding-inline-start: 0; }
+	.diff-view-toolbar:not(.is-list) .diff-view-toggle-selection { grid-row: 2; }
+	.diff-view-toolbar:not(.is-list) .diff-view-toggle-selection ~ .drift-tools-actions { grid-row: 2; grid-column: 2 / -1; margin-inline-start: 0; }
+	.diff-view-toolbar:not(.is-list) .drift-summary { margin-inline-end: auto; }
+}
+
+/* The first row stays on one line. The accent colour still shows that there is a filter. */
+@container drift (max-width: 580px) {
+	.drift-filter.is-active .drift-name-text { position: absolute; width: 1px; }
+	.diff-view-container .drift-modes button.drift-view-link { padding-inline: 6px; }
 }
 
 .diff-view-scroll {
@@ -185,11 +369,6 @@
 	background: var(--interactive-accent-hover);
 }
 
-.diff-view-btn-reject {
-	color: var(--text-error);
-	border-color: var(--text-error);
-}
-
 /* Merge view area */
 .diff-view-review-labels {
 	display: grid;
@@ -254,21 +433,33 @@
 	height: 1px;
 }
 
-/* Diff highlight colors — vibrant base colors at moderate opacity */
-.diff-view-merge .cm-changedLine.cm-deletedLine {
-	background-color: rgba(248, 81, 73, 0.5) !important;
+/* From strong to weak: the current change, a changed word, a changed line, normal text, then line numbers and
+ * lines without changes. The line below the changed text comes from the editor. */
+:is(.diff-view-merge, .diff-rename-preview) .cm-merge-a { --drift-change: var(--color-red); }
+:is(.diff-view-merge, .diff-rename-preview) .cm-merge-b { --drift-change: var(--color-green); }
+
+:is(.diff-view-merge, .diff-rename-preview) .cm-editor .cm-changedLine {
+	background-color: color-mix(in srgb, var(--drift-change) 18%, transparent);
 }
 
-.diff-view-merge .cm-changedLine.cm-insertedLine {
-	background-color: rgba(63, 185, 80, 0.5) !important;
+.diff-view-merge .cm-editor .cm-line.drift-current-change {
+	background-color: color-mix(in srgb, var(--drift-change) 30%, transparent);
+	box-shadow: inset 3px 0 0 var(--drift-change);
 }
 
-.diff-view-merge .cm-changedText.cm-deletedText {
-	background-color: rgba(248, 81, 73, 0.5) !important;
+.drift-mark-words .diff-view-merge .cm-editor .cm-changedText {
+	background-color: color-mix(in srgb, var(--drift-change) 40%, transparent);
 }
 
-.diff-view-merge .cm-changedText.cm-insertedText {
-	background-color: rgba(63, 185, 80, 0.5) !important;
+/* The editor does not know if the theme is dark, so it always uses its light colours. */
+:is(.diff-view-merge, .diff-rename-preview) .cm-editor .cm-gutters {
+	background: var(--background-primary);
+	border-color: var(--background-modifier-border);
+	color: var(--text-faint);
+}
+
+:is(.diff-view-merge, .diff-rename-preview) .cm-editor .cm-selectionBackground {
+	background: var(--text-selection) !important;
 }
 
 /* Optional contrast for inline changes in the two-pane diff. */
@@ -284,7 +475,7 @@
 
 /* Fold/unfold widgets for unchanged lines */
 .diff-view-fold-widget {
-	background: var(--background-modifier-border) !important;
+	background: color-mix(in srgb, var(--text-muted) 6%, transparent) !important;
 	padding: 0 10px !important;
 	height: 24px;
 	display: flex;
@@ -395,32 +586,50 @@
 	margin-inline-start: 12px;
 	border-inline-start: 2px solid var(--background-modifier-border);
 }
-.diff-view-merge > .diff-view-review-labels > span {
+.diff-view-merge .diff-view-review-labels > span {
 	padding: 4px 10px;
 }
-.diff-view-merge > .diff-view-review-labels {
+.diff-view-merge .diff-view-review-labels {
 	background: var(--background-primary-alt);
 	color: var(--text-muted);
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-/* Scope the shared tooltip without requiring newer TooltipOptions APIs. */
-body:has(.diff-view-filepath:hover) .tooltip {
-	max-width: min(80vw, 800px);
-	white-space: normal;
-	overflow-wrap: anywhere;
-	text-align: start;
-}
-
 .diff-view-renamed {
 	color: var(--text-muted);
 	overflow-wrap: anywhere;
 }
 
+/* A question or a note about the full file. It has the colour of the status. */
 .diff-view-rename-suggestions {
-	padding: 8px 12px;
-	color: var(--text-muted);
+	--drift-tone: var(--text-muted);
+	position: relative;
+	margin: 6px 12px;
+	padding: 8px 12px 8px 36px;
+	border-radius: var(--radius-s);
+	background: color-mix(in srgb, var(--drift-tone) 16%, var(--drift-paper));
+	color: var(--drift-ink);
+	font-size: var(--font-ui-small);
 	overflow-wrap: anywhere;
-	border-inline-start: 2px solid var(--interactive-accent);
+}
+
+/* In One by one it is in the header, which has the padding and does not scroll. */
+.diff-view-section-header .diff-view-rename-suggestions {
+	flex: 0 0 100%;
+	max-height: 30vh;
+	overflow-y: auto;
+	margin: 6px 0 2px;
+}
+
+.drift-note-icon {
+	position: absolute;
+	inset-inline-start: 12px;
+	top: 10px;
+}
+
+.drift-note-icon svg {
+	display: block;
+	width: 16px;
+	height: 16px;
 }
 
 .diff-view-rename-suggestions button {
@@ -457,15 +666,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	white-space: pre-wrap;
 }
 
-.diff-view-unchanged-badge {
-	flex-shrink: 0;
-	padding: 2px 6px;
-	border: 1px solid var(--text-success);
-	border-radius: 4px;
-	color: var(--text-success);
-	font-weight: var(--font-bold);
-}
-
 .diff-view-unchanged-note {
 	margin: 8px 12px;
 	padding: 10px 12px;
@@ -473,17 +673,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	background: var(--background-secondary);
 }
 
-.drift-review-summary {
-	flex-basis: 100%;
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	grid-column: 1 / -1;
-	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
-}
-
-.diff-view-toolbar-actions,
 .diff-view-actions {
 	flex-wrap: wrap;
 }
@@ -604,26 +793,20 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	overflow-wrap: anywhere;
 }
 
-.diff-review-navigation {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	flex-wrap: wrap;
-	gap: 4px;
-	padding: 4px;
-	border-bottom: 1px solid var(--background-modifier-border);
-	color: var(--text-muted);
-	font-size: var(--font-ui-small);
-	font-variant-numeric: tabular-nums;
-}
-
 .diff-review-navigation .drift-counter {
 	min-width: 9ch;
+	font-variant-numeric: tabular-nums;
 	text-align: center;
 }
 
-.diff-review-navigation button:disabled {
-	opacity: 0.35;
+.diff-review-navigation {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.drift-tools-changes .drift-counter {
+	min-width: 12ch;
 }
 
 .diff-rename-options {
@@ -633,57 +816,63 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	margin-bottom: 12px;
 }
 
+/* The first row is the same in all views: views, Find, tools. */
 .drift-review-bar {
-	display: flex;
+	display: grid;
+	grid-template-columns: 1fr minmax(90px, 360px) 1fr;
 	align-items: center;
-	gap: 4px;
-	padding: 4px 12px;
+	gap: 12px;
+	padding: 6px 12px;
 	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.drift-review-bar .search-input-container {
+	width: 100%;
+	margin: 0;
 }
 
 .drift-modes {
 	display: flex;
-	gap: 5px;
+	gap: 4px;
 }
 
-.drift-review-bar .drift-undo-keep {
-	margin-inline: 8px auto;
+/* A line below the current view. A theme can draw frames on buttons, and two frames look like two actions. */
+.diff-view-container .drift-modes button.drift-view-link {
+	position: relative;
+	padding-inline: 10px;
+	border: 0 !important;
+	box-shadow: none !important;
+	background: transparent !important;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
 }
 
-.drift-modes button[aria-pressed="false"]::before {
-	visibility: hidden;
+.diff-view-container button:is(.clickable-icon, .drift-more, .drift-bulk-more, .drift-view-link):not(:focus-visible) {
+	outline: 0 !important;
 }
 
-.drift-modes button::before {
-	content: "✓";
-	margin-inline-end: 4px;
-	font-weight: 800;
-}
-
-.drift-modes button[aria-pressed="true"] {
-	border: 1px solid currentColor;
-	box-shadow: inset 0 -3px currentColor;
-	font-weight: 750;
+.diff-view-container .drift-modes button.drift-view-link:hover {
 	color: var(--text-normal);
 }
 
-.diff-view-container .diff-review-navigation {
-	justify-content: flex-start;
-	padding-inline: 12px;
+.diff-view-container .drift-modes button.drift-view-link[aria-pressed="true"] {
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
 }
 
-.diff-review-navigation .drift-first-change {
-	margin-inline-start: auto;
+.drift-modes button.drift-view-link[aria-pressed="true"]::after {
+	content: "";
+	position: absolute;
+	inset-inline: 6px;
+	bottom: 0;
+	height: 3px;
+	border-radius: 2px;
+	background: var(--interactive-accent);
 }
 
-.diff-view-toolbar .drift-review-summary {
-	flex: 1 1 auto;
-	justify-content: flex-end;
-}
-
-.drift-review-bar .clickable-icon[aria-pressed="true"] {
-	outline: 1px solid currentColor;
-	background-color: var(--background-modifier-active-hover);
+.diff-view-container button.drift-filter.is-active {
+	border: 1px solid var(--interactive-accent);
+	color: var(--text-accent);
 }
 
 .drift-focused .diff-view-section-left {
@@ -700,7 +889,7 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	border-inline-start: none;
 }
 
-.drift-overview-tools, .drift-bulk, .drift-folder, .drift-overview-row {
+.drift-folder, .drift-overview-row {
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -709,26 +898,29 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.drift-overview-tools, .drift-bulk {
-	flex-wrap: wrap;
-}
+/* With enough room, the status, the numbers and the buttons are in columns. A missing button leaves its place empty. */
+@container drift (min-width: 720px) {
+	.drift-overview-list {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) repeat(5, auto);
+		align-content: start;
+		column-gap: 8px;
+	}
 
-/* With the view buttons, all of this must stay on one line in a tab of usual width. */
-.drift-overview-tools input {
-	flex: 1;
-	min-width: 110px;
-}
+	.drift-overview-list > .diff-view-empty, .drift-folder-group, .drift-folder, .drift-overview-row {
+		grid-column: 1 / -1;
+	}
 
-.drift-overview-tools select {
-	flex: 1 1 120px;
-	min-width: 0;
-	max-width: max-content;
-	text-overflow: ellipsis;
-}
+	.drift-folder-group, .drift-overview-row {
+		display: grid;
+		grid-template-columns: subgrid;
+	}
 
-.drift-bulk span {
-	flex: 1;
-	color: var(--text-muted);
+	.drift-overview-row > .drift-kind { grid-column: 3; justify-self: start; }
+	.drift-overview-row > .drift-stats { grid-column: 4; }
+	.drift-overview-row > .drift-row-compare { grid-column: 5; }
+	.drift-overview-row > .drift-row-keep { grid-column: 6; }
+	.drift-overview-row > .drift-more { grid-column: 7; }
 }
 
 .drift-overview-list {
@@ -739,9 +931,14 @@ body:has(.diff-view-filepath:hover) .tooltip {
 }
 
 .drift-folder-group {
-	margin: 10px 8px;
-	border: 1px solid var(--text-muted);
-	border-radius: var(--radius-m);
+	--drift-frame: color-mix(in srgb, var(--text-muted) 65%, var(--background-primary));
+	margin: 8px 8px 0;
+	border: 1px solid var(--drift-frame);
+	border-radius: 7px;
+}
+
+.drift-folder-group:last-child {
+	margin-bottom: 8px;
 }
 
 .drift-folder-group .drift-folder {
@@ -753,7 +950,7 @@ body:has(.diff-view-filepath:hover) .tooltip {
 }
 
 .drift-folder:not(:last-child) {
-	border-bottom: 2px solid var(--text-muted);
+	border-bottom: 1px solid var(--drift-frame);
 	border-end-start-radius: 0;
 	border-end-end-radius: 0;
 }
@@ -842,6 +1039,34 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	gap: 6px;
 }
 
+/* Yellow: you must decide. Red: the file is not there. Blue: the file changed. The words say the same. */
+.drift-kind {
+	--drift-tone: var(--text-muted);
+	padding: 1px 7px;
+	border: 1px solid color-mix(in srgb, var(--drift-tone) 60%, var(--drift-paper));
+	border-radius: var(--radius-s);
+	background: color-mix(in srgb, var(--drift-tone) 28%, var(--drift-paper));
+	color: var(--drift-ink);
+	white-space: nowrap;
+}
+
+.diff-view-container .is-question { --drift-tone: var(--color-yellow); }
+.diff-view-container .is-deleted { --drift-tone: var(--color-red); }
+.diff-view-container .is-changed { --drift-tone: var(--color-blue); }
+
+.drift-status {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 6px;
+	padding-top: 4px;
+	margin-inline: 8px;
+}
+
+.drift-kind-icon, .drift-note-icon {
+	color: color-mix(in srgb, var(--drift-tone) 70%, var(--text-normal));
+}
+
 .drift-kind-icon svg {
 	display: block;
 	width: 14px;
@@ -873,9 +1098,14 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	}
 }
 
-.drift-focused .diff-view-section-header .diff-view-review-labels {
+/* One by one: the titles of the columns are the last part of the header, directly above the text. */
+.drift-focused .diff-view-section-header > div:has(> .diff-view-review-labels) {
 	flex: 0 0 100%;
+}
+
+.drift-focused .diff-view-section-header .diff-view-review-labels {
 	grid-template-columns: repeat(2, minmax(0, 1fr));
+	background: transparent;
 	color: var(--text-muted);
 	margin-top: 4px;
 	border-top: 1px solid var(--background-modifier-border);
@@ -947,10 +1177,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	z-index: 1;
 }
 
-.drift-review-summary .diff-view-bulk-counts {
-	flex: 1;
-}
-
 .drift-context-control {
 	position: relative;
 	display: inline-flex;
@@ -978,10 +1204,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	max-width: 13em;
 	font-size: var(--font-ui-small);
 	height: 26px;
-}
-
-.drift-review-bar {
-	flex-wrap: wrap;
 }
 
 /* Over the page, so that it takes no space from the list and moves nothing. */
@@ -1058,11 +1280,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	font-size: var(--font-ui-smaller);
 }
 
-.diff-view-actions .drift-more {
-	padding-inline: 6px;
-	border: 1px solid var(--text-muted);
-}
-
 /* The decision stays on the right in either comparison mode. */
 .diff-view-section-header .diff-view-actions > .diff-view-btn-open,
 .diff-view-section-header.drift-has-move.is-expanded .diff-view-btn-accept,
@@ -1102,15 +1319,6 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	margin-block: 4px;
 }
 
-.drift-move-badge {
-	border: 1px solid currentColor;
-	border-radius: 4px;
-	padding: 1px 5px;
-	color: var(--text-normal);
-	font-size: var(--font-ui-smaller);
-	font-weight: 600;
-}
-
 .drift-move-line {
 	margin-top: 6px;
 	display: flex;
@@ -1140,13 +1348,12 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	border: 1px solid currentColor;
 }
 
-.drift-modes button[aria-busy="true"],
-.diff-view-toolbar-navigation button[aria-busy="true"] {
+.diff-view-container button[aria-busy="true"] {
 	position: relative;
 	cursor: progress;
 }
 
-.diff-view-toolbar-navigation button[aria-busy="true"] > svg {
+.diff-view-toolbar button[aria-busy="true"] svg {
 	visibility: hidden;
 }
 

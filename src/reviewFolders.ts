@@ -1,5 +1,10 @@
 import {App, FuzzySuggestModal} from "obsidian";
 
+/** The order of the list: by folder, then by name. */
+export function byFolder<T>(files: Iterable<[string, T]>): [string, T][] {
+	return [...files].sort(([a], [b]) => parentFolder(a).localeCompare(parentFolder(b)) || a.localeCompare(b));
+}
+
 export function parentFolder(path: string): string {
 	return path.slice(0, Math.max(0, path.lastIndexOf("/")));
 }

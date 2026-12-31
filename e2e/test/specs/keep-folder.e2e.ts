@@ -33,7 +33,7 @@ const pending = () => browser.execute(() => {
   return app.plugins.plugins.drift.pendingDiffs.size;
 });
 
-const folderButton = (name: string) => $(`.drift-folder-group[aria-label="${name}"]`).$(".drift-folder-keep");
+const folderButton = (name: string) => $(`.drift-folder-group[data-path="${name}"]`).$(".drift-folder-keep");
 
 describe("Keep a folder with possible renames", () => {
   it("shows every rename and the calculation, keeps both files and undoes all of them", async () => {
@@ -88,7 +88,7 @@ describe("Keep a folder with possible renames", () => {
     });
     await ObsidianApp.focusDiffTab();
     expect(await folderButton("Work").getText()).toBe("Keep folder (1)");
-    await $('.drift-folder-group[aria-label="Work"] .drift-folder .drift-more').click();
+    await $('.drift-folder-group[data-path="Work"] .drift-folder .drift-more').click();
     await $(".menu-item-title*=Keep folder and subfolders").click();
     const text = await ObsidianApp.keepDialog();
     expect(text).toContain("3 deleted files Work · 1 file Work/Sub · 2 files");

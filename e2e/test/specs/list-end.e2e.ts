@@ -48,7 +48,7 @@ describe("The end of a long list", () => {
     await reaches(59, 60);
     for (const change of [1, 2]) {
       await nav("Next change").click();
-      await browser.waitUntil(async () => (await $(".diff-review-navigation").getText()).includes(`Change ${change} of 2`));
+      await browser.waitUntil(async () => (await ObsidianApp.counters()).includes(`Change ${change} of 2`));
     }
     await nav("Previous file").click();
     expect((await reaches(58, 60)).visible).toBeGreaterThan(3);
@@ -56,7 +56,12 @@ describe("The end of a long list", () => {
     await nav("Next file").click();
     await reaches(60, 60);
     // Scrolling away moves the highlight to the first file on the screen.
-    await browser.execute(() => { document.querySelector(".diff-view-scroll")!.scrollTop = 0; });
+    // The wheel event stops Drift from holding the file in its place after a click, the same as a real scroll.
+    await browser.execute(() => {
+      const area = document.querySelector(".diff-view-scroll")!;
+      area.dispatchEvent(new WheelEvent("wheel", {bubbles: true}));
+      area.scrollTop = 0;
+    });
     await reaches(1, 60);
   });
 

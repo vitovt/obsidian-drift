@@ -43,7 +43,7 @@ describe("Undo keep", () => {
     });
     for (const view of ["All together", "One by one", "List"]) {
       await $(`button=${view}`).click();
-      await browser.waitUntil(async () => (await $(`.drift-modes [aria-label="${view}"]`).getAttribute("aria-pressed")) === "true");
+      await browser.waitUntil(async () => (await $(".drift-modes").$(`button=${view}`).getAttribute("aria-pressed")) === "true");
       await browser.saveScreenshot(`/tmp/drift-undo-${view.replaceAll(" ", "-")}.png`);
       // The new button must not make a second line.
       expect(await browser.execute(() => {
@@ -68,7 +68,7 @@ describe("Undo keep", () => {
     })).toBe(true);
     await browser.saveScreenshot("/tmp/drift-undo-popup.png");
     for (const [path, left] of [["c.md", 2], ["b.md", 3], ["a.md", 4]] as const) {
-      expect(await button.getAttribute("title")).toBe(`Put back ${path}`);
+      expect(await button.getAttribute("title")).toContain(`Put back ${path}`);
       await button.click();
       await popupText(`Back in the list: ${path}`);
       expect((await listed()).length).toBe(left);

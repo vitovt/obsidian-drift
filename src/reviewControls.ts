@@ -6,7 +6,8 @@ export const editableVersion = "New version (you can edit)";
 
 /** Labels and draft actions, kept outside the scrolling editor content. */
 export class ReviewControls extends Component {
-	readonly labels: HTMLElement;
+	/** A message about the file, then the titles of the two columns. */
+	readonly head: HTMLElement;
 	private resultLabel: HTMLElement;
 	private undoButton: HTMLButtonElement;
 	private redoButton: HTMLButtonElement;
@@ -16,9 +17,11 @@ export class ReviewControls extends Component {
 
 	constructor(container: HTMLElement, private getEditor: () => EditorView | undefined) {
 		super();
-		const labels = container.createDiv({cls: "diff-view-review-labels"});
-		this.labels = labels;
-		this.register(() => labels.remove());
+		this.head = container.createDiv();
+		this.register(() => this.head.remove());
+		this.statusRow = this.head.createDiv({cls: "diff-view-review-status"});
+		this.status = this.statusRow.createSpan({attr: {"aria-live": "polite"}});
+		const labels = this.head.createDiv({cls: "diff-view-review-labels"});
 		const original = labels.createDiv({cls: "diff-view-original-label"});
 		original.createSpan({text: "Old version"});
 		this.missingLabel = original.createSpan({cls: "diff-view-file-missing"});
@@ -40,8 +43,6 @@ export class ReviewControls extends Component {
 				editor.focus();
 			});
 		}
-		this.statusRow = container.createDiv({cls: "diff-view-review-status"});
-		this.status = this.statusRow.createSpan({attr: {"aria-live": "polite"}});
 	}
 
 	update(conflicted: boolean, missing = false, deleted = false): void {

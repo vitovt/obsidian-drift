@@ -1,5 +1,6 @@
 import {Notice, setIcon, setTooltip} from "obsidian";
 import {patienceDiff} from "./patienceDiff";
+import {addTooltip} from "./tooltip";
 
 /** Emphasize only the segments that changed. Keep separators out of the emphasis. */
 export function renderFilename(container: HTMLElement, path: string, other?: string): void {
@@ -7,7 +8,7 @@ export function renderFilename(container: HTMLElement, path: string, other?: str
 	const common = new Set(other === undefined ? [] :
 		patienceDiff(parts, other.split("/")).lines.filter(line => line.aIndex >= 0 && line.bIndex >= 0).map(line => line.aIndex));
 	const text = container.createSpan({cls: "diff-rename-filename"});
-	text.title = path;
+	addTooltip(text, path);
 	for (const [index, part] of parts.entries()) {
 		if (index) text.appendText("/");
 		if (other === undefined ? index === parts.length - 1 : !common.has(index)) text.createEl("strong", {text: part});

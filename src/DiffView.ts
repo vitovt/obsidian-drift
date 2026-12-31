@@ -1,4 +1,6 @@
-import {contextSelect, updateContextSelect, type ReviewContext} from "./reviewContext";
+import type {ReviewContext} from "./reviewContext";
+import {currentChangeField} from "./currentChange";
+import {addTooltip, labelledBy} from "./tooltip";
 import {type KeepPosition, type RecordKeep, type UndoOffer} from "./undoKeep";
 import {Scope, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
 import {Change, MergeView} from "@codemirror/merge";
@@ -7,23 +9,24 @@ import {defaultKeymap, history, historyField, historyKeymap} from "@codemirror/c
 import {Compartment, EditorState} from "@codemirror/state";
 import type {ExternalDiffSettings} from "./settings";
 import {hasQuestions, keptPaths, planKeep, prepareKeep, type KeepHost} from "./keepAsIs";
-import {KeepModal, keepFolderLabel, keepManyLabel, keepScopes, keepTree, type KeepScope} from "./keepModal";
+import {KeepModal, keepFolderLabel, keepScopes, keepTree, type KeepScope} from "./keepModal";
 import {keepHint, restoreHint, readyToKeep, reviewLabels, summarizeReviews, reviewDecision, count} from "./reviewActions";
 import {ConfirmActionModal} from "./ConfirmActionModal";
 import {batchRenameSource, type BatchRenameAction} from "./renameBatch";
 import {InlineMove} from "./inlineMove";
 import type {MovePreview} from "./renameAssociationOperations";
-import {answer, renderRenameSuggestions, savedEdits} from "./renameSuggestions";
+import {answer, noteIcon, renderRenameSuggestions, savedEdits} from "./renameSuggestions";
 import {renamePaths, renderFilename} from "./renamePaths";
-import {DiffToolbar, type DiffDisplaySetting} from "./diffToolbar";
+import {DiffToolbar, ToolRow} from "./diffToolbar";
+import {bulkFiles, ReviewFilter, toggleSelection} from "./reviewFilter";
 import {selectExportEntries} from "./export/reviewEntries";
 import {ExportModal} from "./export/ExportModal";
-import {folderAndSubfolders, folderFiles, parentFolder, ReviewFolderPicker} from "./reviewFolders";
+import {byFolder, folderAndSubfolders, folderFiles, parentFolder, ReviewFolderPicker} from "./reviewFolders";
 import {reviewKey} from "./reviewKeys";
 import {ReviewNavigation} from "./reviewNavigation";
 import {Overview} from "./overview";
-import {initialMode, reviewBar, reviewDisplay, whileLoading, type ViewMode} from "./viewModes";
-import {alignSection, rememberPosition} from "./reviewScroll";
+import {initialMode, namedButton, ReviewBar, showDisplayMenu, whileLoading, type ViewMode} from "./viewModes";
+import {rememberPosition} from "./reviewScroll";
 import {DiffScrollbar} from "./diffScrollbar";
 import {editableVersion, ReviewControls} from "./reviewControls";
 import {hasDraft, unresolvedRename, renameOnly, noContentChanges, type ReviewSnapshot} from "./reviewDraft";
@@ -31,7 +34,7 @@ import {createHorizontalScrollSync, synchronizedScroll} from "./syncScroll";
 import {patienceDiff} from "./patienceDiff";
 import {compactReview, moreButton} from "./compactReview";
 import {showBulkMenu, showFileMenu, showFolderMenu} from "./reviewMenus";
-import {listAction} from "./reviewStatus";
+import {listAction, renderStatus, reviewStatuses, statusTone} from "./reviewStatus";
 import {wordDiff} from "./wordDiff";
 import {foldUnchangedExtension, applyContext, toggleFold} from "./foldUnchanged";
 
@@ -126,7 +129,8 @@ interface FileSection {
 	inline?: InlineMove;
 	layoutKey?: string;
 	unchanged?: boolean;
-	unchangedBadge?: HTMLElement;
+	/** The status of an open comparison. */
+	status?: HTMLElement;
 	unchangedNote?: HTMLElement;
 }
 
@@ -141,13 +145,18 @@ export class DiffView extends ItemView {
 	private reviewPosition?: {section: FileSection; offset: number; target?: string};
 	private continuousPosition?: (area: HTMLElement) => void;
 	private sections = new Map<string, FileSection>();
+	private filter = new ReviewFilter();
+	/** The files that the filter shows in this view. */
+	private shown = new Map<string, FileSection>();
+	private filterTimer?: number;
+	private bar?: ReviewBar;
 	private lineWrapping = new Compartment();
 	private wordLevelHighlighting: boolean;
 	private reviewNavigation?: ReviewNavigation;
-	private contextControl?: HTMLSelectElement;
 	private context: ReviewContext;
 	private toolbar: DiffToolbar | null = null;
-	private undoButton?: HTMLButtonElement;
+	/** In the first row, and in the empty tab. */
+	private undoButtons: HTMLButtonElement[] = [];
 	private applying = new Set<string>();
 	private selectionAnchor?: FileSection;
 	private omissionStatus?: HTMLElement;
@@ -176,10 +185,6 @@ export class DiffView extends ItemView {
 		const contextChanged = this.context !== this.settings.reviewContextLines;
 		this.context = this.settings.reviewContextLines;
 		const restore = contextChanged ? this.reviewNavigation?.rememberChange() : undefined;
-		if (contextChanged && this.contextControl) updateContextSelect(this.contextControl, this.settings);
-		this.contentEl?.querySelectorAll<HTMLElement>("[data-drift-setting]").forEach(button => {
-			button.setAttribute("aria-pressed", String(this.settings[button.dataset.driftSetting as DiffDisplaySetting]));
-		});
 		this.updateContrast();
 		const algorithmChanged = this.wordLevelHighlighting !== this.settings.wordLevelHighlighting;
 		this.wordLevelHighlighting = this.settings.wordLevelHighlighting;
@@ -202,11 +207,6 @@ export class DiffView extends ItemView {
 		this.reviewNavigation?.refresh();
 	}
 
-	private toggleDisplaySetting(key: DiffDisplaySetting): void {
-		this.settings[key] = !this.settings[key];
-		this.saveDisplay();
-	}
-
 	private saveDisplay(): void {
 		this.updateSettings();
 		void this.saveDisplaySettings().catch(error => {
@@ -219,6 +219,7 @@ export class DiffView extends ItemView {
 	}
 
 	private updateContrast(): void {
+		this.containerEl.classList.toggle("drift-mark-words", this.settings.wordLevelHighlighting);
 		this.containerEl.classList.toggle("diff-view-contrast",
 			this.settings.wordLevelHighlighting && this.settings.contrastChangedText);
 	}
@@ -318,7 +319,12 @@ export class DiffView extends ItemView {
 		if (compact) section.compact?.();
 		const labels = reviewLabels(diff);
 		const action = compact ? listAction(diff) : {text: labels.keep, hint: keepHint(diff)};
-		section.unchangedBadge?.toggle(!compact && noContentChanges(diff));
+		if (section.suggestions) section.suggestions.className = `diff-view-rename-suggestions ${statusTone(reviewStatuses(diff)[0]!)}`;
+		section.status?.toggle(!compact);
+		if (section.status && !compact) {
+			section.status.empty();
+			renderStatus(section.status, diff);
+		}
 		if (section.acceptButton) {
 			section.acceptButton.toggle(!!action.text);
 			section.acceptButton.setText(action.text ?? "");
@@ -429,12 +435,12 @@ export class DiffView extends ItemView {
 
 	/** This view has no folder rows, so the folder actions are in the menu of each file. */
 	private folderActions(path: string): {label: string; run: () => void}[] {
-		const all = [...this.sections.keys()], folder = parentFolder(path);
+		const all = [...this.shown.keys()], folder = parentFolder(path), filtered = this.shown.size < this.sections.size;
 		const own = folderFiles(all, path), tree = folderAndSubfolders(all, folder);
-		const label = keepFolderLabel(planKeep(this.reviews(), own));
+		const label = keepFolderLabel(planKeep(this.reviews(), own), filtered);
 		return [
-			...label ? [{label, run: () => this.keepFiles(own, keepScopes.folder(folder))}] : [],
-			...tree.length > own.length ? [{label: keepTree, run: () => this.keepFiles(tree, keepScopes.tree(folder))}] : [],
+			...label ? [{label, run: () => this.keepFiles(own, filtered ? keepScopes.shownFolder(folder) : keepScopes.folder(folder))}] : [],
+			...!filtered && tree.length > own.length ? [{label: keepTree, run: () => this.keepFiles(tree, keepScopes.tree(folder))}] : [],
 		];
 	}
 
@@ -442,7 +448,8 @@ export class DiffView extends ItemView {
 		return new Map([...this.sections].map(([path, {diff}]) => [path, diff]));
 	}
 
-	private openBulkMenu(button: HTMLElement, entries: [string, FileSection][]): void {
+	private openBulkMenu(button: HTMLElement, paths: string[], selectFolder?: () => void): void {
+		const chosen = new Set(paths), entries = [...this.sections].filter(([path]) => chosen.has(path));
 		const counts = summarizeReviews(entries.map(([, section]) => section.diff));
 		showBulkMenu(button, {
 			restorable: counts.restore,
@@ -451,7 +458,7 @@ export class DiffView extends ItemView {
 			answerRenames: (paths, action) => this.batchRename?.(paths, action),
 			canExport: [...this.sections.values()].some(({diff}) => !unresolvedRename(diff) &&
 				(diff.oldContent !== diff.draftContent || !!diff.deleted || !!diff.originalPath || !!diff.created)),
-			restore: () => this.confirmRestoreAll(entries),
+			restore: () => this.confirmRestoreAll(entries), selectFolder,
 			exportDiff: () => {
 				const {entries: files, omitted} = selectExportEntries([...this.sections].map(([path, section]) => [path, section.diff] as const));
 				new ExportModal(this.app, files, this.settings.exportFilenameTemplate, this.settings.exportContextLines, this.settings.exportUnicodePaths, omitted).open();
@@ -461,17 +468,19 @@ export class DiffView extends ItemView {
 
 	/** The button is always there, so that it never moves another button. */
 	private addUndo(parent: HTMLElement): void {
-		this.undoButton = parent.createEl("button", {cls: "diff-view-btn drift-undo-keep", text: "Undo keep"});
-		this.undoButton.addEventListener("click", () => this.undoOffer?.()?.run());
+		const button = namedButton(parent, "history", "Undo keep", "drift-undo-keep");
+		button.addEventListener("click", () => this.undoOffer?.()?.run());
+		this.undoButtons.push(button);
 		this.showUndo();
 	}
 
 	/** The button says which keep it will undo. */
 	showUndo(): void {
-		if (!this.undoButton) return;
 		const offer = this.undoOffer?.();
-		this.undoButton.disabled = !offer;
-		this.undoButton.title = offer ? `Put back ${offer.what}` : "There is no keep to undo.";
+		for (const button of this.undoButtons) {
+			button.disabled = !offer;
+			addTooltip(button, "Undo keep", offer ? `Put back ${offer.what}` : "There is no keep to undo.");
+		}
 	}
 
 	private render(restore?: (area: HTMLElement) => void): void {
@@ -480,7 +489,6 @@ export class DiffView extends ItemView {
 		if (this.toolbar) this.removeChild(this.toolbar);
 		this.omissionStatus = undefined;
 		this.toolbar = null;
-		this.contextControl = undefined;
 		this.reviewNavigation = undefined;
 		this.updateContrast();
 		const focused = this.containerEl.ownerDocument.activeElement as HTMLElement | null;
@@ -504,11 +512,20 @@ export class DiffView extends ItemView {
 			this.queue = undefined;
 			container.removeClass("drift-focused");
 		}
-		const bar = reviewBar(container, this.mode, this.reviewParent, mode => this.switchMode(mode));
-		this.addUndo(bar);
+		this.shown = this.findShown();
+		this.bar ??= new ReviewBar(this.filter, {
+			choose: mode => this.switchMode(mode),
+			filter: () => this.filterSoon(),
+			rows: () => this.sections,
+			undo: parent => this.addUndo(parent),
+		});
+		container.append(this.bar.el);
+		this.bar.update(this.mode, this.reviewParent);
+		this.showUndo();
+		if (focused && this.bar.el.contains(focused)) focused.focus({preventScroll: true});
 		if (this.mode === "Overview") {
 			for (const section of this.sections.values()) this.releaseSection(section);
-			this.overview.render(container, bar, this.sections, {
+			this.toolbar = this.overview.render(container, this, this.sections, this.shown, {
 				open: (path, queue) => { this.queue = queue; this.focusFile(path); },
 				keep: (paths, scope) => this.keepFiles(paths, scope),
 				folderMenu: (button, label, run) => showFolderMenu(button, label, run),
@@ -517,27 +534,29 @@ export class DiffView extends ItemView {
 					if (section) this.openFileMenu(button, path, section);
 				},
 				bulkMenu: (button, paths) => {
-					const chosen = new Set(paths);
-					this.openBulkMenu(button, [...this.sections].filter(([path]) => chosen.has(path)));
+					this.openBulkMenu(button, paths);
 				},
 				accept: path => { void this.handleAccept(path, false, false); },
 			});
-			if (focused?.matches(".drift-overview-tools input")) {
-				const search = container.querySelector<HTMLInputElement>(".drift-overview-tools input");
-				search?.focus({preventScroll: true});
-				search?.setSelectionRange((focused as HTMLInputElement).selectionStart, (focused as HTMLInputElement).selectionEnd);
-			}
 			return;
 		}
 		const focusedMode = this.mode === "Review";
-		const paths = this.queue?.filter(path => this.sections.has(path)) ?? [...this.sections.keys()];
-		this.contextControl = contextSelect(bar, this.app, this.settings, () => this.saveDisplay());
-		reviewDisplay(bar, this.settings, key => this.toggleDisplaySetting(key));
+		const paths = this.queue?.filter(path => this.sections.has(path)) ?? [...this.shown.keys()];
+		let row: ToolRow;
 		if (focusedMode) {
 			if (!this.activePath || !paths.includes(this.activePath)) this.activePath = paths[0];
-		} else this.renderToolbar(container);
-		if (!focusedMode) for (const section of this.sections.values()) {
-			if (!section.placed && this.sections.size > LARGE_REVIEW) section.expanded = false;
+			row = new ToolRow(container, undefined, button => this.openDisplay(button));
+		} else {
+			row = this.renderToolbar(container).row;
+		}
+		if (!paths.length) {
+			for (const [path, section] of this.sections) { this.releaseSection(section); section.layoutKey = this.layoutKey(path, section.diff); }
+			container.createDiv({cls: "diff-view-empty", text: "No files to show."});
+			this.updateBulkCounts();
+			return;
+		}
+		if (!focusedMode) for (const section of this.shown.values()) {
+			if (!section.placed && this.shown.size > LARGE_REVIEW) section.expanded = false;
 			section.placed = true;
 		}
 		const frame = container.createDiv({cls: "drift-scroll-frame"});
@@ -545,21 +564,21 @@ export class DiffView extends ItemView {
 		scrollArea.hide(); // One layout after all editors exist instead of one for each.
 
 		for (const [path, section] of this.sections) {
-			if (focusedMode && path !== this.activePath) {
+			if (focusedMode ? path !== this.activePath : !this.shown.has(path)) {
 				this.releaseSection(section);
 				section.layoutKey = this.layoutKey(path, section.diff);
 				continue;
 			}
-			const block = scrollArea.createDiv({cls: "diff-view-section"});
+			const block = scrollArea.createDiv({cls: "diff-view-section", attr: {"data-path": path}});
 
 			// Collapsible header
 			const header = block.createDiv({cls: "diff-view-section-header"});
 			section.header = header;
-			const checkbox = header.createEl("input", {type: "checkbox", cls: "diff-view-select", attr: {"aria-label": `Select ${path}`}});
+			const checkbox = header.createEl("input", {type: "checkbox", cls: "diff-view-select"});
 			checkbox.checked = !!section.selected;
 			section.checkbox = checkbox;
 			checkbox.addEventListener("click", event => {
-				const entries = [...this.sections.values()];
+				const entries = [...this.shown.values()];
 				const anchor = this.selectionAnchor && entries.indexOf(this.selectionAnchor);
 				if (event.shiftKey && anchor !== undefined && anchor >= 0) {
 					const index = entries.indexOf(section);
@@ -581,11 +600,10 @@ export class DiffView extends ItemView {
 			header.classList.toggle("drift-has-move", candidate);
 			if (candidate) {
 				filename.createEl("strong", {text: path.split("/").pop()});
-				filename.createSpan({cls: "drift-move-badge", text: "Renamed?"});
 			} else if (section.diff.originalPath) {
 				renamePaths(filename, section.diff.originalPath, path);
 			} else renderFilename(filename, path);
-			setTooltip(filename, section.diff.originalPath ? `${section.diff.originalPath} → ${path}` : path, {placement: "bottom"});
+			labelledBy(checkbox, filename);
 			left.addEventListener("click", () => {
 				if (focusedMode || !left.doc.getSelection()?.isCollapsed) return;
 				const pinned = block.getBoundingClientRect().top < scrollArea.getBoundingClientRect().top;
@@ -593,14 +611,14 @@ export class DiffView extends ItemView {
 				if (section.expanded || pinned) this.reviewNavigation?.align(block);
 				if (section.expanded) this.reviewNavigation?.show(path);
 			});
-			section.unchangedBadge = header.createSpan({text: "No difference", cls: "diff-view-unchanged-badge"});
+			section.status = header.createDiv({cls: "drift-status"});
 
 			const actions = header.createDiv({cls: "diff-view-actions"});
 			section.openButton = actions.createEl("button", {cls: "clickable-icon diff-view-btn-open", attr: {"aria-label": "Open file in new tab"}});
 			setIcon(section.openButton, "external-link");
 			section.openButton.addEventListener("click", () => { void this.openReviewedFile(path, section); });
 			const rejectBtn = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-reject"});
-			const acceptBtn = actions.createEl("button", {cls: "diff-view-btn diff-view-btn-accept"});
+			const acceptBtn = actions.createEl("button", {cls: `diff-view-btn diff-view-btn-accept${focusedMode ? " mod-cta" : ""}`});
 
 			section.acceptButton = acceptBtn;
 			section.rejectButton = rejectBtn;
@@ -621,14 +639,18 @@ export class DiffView extends ItemView {
 				else diff.onSeparateRenameTarget?.();
 			});
 
+			// One order in all views: the file, the question about the file, the titles of the columns, the text.
+			// In One by one they are all in the header, so they stay on the screen.
+			const noteArea = focusedMode ? header : block;
 			const key = this.layoutKey(path, section.diff);
 			if (candidate && section.inline && section.suggestions && section.mergeContainer && section.layoutKey === key) {
-				block.append(section.suggestions, section.mergeContainer);
+				noteArea.append(section.suggestions);
+				block.append(section.mergeContainer);
 				section.inline.attach(actions);
 				this.setExpanded(path, section, focusedMode || section.expanded);
 				continue;
 			}
-			section.suggestions = block.createDiv({cls: "diff-view-rename-suggestions"});
+			section.suggestions = noteArea.createDiv({cls: "diff-view-rename-suggestions"});
 			section.inline = undefined;
 			if (!candidate && section.mergeContainer && section.layoutKey === key) block.appendChild(section.mergeContainer);
 			else {
@@ -644,22 +666,23 @@ export class DiffView extends ItemView {
 				}, () => section.inline === inline && !!section.header?.isConnected && this.sections.get(path) === section);
 				section.inline = inline;
 				savedEdits(section.suggestions, section.diff);
+				noteIcon(section.suggestions);
 			} else renderRenameSuggestions(section.suggestions, section.diff, this.settings.trackFileRenames);
 			section.layoutKey = key;
 			if (section.reviewControls) {
-				if (focusedMode) header.appendChild(section.reviewControls.labels);
-				else section.mergeContainer.prepend(section.reviewControls.labels);
+				if (focusedMode) header.appendChild(section.reviewControls.head);
+				else section.mergeContainer.prepend(section.reviewControls.head);
 			}
 			this.setExpanded(path, section, focusedMode || section.expanded);
 		}
 		scrollArea.show();
 		this.updateBulkCounts();
 		const active = this.activePath;
-		const displayed = focusedMode && active ? new Map([[active, this.sections.get(active)!]]) : this.sections;
+		const displayed = focusedMode && active ? new Map([[active, this.sections.get(active)!]]) : this.shown;
 		this.reviewNavigation = this.addChild(new ReviewNavigation(scrollArea, displayed, path => {
 			const section = this.sections.get(path);
 			if (section) this.setExpanded(path, section, true);
-		}, focusedMode && active ? {
+		}, {files: row.position, changes: row.changes}, focusedMode && active ? {
 			index: paths.indexOf(active), count: paths.length,
 			go: index => { if (paths[index]) this.focusFile(paths[index]); },
 		} : undefined, focusedMode ? undefined : chosen));
@@ -685,7 +708,7 @@ export class DiffView extends ItemView {
 		section.acceptButton = section.openButton = section.rejectButton = undefined;
 		section.compact = undefined;
 		section.inline = undefined;
-		section.unchangedBadge = section.unchangedNote = undefined;
+		section.status = section.unchangedNote = undefined;
 	}
 
 	private rememberContinuous(): void {
@@ -711,6 +734,7 @@ export class DiffView extends ItemView {
 			return;
 		}
 		this.rememberContinuous();
+		this.shown = new Map();
 		if (mode === "Continuous") for (const [path, section] of this.sections) section.expanded = !this.collapsed.has(path) && !noContentChanges(section.diff);
 		if (mode === "Review") this.reviewParent = "Continuous";
 		this.mode = mode;
@@ -727,38 +751,74 @@ export class DiffView extends ItemView {
 		this.render();
 	}
 
-	private renderToolbar(container: HTMLElement): void {
-		this.toolbar = this.addChild(new DiffToolbar(container, this.sections.size > 1,
-			(value, button) => {
-				if (!value || this.sections.size <= LARGE_REVIEW) { this.foldAll(value); return; }
-				const hidden = [...this.sections.values()].filter(section => !section.expanded).length;
+	private renderToolbar(container: HTMLElement): DiffToolbar {
+		const toolbar = this.toolbar = this.addChild(new DiffToolbar(container, {
+			open: "Show all comparisons", close: "Hide all comparisons",
+			fold: (open, button) => {
+				if (!open || this.shown.size <= LARGE_REVIEW) { this.foldAll(open); return; }
+				const hidden = [...this.shown.values()].filter(section => !section.expanded).length;
 				if (!hidden) return;
 				new ConfirmActionModal(this.app, `Show ${count(hidden, "comparison")}?`,
 					"This can be slow. You can also open files one at a time.",
 					"Show comparisons", () => whileLoading(button, () => this.foldAll(true))).open();
-			}, () => {
-				const paths = this.bulkEntries().filter(([, section]) => !readyToKeep(section.diff)).map(([path]) => path);
-				if (paths[0]) { this.queue = paths; this.focusFile(paths[0]); }
-			}, () => this.keepFiles(this.bulkEntries().map(([path]) => path), this.bulkScope()), button => {
-				this.openBulkMenu(button, this.bulkEntries());
-			}, () => {
-				const select = ![...this.sections.values()].some(section => section.selected);
-				for (const section of this.sections.values()) {
-					section.selected = select;
-					if (section.checkbox) section.checkbox.checked = select;
-				}
-				this.updateBulkCounts();
-			}, () => new ReviewFolderPicker(this.app, [...this.sections.keys()], paths => {
+			},
+			select: () => { toggleSelection(this.sections, this.shown); this.showSelection(); },
+			keep: files => this.keepFiles(files.paths, files.scope),
+			compare: paths => { this.queue = paths; this.focusFile(paths[0]!); },
+			menu: (button, paths) => this.openBulkMenu(button, paths, () => new ReviewFolderPicker(this.app, [...this.shown.keys()], chosen => {
 				this.selectionAnchor = undefined;
-				for (const [path, section] of this.sections) {
-					section.selected = paths.includes(path);
-					if (section.checkbox) section.checkbox.checked = section.selected;
-				}
-				this.updateBulkCounts();
-			}).open()));
-
+				for (const [path, section] of this.sections) section.selected = chosen.includes(path);
+				this.showSelection();
+			}).open()),
+			display: button => this.openDisplay(button),
+		}));
 		this.omissionStatus = container.createDiv({cls: "diff-view-review-status", attr: {"aria-live": "polite"}});
 		this.updateOmissions();
+		return toolbar;
+	}
+
+	private showSelection(): void {
+		for (const section of this.sections.values()) if (section.checkbox) section.checkbox.checked = !!section.selected;
+		this.updateBulkCounts();
+	}
+
+	private openDisplay(button: HTMLElement): void {
+		showDisplayMenu(button, this.app, this.settings, () => this.saveDisplay());
+	}
+
+	/** While you look at a file, it stays on the screen, also if your edit changes its status. */
+	private findShown(): Map<string, FileSection> {
+		const stay = this.mode === "Overview" ? undefined : this.shown;
+		return new Map([...this.sections].filter(([path, section]) => stay?.has(path) || this.filter.matches(path, section.diff)));
+	}
+
+	private filterChanged(): void {
+		this.rememberContinuous();
+		this.shown = new Map();
+		this.overview.top();
+		this.continuousPosition = undefined;
+		if (this.mode === "Review") {
+			const shown = this.findShown();
+			// The files have the order of the view that you came from.
+			const files = (this.reviewParent === "Overview" ? byFolder(shown) : [...shown]).map(([path]) => path);
+			this.queue = files.length ? files : undefined;
+		}
+		this.render();
+	}
+
+	/** Typing can rebuild many comparisons, so wait for a short pause. The list is fast. */
+	private filterSoon(): void {
+		window.clearTimeout(this.filterTimer);
+		if (this.mode === "Overview") this.filterChanged();
+		else this.filterTimer = window.setTimeout(() => this.filterChanged(), 200);
+	}
+
+	/** A file that comes back must not stay behind the filter. */
+	private ensureShown(path: string): void {
+		const section = this.sections.get(path);
+		if (!section || this.shown.has(path) || this.filter.matches(path, section.diff)) return;
+		this.filter.clear();
+		this.render();
 	}
 
 	private layoutKey(path: string, diff: PendingDiff): string {
@@ -776,7 +836,7 @@ export class DiffView extends ItemView {
 		const restore = rememberPosition(area, this.sections);
 		// Each editor measures itself when created. Hide the list to avoid a full layout for every file.
 		area?.hide();
-		try { for (const [path, section] of this.sections) this.fold(path, section, expanded); }
+		try { for (const [path, section] of this.shown) this.fold(path, section, expanded); }
 		finally { area?.show(); }
 		if (area) restore?.(area);
 	}
@@ -835,7 +895,7 @@ export class DiffView extends ItemView {
 		} else {
 			section.reviewControls = this.addChild(new ReviewControls(section.mergeContainer,
 				() => section.mergeView?.b));
-			if (this.mode === "Review") section.header?.appendChild(section.reviewControls.labels);
+			if (this.mode === "Review") section.header?.appendChild(section.reviewControls.head);
 			if (renameOnly(section.diff)) {
 				section.mergeContainer.createDiv({text: "Only the name changed.", cls: "diff-view-review-status"});
 				this.updateReviewStatus(path);
@@ -860,6 +920,7 @@ export class DiffView extends ItemView {
 					synchronizedScroll(syncScroll, () => section.mergeView?.b, syncScrollEnabled, () => section.scrollbar?.dom),
 					EditorView.updateListener.of(() => section.scrollbar?.refresh()),
 					lineNumbers(),
+					currentChangeField,
 					this.lineWrapping.of(this.settings.wordWrap ? EditorView.lineWrapping : []),
 					EditorView.editable.of(false),
 					EditorState.readOnly.of(true),
@@ -900,6 +961,7 @@ export class DiffView extends ItemView {
 					synchronizedScroll(syncScroll, () => section.mergeView?.a, syncScrollEnabled, () => section.scrollbar?.dom),
 					EditorView.updateListener.of(() => section.scrollbar?.refresh()),
 					lineNumbers(),
+					currentChangeField,
 					this.lineWrapping.of(this.settings.wordWrap ? EditorView.lineWrapping : []),
 				],
 			},
@@ -909,7 +971,6 @@ export class DiffView extends ItemView {
 				const btn = createEl("button");
 				btn.className = "diff-view-revert-btn";
 				btn.textContent = "→";
-				btn.title = "Restore this part";
 				btn.setAttribute("aria-label", "Restore this part");
 				return btn;
 			},
@@ -981,7 +1042,7 @@ export class DiffView extends ItemView {
 
 	/** Select the successor before the matcher publishes the updated review map. */
 	advanceMove(path: string, remaining: Map<string, PendingDiff>): void {
-		const order = this.queue ?? [...this.sections.keys()];
+		const order = this.queue ?? [...this.shown.keys()];
 		const index = order.indexOf(path);
 		const next = [...order.slice(index + 1), ...order.slice(0, index)].find(name => remaining.has(name));
 		if (this.mode === "Review" && this.activePath === path) this.activePath = next;
@@ -996,6 +1057,7 @@ export class DiffView extends ItemView {
 
 	revealUndo(path: string, previous?: KeepPosition): void {
 		if (!this.sections.has(path)) return;
+		this.ensureShown(path);
 		const mode = previous?.mode ?? this.mode;
 		if (mode === "Overview") return;
 		if (mode === "Review") {
@@ -1011,23 +1073,17 @@ export class DiffView extends ItemView {
 	}
 
 	showReview(path: string): void {
+		this.ensureShown(path);
 		if (this.mode !== "Continuous") {
 			this.queue = undefined;
 			this.focusFile(path);
-		} else this.reviewNavigation?.open([...this.sections.keys()].indexOf(path));
+		} else this.reviewNavigation?.open([...this.shown.keys()].indexOf(path));
 	}
 
 	private updateBulkCounts(): void {
-		if (!this.toolbar) return;
-		const selected = [...this.sections.values()].filter(section => section.selected).length;
-		const entries = this.bulkEntries();
-		this.toolbar.setCounts(keepManyLabel(planKeep(this.reviews(), entries.map(([path]) => path)), this.bulkScope()),
-			entries.filter(([, {diff}]) => !readyToKeep(diff)).length, selected, this.sections.size);
-	}
-
-	private bulkEntries(): [string, FileSection][] {
-		const entries = [...this.sections];
-		return entries.some(([, section]) => section.selected) ? entries.filter(([, section]) => section.selected) : entries;
+		if (!this.toolbar || this.mode !== "Continuous") return;
+		const files = bulkFiles(this.sections, this.shown);
+		this.toolbar.update(files, planKeep(this.reviews(), files.paths), this.shown.size);
 	}
 
 	private confirmRestoreAll(entries: [string, FileSection][]): void {
@@ -1041,10 +1097,6 @@ export class DiffView extends ItemView {
 			created && `New files that go to the trash: ${created}`,
 			drafts && `Files with an edit in Drift that will be lost: ${drafts}`,
 		].filter(line => typeof line === "string"), `Restore ${count(counts.restore)}`, () => { void this.handleRejectAll(approved); }).open();
-	}
-
-	private bulkScope(): KeepScope {
-		return [...this.sections.values()].some(section => section.selected) ? keepScopes.selected : keepScopes.all;
 	}
 
 	/** Keep the files directly if the button already said everything. If not, show what will happen first. */
@@ -1082,7 +1134,7 @@ export class DiffView extends ItemView {
 		const restore = rememberPosition(this.scrollArea, this.sections);
 		const section = this.sections.get(path);
 		const focused = this.mode === "Review" && this.activePath === path;
-		const order = this.queue ?? [...this.sections.keys()];
+		const order = this.queue ?? [...this.shown.keys()];
 		const next = !focused && advance && section?.expanded ? this.reviewNavigation?.successor(path) : undefined;
 		if (section) this.destroyMergeView(section);
 		this.sections.delete(path);

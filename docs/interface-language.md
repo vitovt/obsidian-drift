@@ -11,9 +11,10 @@ This document is the list of names in the interface, and the reason for each nam
 4. The question uses the same words as the answer button.
 5. **Keep** never changes a file, and you can undo it. It asks first only if the click also does something that the button does not say.
 6. **Restore** changes a file, so it always asks first.
-7. A number always has the same form. 0, 1 and 100% are not special. A number on a button is exactly what the click does. Files and renames are different units, so they have separate numbers: "1 file + 7 renames".
+7. A number always has the same form. 0, 1 and 100% are not special. A number on a button is exactly what the click does. Files and renames are different units, so they have separate numbers: "1 file + 7 renames". There is one exception, see 17: "3 changes" instead of "Change 0 of 3".
 8. **…** at the end of a button means that a dialog opens first. The dialog has one question.
 9. Short sentences and common words (Simplified Technical English).
+10. A tooltip never repeats a text that is on the screen. It is only for a button without a text, a short or cut text, or a fact that the screen does not show.
 
 ## 1. Two names for one action: results of the code scan
 
@@ -68,7 +69,7 @@ This document is the list of names in the interface, and the reason for each nam
 | 93% similar to last version · Exact last-version match | **93% similar** · **100% same text** | Always a number first. |
 | +1 (the other number is hidden when it is 0) | **+1 −0** | Always two numbers. |
 | Changes only · ±1 line · ±3 lines · Full file | **0 nearby lines** · **1 nearby line** · **3 nearby lines** · **All lines** | |
-| Change — · Change – / 3 · Change 1 / 3 | **Change 0 of 0** · **Change 0 of 3** · **Change 1 of 3** | |
+| Change — · Change – / 3 · Change 1 / 3 | **0 changes** · **3 changes** · **Change 1 of 3** | See 17. |
 | Keep 4 ready · Keep 3 selected · Keep 2 ready of 3 selected · Keep 2 matching | **Keep 4 files** · **Keep 3 files** · **Keep 2 files** | N is always the number of files that Drift will keep. |
 | Review 3 others · Review 1 other · Review 3 files | **Compare 3 files** · **Compare 1 file** | |
 
@@ -118,9 +119,9 @@ The … menu for one file:
 | Overview | **List** | |
 | Review | **One by one** | |
 | Continuous | **All together** | |
-| Group, filter and select pending files. | See all files in a list. | |
-| Compare one file at a time. | See one file at a time. | |
-| Browse all comparisons in one scrollable list. Long lists open collapsed. | See all comparisons on one page. | |
+| Group, filter and select pending files. | (removed) | See rule 10. The name of the view is enough. |
+| Compare one file at a time. | (removed) | |
+| Browse all comparisons in one scrollable list. Long lists open collapsed. | (removed) | |
 | Return to overview (Esc) | Go back to List (Esc) | |
 | Skip | (removed) | The same as **>**. |
 | File 1 / 7 | File 1 of 7 | |
@@ -507,3 +508,24 @@ These rules replace the undo rows in sections 1, 2 and 8. The area below the lis
 | Setting | **Keeps that you can undo**: A folder keep counts as one. After a restart, you cannot undo older keeps. |
 
 The popup is at the bottom center, because messages of Obsidian at the top right would cover the **Keep** button in **One by one**.
+
+## 17. Two rows of tools
+
+The names of the views, statuses and decisions do not change. Only the place and the look of the controls change.
+
+| Place | Text | Explanation |
+|---|---|---|
+| First row, all views | List · One by one · All together · Find a file or folder · Filter · Undo keep | The search and the filter work in all views. |
+| **Filter** | All files, then the statuses with a question mark, then the other statuses | One choice. The number beside a status is the number of files. A status without files is gray. The button shows the selected status. |
+| **✕** beside **Filter** | Show all files | Only if there is a filter or a search text. It removes both. |
+| **Display** | Wrap long lines · Mark changed words · Nearby lines | The first two are on or off. **Nearby lines** opens the list of values. |
+| Counter of changes, before you go to a change | 3 changes | "Change 0 of 3" sounds like an error, because there is no change 0. |
+| Counter of changes, after you go to a change | Change 1 of 3 | |
+| Counter of changes, if the comparison is hidden | Changes hidden | There is nothing to go to. |
+| **…** in All together | Select a folder… | It was a button. It is not used often. |
+
+In a narrow tab, a button can show only its icon, and a counter only its numbers. The tooltip then has the full text. The counters and the arrows never disappear. In the narrowest tab, All together has a third row: the select button and the buttons for many files. **Display** always stays beside the changes.
+
+## 18. What is easy to see in a comparison
+
+From strong to weak: the current change (the one in the counter), a changed word, a changed line, normal text, then line numbers and lines without changes.

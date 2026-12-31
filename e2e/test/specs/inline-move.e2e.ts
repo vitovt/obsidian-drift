@@ -45,7 +45,7 @@ describe("Inline move review", () => {
     expect(await $(".diff-view-filepath").getText()).toBe("next.md");
     await ObsidianApp.undoKeep();
     await $("button=Yes, keep").waitForDisplayed();
-    await browser.waitUntil(async () => (await $(".diff-review-navigation .drift-counter").getText()) === "File 1 of 2");
+    await browser.waitUntil(async () => (await ObsidianApp.counters()).startsWith("File 1 of 2 "));
     await $("button=All together").click();
     await ObsidianApp.waitForDiffSectionCount(2);
     await browser.execute(() => {

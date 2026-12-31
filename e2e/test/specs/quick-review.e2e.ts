@@ -16,13 +16,13 @@ describe("Quick review", () => {
       (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
     });
     await ObsidianApp.focusDiffTab();
-    await $('[aria-label="Find"]').setValue("same");
+    await $(".drift-review-bar input").setValue("same");
     expect(await $(".drift-keep-ready").getText()).toBe("Keep shown files…");
     await $(".drift-keep-ready").click();
     await $(".drift-keep-modal").$("button=Keep 2 files").click();
     await $(".drift-undo-popup").waitForDisplayed();
     expect(await $(".drift-undo-keep").getAttribute("title")).toBe("Put back 2 files");
-    await $("button=Show all files").click();
+    await $('[aria-label="Show all files"]').click();
     expect((await $$(".drift-overview-row")).length).toBe(3);
     expect(await $(".drift-undo-popup").getText()).toContain("Kept 2 files.");
     await $(".drift-undo-popup").$("button=Undo keep").click();
@@ -35,8 +35,7 @@ describe("Quick review", () => {
     expect(await $(".diff-view-filepath").getText()).toBe("draft.md");
     await $("button=List").click();
     expect(await browser.execute(() => {
-      const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="All together"]')!;
-      if (!button.title) return false;
+      const button = [...document.querySelectorAll<HTMLButtonElement>(".drift-modes button")].find(el => el.textContent === "All together")!;
       button.click();
       return button.getAttribute("aria-busy") === "true" && !!button.querySelector(".drift-loading");
     })).toBe(true);
@@ -49,8 +48,7 @@ describe("Quick review", () => {
     expect(await ObsidianApp.readFileFromVault("changed.md")).toBe("current");
     await $("button=Compare 1 file").click();
     expect(await browser.execute(() => {
-      const button = document.querySelector<HTMLButtonElement>('.drift-modes [aria-label="All together"]')!;
-      if (!button.title) return false;
+      const button = [...document.querySelectorAll<HTMLButtonElement>(".drift-modes button")].find(el => el.textContent === "All together")!;
       button.click();
       return button.getAttribute("aria-busy") === "true" && !!button.querySelector(".drift-loading");
     })).toBe(true);

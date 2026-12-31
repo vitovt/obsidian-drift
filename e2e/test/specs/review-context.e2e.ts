@@ -1,7 +1,8 @@
 import ObsidianApp from "../pageobjects/ObsidianApp";
 
-const context = () => $(".drift-context");
-const select = async (value: string) => context().selectByAttribute("value", value);
+const context = () => ObsidianApp.nearbyLines();
+const select = (value: string) => ObsidianApp.chooseNearbyLines(
+  value === "full" ? "All lines" : value === "custom" ? "Other number…" : `${value} nearby ${value === "1" ? "line" : "lines"}`);
 const visible = (side: string) => browser.execute(pane =>
   [...document.querySelectorAll(".cm-merge-" + pane + " .cm-line")].map(el => el.textContent), side);
 
@@ -22,7 +23,7 @@ describe("Review context", () => {
       (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
     });
     await ObsidianApp.focusDiffTab();
-    expect(await context().getValue()).toBe("3");
+    expect(await context()).toBe("3");
     expect(await visible("a")).toEqual([1,2,3,4,5,6,7,9,10,11,12,13,14,15].map(i => "Line " + i));
     await select("0");
     expect(await visible("a")).toEqual(["Line 4", "Line 12"]);
@@ -33,8 +34,8 @@ describe("Review context", () => {
     expect(await visible("b")).toContain("Line 0");
     await $(".cm-merge-a .diff-view-fold-expanded").click();
     expect(await visible("b")).toEqual(["Replaced", "Updated"]);
-    await $('.drift-modes [aria-label="One by one"]').click();
-    expect(await context().getValue()).toBe("0");
+    await $(".drift-modes").$("button=One by one").click();
+    expect(await context()).toBe("0");
     await select("full");
     expect((await $$(".diff-view-fold-widget")).length).toBe(0);
     expect((await ObsidianApp.getMergeViewContent())!.b.split("\n")).toHaveLength(17);
@@ -48,13 +49,13 @@ describe("Review context", () => {
     const input = $('.modal input[aria-label="Nearby lines"]');
     await input.setValue("4");
     await $("button=Apply").click();
-    expect(await context().getValue()).toBe("4");
+    expect(await context()).toBe("4");
     await select("0");
     await select("4");
     await ObsidianApp.reloadPlugin();
     await ObsidianApp.openDiffViewer();
     await ObsidianApp.focusDiffTab();
-    expect(await context().getValue()).toBe("4");
+    expect(await context()).toBe("4");
     await select("0");
     expect(await visible("a")).toEqual(["Line 4", "Line 12"]);
     expect(await browser.execute(() => {

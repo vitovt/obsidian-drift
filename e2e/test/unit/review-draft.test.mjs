@@ -13,6 +13,7 @@ export class ItemView { app = {}; }
 export class Scope { register() {} }
 export class FileView {}
 export class FileSystemAdapter {}
+export class SearchComponent {}
 export class Menu {}
 export class Modal {}
 export class FuzzySuggestModal {}

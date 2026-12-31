@@ -20,7 +20,12 @@ export const compareFile = "Compare";
 export const compareHint = "See the old and new versions.";
 
 export type ReviewStatus = keyof typeof icons;
-export const reviewStatusNames = Object.keys(icons) as ReviewStatus[];
+const names = Object.keys(icons) as ReviewStatus[];
+
+/** Yellow: the user must answer. Red: the file is not there. Blue: the file changed. */
+export function statusTone(status: ReviewStatus): string {
+	return status.endsWith("?") ? "is-question" : status === "Deleted" ? "is-deleted" : status === "No difference" ? "is-same" : "is-changed";
+}
 
 export function reviewStatuses(diff: PendingDiff): ReviewStatus[] {
 	const found = new Set<ReviewStatus>();
@@ -33,20 +38,20 @@ export function reviewStatuses(diff: PendingDiff): ReviewStatus[] {
 	if (diff.created) found.add("New file");
 	if (noContentChanges(diff)) found.add("No difference");
 	if (!found.size || (!diff.created && !gone && diff.oldContent !== diff.newContent)) found.add("Changed");
-	return reviewStatusNames.filter(name => found.has(name));
+	return names.filter(name => found.has(name));
 }
 
 /** The status, with the match score of a possible rename or the number of changed lines. */
-export function renderStatus(parent: HTMLElement, diff: PendingDiff, lineCounts: (parent: HTMLElement) => void): void {
+export function renderStatus(parent: HTMLElement, diff: PendingDiff, lineCounts?: (parent: HTMLElement) => void): void {
 	const statuses = reviewStatuses(diff);
 	const status = statuses[0]!;
-	const label = parent.createSpan({cls: "drift-kind", attr: {title: statuses.join(", ")}});
+	const label = parent.createSpan({cls: `drift-kind ${statusTone(status)}`, attr: {title: statuses.length > 1 ? statuses.join(", ") : ""}});
 	setIcon(label.createSpan({cls: "drift-kind-icon"}), icons[status]);
 	label.createSpan({text: status});
 	const match = diff.renameCandidates?.[0];
 	if (match) {
 		parent.createSpan({cls: "drift-stats", text: `${Math.floor(match.score * 100)}%`, attr: {title: candidateLabel(match.score)}});
-	} else lineCounts(parent);
+	} else lineCounts?.(parent);
 }
 
 /** The main button of a file in a list. Files that need a decision never close from the list. */

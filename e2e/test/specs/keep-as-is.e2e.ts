@@ -87,7 +87,7 @@ describe("Folder acceptance", () => {
       (await plugin.ensureDiffTab()).syncFiles(plugin.pendingDiffs);
     });
     await ObsidianApp.focusDiffTab();
-    await $(".diff-select-folder").click();
+    await ObsidianApp.clickBulkMenu("Select a folder");
     const choices = await $$(".suggestion-item").map(item => item.getText());
     expect(choices).toEqual(["Vault root · 1", "Work · 1", "Work and subfolders · 2", "Work/Sub · 1", "Workshop · 1"]);
     await $(".suggestion-item*=Work and subfolders").click();

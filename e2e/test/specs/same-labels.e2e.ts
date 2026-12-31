@@ -25,7 +25,7 @@ describe("Labels in the lists", () => {
     });
     await ObsidianApp.focusDiffTab();
     const overview = await browser.execute(() => Object.fromEntries([...document.querySelectorAll(".drift-overview-row")].map(row =>
-      [row.querySelector(".drift-name")!.getAttribute("title"), [row.querySelector(".drift-kind")!.textContent,
+      [row.getAttribute("data-path"), [row.querySelector(".drift-kind")!.textContent,
         row.querySelector(".drift-row-keep")?.textContent ?? "Compare"]])));
     expect(overview).toEqual({
       "changed.md": ["Changed", "Keep"], "draft.md": ["Save my edit?", "Compare"], "same.md": ["No difference", "Keep"],
@@ -33,7 +33,7 @@ describe("Labels in the lists", () => {
       "old.md": ["Renamed?", "Compare"], "target.md": ["Renamed?", "Compare"],
     });
     expect(await $(".drift-keep-ready").getText()).toBe("Keep all…");
-    expect(await $(".drift-review-remaining").getText()).toBe("Compare 3 files");
+    expect(await $(".drift-review-remaining").getProperty("textContent")).toBe("Compare 3 files");
     await browser.saveScreenshot("/tmp/drift-labels-overview.png");
     await (await $$(".drift-overview-row .drift-more"))[0]!.click();
     await browser.saveScreenshot("/tmp/drift-labels-menu.png");
@@ -43,11 +43,11 @@ describe("Labels in the lists", () => {
     await $(".diff-view-toolbar").waitForDisplayed();
     await $('[aria-label="Hide all comparisons"]').click();
     const continuous = await browser.execute(() => Object.fromEntries([...document.querySelectorAll(".diff-view-section-header")].map(row =>
-      [row.querySelector(".drift-compact-title")!.getAttribute("title"), [row.querySelector(".drift-kind")!.textContent,
+      [row.parentElement!.getAttribute("data-path"), [row.querySelector(".drift-kind")!.textContent,
         row.querySelector(".diff-view-btn-accept")!.textContent]])));
     expect(continuous).toEqual(overview);
     expect(await $(".drift-keep-ready").getText()).toBe("Keep all…");
-    expect(await $(".drift-review-remaining").getText()).toBe("Compare 3 files");
+    expect(await $(".drift-review-remaining").getProperty("textContent")).toBe("Compare 3 files");
     await browser.saveScreenshot("/tmp/drift-labels-continuous.png");
     await $("button=Keep all…").click();
     const modal = $(".drift-keep-modal");

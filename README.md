@@ -8,7 +8,7 @@ Review changes to Markdown notes in one place inside Obsidian. Drift compares th
 
 Use the checkboxes to choose files. The buttons above the list then use only those files. Without a selection, they use all shown files. **Shift + click** selects or clears all files between two checkboxes.
 
-One button above the list is **Select all** if nothing is selected, and **Select none** if something is selected. **Select none** also clears files that the filter hides. The line beside it shows the numbers, for example "3 of 7 files shown · 2 selected · 1 more selected but hidden". Files that the filter hides never change. **Show all files** removes the filter and keeps your selection.
+One button above the list is **Select all** if nothing is selected, and **Select none** if something is selected. **Select none** also clears files that the filter hides. The line beside it shows the numbers, for example "3 of 7 files shown · 2 selected · 1 more selected but hidden". Files that the filter hides never change. The **✕** beside **Filter** is **Show all files**. It removes the filter and the search text, and keeps your selection.
 
 **Open file in new tab** opens the note as it is on disk. It does not change the list, and it does not include your edit in Drift. In **One by one** it is a button. In the other views it is in the **…** menu.
 
@@ -149,7 +149,7 @@ Drift opens in a background tab by default. Enable **Go to Drift when a file cha
 
 If a file changes and later gets its old text back, it stays in the list with the status **No difference**, also after a restart. **Keep** removes it from the list. If the file changes again, the comparison comes back.
 
-A comparison folds the lines without changes. If a line is too long, one scroll bar moves both versions sideways. The two icons beside the number of nearby lines are **Wrap long lines** and **Mark changed words**. The settings have the same names. Both are off by default. They do not change your edits.
+A comparison folds the lines without changes. If a line is too long, one scroll bar moves both versions sideways. The **Display** menu has **Wrap long lines** and **Mark changed words**. The settings have the same names. Both are off by default. They do not change your edits.
 
 ## Export changes
 
@@ -216,6 +216,8 @@ Ignored paths do not create new content, creation, rename or deletion reviews, i
 | **One by one** | See one file at a time. |
 | **All together** | See all comparisons on one page. |
 
+The first row is the same in all views: the three views, **Find**, **Filter** and **Undo keep**. **Filter** shows one status, for example **Renamed?**, and the number of files for each status. The search and the filter stay when you change the view. The second row has the tools of the view: files at the left, then changes, then **Display** and the buttons for many files. In a narrow tab, some buttons show only an icon. Point at the icon to see its name.
+
 All views show the same status and the same buttons for a file. Your edits, the selection and the scroll position stay when you change the view. In **One by one**, **Esc** goes back to the view before.
 
 **List** shows for each file the number of added and removed lines, for example **+3 −1**, or how similar a renamed file is. It does not count lines in files with more than 128,000 characters together. The icons above the list are **Open all folders**, **Close all folders** and **Select all**. **Find** also accepts a folder: type `Work/` to see all files in Work and its subfolders. **Compare** opens the file in **One by one**, with only the files that the filter shows.
@@ -228,7 +230,7 @@ In **All together** the current file has a colour and a line at the left side. "
 
 ### Move between files and changes
 
-**Previous file** and **Next file** do not make a decision. The file stays in the list. **Previous change** and **Next change** go to the parts that changed. "Change 0 of 3" means that you are above the first change. **Go to top** and **Go to bottom** stay in the same file.
+**Previous file** and **Next file** do not make a decision. The file stays in the list. **Previous change** and **Next change** go to the parts that changed. The counter shows "3 changes" at the start, and "Change 1 of 3" after you go to a change. This change has a stronger colour and a line at its left side, in both versions. **Go to top** and **Go to bottom** stay in the same file.
 
 After a decision in **One by one**, or for the open file at the top of **All together**, Drift goes to the next file. If a file has a question about its name, Drift shows the question first.
 
@@ -255,7 +257,7 @@ The dialog opens if there are possible renames, and always for all files or subf
 
 **Keep only N files** keeps only the files without a question. Files on disk never change, and you can undo it. If a file changes while the dialog is open, it stays in the list.
 
-To select a folder first, use **Select a folder** in **All together**. If subfolders have files, the list shows two choices: "Work" and "Work and subfolders". Your choice replaces the checkbox selection.
+To select a folder first, use **Select a folder** in the **…** menu above the files in **All together**. If subfolders have files, the list shows two choices: "Work" and "Work and subfolders". Your choice replaces the checkbox selection.
 
 ### Keyboard keys
 
@@ -304,7 +306,7 @@ The bar at the right side of the comparison is a map. Green **+** is added text,
 
 ### Nearby lines
 
-This list sets how many lines Drift shows around each change. The default is **3 nearby lines**. **0 nearby lines** shows only the changes. **All lines** shows the full file. **Other number…** accepts any number from 0.
+Open **Display → Nearby lines**. This list sets how many lines Drift shows around each change. The default is **3 nearby lines**. **0 nearby lines** shows only the changes. **All lines** shows the full file. **Other number…** accepts any number from 0.
 
 Select "N lines without changes" to show these lines on both sides. Select it again to hide them. Drift saves your choice. It does not change your edits or the export.
 

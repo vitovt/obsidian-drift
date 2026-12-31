@@ -31,7 +31,7 @@ describe("Review navigation", () => {
     await ObsidianApp.waitForDiffSectionCount(2);
     await checkPosition();
     const nav = (label: string) => $(`.diff-review-navigation [aria-label="${label}"]`);
-    const status = (text: string) => browser.waitUntil(async () => (await $(".diff-review-navigation").getText()).includes(text));
+    const status = (text: string) => browser.waitUntil(async () => (await ObsidianApp.counters()).includes(text));
     await nav("Next file").click();
     await status("File 2 of 2");
     await nav("Next change").click();
