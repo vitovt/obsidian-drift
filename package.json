@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-drift",
-	"version": "0.1.2",
+	"version": "1.0.0",
 	"description": "Review, keep or undo changes that AI agents, sync tools, scripts and other plugins make to your notes.",
 	"main": "main.js",
 	"type": "module",

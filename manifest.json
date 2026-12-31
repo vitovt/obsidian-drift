@@ -1,7 +1,7 @@
 {
 	"id": "drift",
 	"name": "Drift",
-	"version": "0.1.2",
+	"version": "1.0.0",
 	"minAppVersion": "1.7.2",
 	"description": "Review, keep or undo changes that AI agents, sync tools, scripts and other plugins make to your notes.",
 	"author": "Ryan Brown, Vitovt",
