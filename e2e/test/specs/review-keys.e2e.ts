@@ -36,7 +36,7 @@ describe("Review shortcuts", () => {
     await browser.keys("a");
     await browser.waitUntil(async () => (await $(".diff-view-filepath").getText()) === "two.md");
     await ObsidianApp.undoKeep();
-    await $(".drift-undo-bar").waitForExist({reverse: true});
+    await $(".drift-undo-keep").waitForEnabled({reverse: true});
     expect(await browser.execute(() => {
       // @ts-expect-error Obsidian global
       return app.plugins.plugins.drift.pendingDiffs.get("one.md")?.oldContent;

@@ -19,12 +19,12 @@ describe("Persistence", () => {
     await browser.waitUntil(async () => (await ObsidianApp.getMergeViewContent())?.b === "Conflict test - sneaky edit");
     expect((await ObsidianApp.getMergeViewContent())?.a).toBe("Conflict test original");
     expect((await $$(".diff-view-container")).length).toBe(1);
-    expect(await $(".drift-undo-bar").isExisting()).toBe(false);
+    expect(await $(".drift-undo-popup").isExisting()).toBe(false);
 
     // The new text is on the screen now, so Keep closes it and writes nothing.
     await ObsidianApp.clickAccept(0);
     await browser.waitUntil(async () => (await $$(".diff-view-container")).length === 0);
-    expect(await $(".status-bar").getText()).toContain("Kept 1 file.");
+    expect(await $(".drift-undo-popup").getText()).toContain("Kept 1 file.");
     expect(await ObsidianApp.readFileFromVault(filePath)).toBe("Conflict test - sneaky edit");
   });
 });

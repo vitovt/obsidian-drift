@@ -40,7 +40,7 @@ describe("Yes, keep", () => {
     expect(await ObsidianApp.readFileFromVault("target.md")).toBe("current");
     expect(await ObsidianApp.readFileFromVault("draft.md")).toBe("disk");
     expect((await ObsidianApp.getMergeViewContent())?.b).toBe("my draft");
-    await $(".drift-undo-bar button").click();
+    await $(".drift-undo-popup button").click();
     await ObsidianApp.waitForDiffSectionCount(3);
     expect(await pending()).toEqual(["old/source.md", "target.md", "draft.md"]);
   });

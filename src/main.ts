@@ -114,7 +114,7 @@ export default class ExternalDiffPlugin extends Plugin {
 		if (this.settings.debug) this.startDebugMonitoring();
 		this.debugLog.write("plugin.loaded");
 
-		this.recordKeep = installKeepUndo(this, this.pendingDiffs, this.baselines, path => this.applying.has(path),
+		const undo = installKeepUndo(this, this.pendingDiffs, this.baselines, path => this.applying.has(path),
 			(path, before, after) => this.makeDiffCallbacks(path, before, after),
 			() => this.getExistingDiffView()?.keepPosition(), async (path, previous) => {
 				this.renameMatcher.schedule();
@@ -122,10 +122,11 @@ export default class ExternalDiffPlugin extends Plugin {
 				const view = await this.openDiffTab();
 				view.syncFiles(this.pendingDiffs);
 				view.revealUndo(path, previous);
-			}, offer => {
+			}, () => 10, () => this.getExistingDiffView()?.containerEl, offer => {
 				this.undoOffer = offer;
 				this.getExistingDiffView()?.showUndo();
 			});
+		this.recordKeep = undo.record;
 
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
 			() => this.renameMatcher?.status ?? "", () => this.saveSettings(),

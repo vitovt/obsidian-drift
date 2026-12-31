@@ -100,7 +100,7 @@ Each file has one status. If the status has a question mark, you must answer. Th
 | **Save my edit?** | You changed the text in Drift, but it is not in the file. **Save my edit** writes it to the file. |
 | **Compare again?** | The file changed after you edited it in Drift. **Compare again** shows the file as it is now beside your edit. |
 
-**Keep** never changes a file, so it does not ask first. You can undo it for one minute. If the file changed again and the new text was not on the screen, the file stays in the list and shows the new text. **Keep deleted** asks only if you have an edit that will be lost. **Restore old version** and **Move to trash** change a file, so they always ask first. For a deleted file, the **…** menu also has **Restore new version** if its last text was different.
+**Keep** never changes a file, so it does not ask first. You can undo it with **Undo keep**. If the file changed again and the new text was not on the screen, the file stays in the list and shows the new text. **Keep deleted** asks only if you have an edit that will be lost. **Restore old version** and **Move to trash** change a file, so they always ask first. For a deleted file, the **…** menu also has **Restore new version** if its last text was different.
 
 Restoring a deleted file also creates its folders, and never replaces another file. To restore an old name, the old folder must be there and the old name must be free. Some systems do not allow a restore if only capital letters are different. Drift changes the text and the name in two steps. If one step does not work, the file stays in the list with a message. Drift does not update links in other notes.
 
@@ -252,7 +252,7 @@ The dialog opens if there are possible renames, and always for all files or subf
 - the files that stay in the list, for example because they have your edit
 - the calculation, for example "1 file + 7 renames × 2 files = 15 files leave the list".
 
-**Keep only N files** keeps only the files without a question. Files on disk never change, and you can undo it for one minute. If a file changes while the dialog is open, it stays in the list.
+**Keep only N files** keeps only the files without a question. Files on disk never change, and you can undo it. If a file changes while the dialog is open, it stays in the list.
 
 To select a folder first, use **Select a folder** in **All together**. If subfolders have files, the list shows two choices: "Work" and "Work and subfolders". Your choice replaces the checkbox selection.
 
@@ -273,7 +273,13 @@ If a key does not work for the file, Drift tells you to use the buttons.
 
 ### Undo a keep
 
-For one minute after a manual keep, select **Undo keep** below the list. If the Drift tab is closed, the button is in the status bar. There is also a command, **Drift: Undo keep**. The latest single or bulk keep can be reopened even after the tab closes. Drift checks the entire batch and leaves it closed if a file has changed or a new review overlaps it. Undo reopens comparisons without writing notes. It expires on reload and does not reverse saves, restorations or trash operations.
+**Undo keep** is in the top row of the Drift tab, in all views. Each click puts back one more keep, from the newest to the oldest. A folder keep is one click. Point at the button to see what it will put back. The button is gray if there is no keep to undo.
+
+After each keep, a popup also shows the button for 10 seconds at the bottom of the Drift tab. The popup stays if you open another tab. If the last file leaves the list, the Drift tab closes. Then use the popup, or open Drift again: the button is in the empty tab. There is also a command, **Drift: Undo keep**.
+
+Undo puts comparisons back in the list. It never writes to a file. Drift first compares the text of all files of that keep. If one of them changed, Drift tells you its name and changes nothing, and the next click undoes the keep before it. A file that was changed and then changed back to the same text is not a problem.
+
+Drift remembers the last 10 keeps. Drift forgets all keeps when you reload Drift or close Obsidian. **Undo keep** does not undo **Save my edit**, **Restore old version** or **Move to trash**.
 
 ### Folder rules
 

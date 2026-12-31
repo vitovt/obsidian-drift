@@ -68,7 +68,7 @@ describe('Batch rename decisions', () => {
       return [...app.plugins.plugins.drift.pendingDiffs.keys()];
     });
     expect(await paths()).toEqual([]);
-    await $('.drift-undo-keep').click();
+    await ObsidianApp.undoKeep();
     await browser.waitUntil(async () => (await paths()).length === 3);
     expect(await ObsidianApp.readFileFromVault('first.md')).toBe(original);
     expect(await ObsidianApp.readFileFromVault('second.md')).toBe(current);

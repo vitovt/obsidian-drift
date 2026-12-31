@@ -492,3 +492,17 @@ In the first version, **Keep** for many files did not include files with the que
 ## 15. The current file
 
 In **All together** the counter "File 3 of 7" is always the highlighted file. There is no blank space below the last file, because then a long list looks like one file.
+
+## 16. Undo keep
+
+These rules replace the undo rows in sections 1, 2 and 8. The area below the list and the button in the status bar are removed.
+
+| Situation | Text |
+|---|---|
+| Top row of all views, and the empty Drift tab | **Undo keep**. It is always there, so it never moves another button. |
+| Point at the button | Put back Work/a.md · Put back 1 file + 7 renames · There is no keep to undo. |
+| Popup after a keep, for 10 seconds | Kept 1 file. **Undo keep** |
+| Popup after an undo | Back in the list: Work/a.md |
+| A file changed after the keep | Drift cannot undo this keep, because Work/a.md changed. |
+
+The popup is at the bottom center, because messages of Obsidian at the top right would cover the **Keep** button in **One by one**.

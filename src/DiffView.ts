@@ -1,5 +1,5 @@
 import {contextSelect, updateContextSelect, type ReviewContext} from "./reviewContext";
-import {undoHint, type KeepPosition, type RecordKeep, type UndoOffer} from "./undoKeep";
+import {type KeepPosition, type RecordKeep, type UndoOffer} from "./undoKeep";
 import {Scope, Notice, ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf} from "obsidian";
 import {Change, MergeView} from "@codemirror/merge";
 import {drawSelection, EditorView, keymap, lineNumbers} from "@codemirror/view";
@@ -147,6 +147,7 @@ export class DiffView extends ItemView {
 	private contextControl?: HTMLSelectElement;
 	private context: ReviewContext;
 	private toolbar: DiffToolbar | null = null;
+	private undoButton?: HTMLButtonElement;
 	private applying = new Set<string>();
 	private selectionAnchor?: FileSection;
 	private omissionStatus?: HTMLElement;
@@ -258,7 +259,8 @@ export class DiffView extends ItemView {
 			return keys[index] === path && section?.diff === diff && (this.mode === "Overview" ?
 				this.overview.current(diff) : section.layoutKey === this.layoutKey(path, diff));
 		});
-		if (same) {
+		// A new tab without files must still say that the list is empty.
+		if (same && (diffs.size || this.contentEl.hasChildNodes())) {
 			if (this.mode === "Overview") return;
 			for (const [path, section] of this.sections) {
 				this.updateReviewStatus(path);
@@ -457,25 +459,22 @@ export class DiffView extends ItemView {
 		});
 	}
 
-	/** Refresh the undo bar. It stays below the list, so that the list does not move under the pointer. */
-	showUndo(): void {
-		const container = this.containerEl.children[1] as HTMLElement;
-		container.querySelector(".drift-undo-bar")?.remove();
-		const offer = this.undoOffer?.();
-		if (!offer || !this.sections.size) return;
-		const bar = container.createDiv({cls: "drift-undo-bar", attr: {role: "status"}});
-		bar.createSpan({text: `Kept ${offer.summary}.`});
-		const button = bar.createEl("button", {cls: "diff-view-btn", text: "Undo keep"});
-		button.title = undoHint;
-		button.addEventListener("click", () => { button.disabled = true; offer.run(); });
-	}
-
-	private render(restore?: (area: HTMLElement) => void): void {
-		this.renderMode(restore);
+	/** The button is always there, so that it never moves another button. */
+	private addUndo(parent: HTMLElement): void {
+		this.undoButton = parent.createEl("button", {cls: "diff-view-btn drift-undo-keep", text: "Undo keep"});
+		this.undoButton.addEventListener("click", () => this.undoOffer?.()?.run());
 		this.showUndo();
 	}
 
-	private renderMode(restore?: (area: HTMLElement) => void): void {
+	/** The button says which keep it will undo. */
+	showUndo(): void {
+		if (!this.undoButton) return;
+		const offer = this.undoOffer?.();
+		this.undoButton.disabled = !offer;
+		this.undoButton.title = offer ? `Put back ${offer.what}` : "There is no keep to undo.";
+	}
+
+	private render(restore?: (area: HTMLElement) => void): void {
 		const chosen = this.reviewNavigation?.chosen;
 		if (this.reviewNavigation) this.removeChild(this.reviewNavigation);
 		if (this.toolbar) this.removeChild(this.toolbar);
@@ -496,6 +495,7 @@ export class DiffView extends ItemView {
 
 		if (this.sections.size === 0) {
 			container.createDiv({cls: "diff-view-empty", text: "All done. No files in the list."});
+			this.addUndo(container.createDiv({cls: "drift-empty-actions"}));
 			return;
 		}
 
@@ -505,6 +505,7 @@ export class DiffView extends ItemView {
 			container.removeClass("drift-focused");
 		}
 		const bar = reviewBar(container, this.mode, this.reviewParent, mode => this.switchMode(mode));
+		this.addUndo(bar);
 		if (this.mode === "Overview") {
 			for (const section of this.sections.values()) this.releaseSection(section);
 			this.overview.render(container, bar, this.sections, {

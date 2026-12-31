@@ -41,7 +41,7 @@ describe("Inline move review", () => {
     await $(".drift-move-action").click();
     await $("button=Compare again").click();
     await $("button=Yes, keep").click();
-    await $(".drift-undo-bar").waitForDisplayed();
+    await $(".drift-undo-popup").waitForDisplayed();
     expect(await $(".diff-view-filepath").getText()).toBe("next.md");
     await ObsidianApp.undoKeep();
     await $("button=Yes, keep").waitForDisplayed();

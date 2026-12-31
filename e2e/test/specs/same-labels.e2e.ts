@@ -55,7 +55,7 @@ describe("Labels in the lists", () => {
     await browser.saveScreenshot("/tmp/drift-labels-keep.png");
     await modal.$("button=Keep 4 files + 1 rename").waitForDisplayed();
     await modal.$("button=Keep only 4 files").click();
-    await $(".drift-undo-bar").waitForDisplayed();
+    await $(".drift-undo-popup").waitForDisplayed();
     await browser.saveScreenshot("/tmp/drift-labels-undo.png");
   });
 });

@@ -304,10 +304,11 @@ class ObsidianApp {
     await btn.click();
   }
 
-  /** Undo keep is in the Drift tab, or in the status bar if the tab is closed. */
+  /** Undo keep is in the top row of the Drift tab, or in the popup if the tab is closed. */
   async undoKeep() {
-    await $("button=Undo keep").waitForDisplayed();
-    await $("button=Undo keep").click();
+    const button = await $(".drift-undo-keep").isExisting() ? $(".drift-undo-keep") : $(".drift-undo-popup button");
+    await button.waitForEnabled();
+    await button.click();
   }
 
   /** Selects an item in the … menu of a file, in any view. */

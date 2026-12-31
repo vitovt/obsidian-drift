@@ -1,20 +1,25 @@
-import {Notice, Plugin, TFile} from "obsidian";
+import {Plugin, TFile} from "obsidian";
 import type {ViewMode} from "./viewModes";
 import type {PendingDiff} from "./DiffView";
 import {snapshotReview} from "./reviewDraft";
 import {rebuildRenameSources} from "./renameAssociation";
 import {keepSummary, planKeep} from "./keepAsIs";
 import {count} from "./reviewActions";
-
-export const undoHint = "Put these files back in the list. You have one minute.";
+import {UndoPopup} from "./undoPopup";
 
 export type RecordKeep = (reviews: PendingDiff[], destination?: string) => void;
 
-/** The last closed reviews, while they can still be reopened. */
+/** One keep that can be undone. */
 export interface UndoOffer {
-	/** For example "1 file + 7 renames". */
-	summary: string;
-	run(): void;
+	/** The path of one file, or for example "1 file + 7 renames". */
+	what: string;
+	run: () => void;
+}
+
+export interface KeepUndo {
+	record: RecordKeep;
+	/** Forget the oldest keeps above the limit. */
+	trim: () => void;
 }
 
 export interface KeepPosition {
@@ -24,41 +29,34 @@ export interface KeepPosition {
 	queue?: string[];
 }
 
-/** A single short-lived batch, independent of the lifetime of the review tab. */
+/** The last keeps, newest last. They are in memory only and do not depend on the review tab. */
 export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff>, baselines: Map<string, string>,
 	busy: (path: string) => boolean, make: (path: string, before: string, after: string) => PendingDiff,
 	position: () => KeepPosition | undefined, refresh: (path: string, previous?: KeepPosition) => Promise<void>,
-	announce: (offer?: UndoOffer) => void): RecordKeep {
-	const status = plugin.addStatusBarItem();
-	const kept = status.createSpan();
-	const button = status.createEl("button", {cls: "drift-undo-keep", text: "Undo keep"});
-	button.title = undoHint;
+	limit: () => number, area: () => HTMLElement | undefined, announce: (offer?: UndoOffer) => void): KeepUndo {
 	const vault = plugin.app.vault;
-	let undo: (() => Promise<void>) | undefined;
-	let timer: number | undefined;
-	// The Drift tab has its own button. Show this one only if the tab is not open.
-	const show = () => status.toggle(!!undo && !position());
-	const clear = () => {
-		window.clearTimeout(timer);
-		undo = undefined;
-		show();
-		announce();
+	const popup = new UndoPopup(area);
+	const steps: UndoOffer[] = [];
+	const last = () => steps[steps.length - 1];
+	let running = false;
+	const trim = () => {
+		steps.splice(0, steps.length - limit());
+		announce(last());
 	};
-	clear();
-	plugin.register(clear);
-	plugin.registerEvent(plugin.app.workspace.on("layout-change", show));
-	plugin.registerDomEvent(button, "click", () => { void undo?.(); });
+	plugin.register(() => {
+		steps.length = 0;
+		popup.hide();
+	});
 	plugin.addCommand({
 		id: "undo-last-keep", name: "Undo keep",
 		checkCallback: checking => {
-			if (!undo || button.disabled) return false;
-			if (!checking) void undo();
+			if (!steps.length || running) return false;
+			if (!checking) last()?.run();
 			return true;
 		},
 	});
-	return (reviews, destination) => {
+	const record: RecordKeep = (reviews, destination) => {
 		if (!reviews.length) return;
-		clear();
 		const previous = position();
 		const snapshots = reviews.map(diff => ({...snapshotReview(diff), missing: diff.missing}));
 		const expected = new Map<string, string | undefined>();
@@ -72,34 +70,31 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 				if ((!destination || destination === path) && !expected.has(path) && !pending.has(path)) expected.set(path, baselines.get(path));
 			}
 		}
-		const checks = [...expected].map(([path, text]) => {
-			const file = vault.getAbstractFileByPath(path);
-			const modified = file instanceof TFile ? file.stat.mtime : undefined;
-			const current = () => !busy(path) && !pending.has(path) && vault.getAbstractFileByPath(path) === file &&
-				(file instanceof TFile ? file.path === path && file.stat.mtime === modified : !file);
-			return {current, async verify() {
-				if (!current()) return false;
-				return text === undefined ? !file : file instanceof TFile && await vault.read(file) === text;
-			}};
-		});
+		/** The first file that is not as it was after the keep. Only its text is important, not its date. */
+		const changedFile = async () => {
+			const seen: (() => string | undefined)[] = [];
+			for (const [path, text] of expected) {
+				const file = vault.getAbstractFileByPath(path);
+				const modified = file instanceof TFile ? file.stat.mtime : undefined;
+				const changed = () => busy(path) || pending.has(path) || vault.getAbstractFileByPath(path) !== file ||
+					file instanceof TFile && file.stat.mtime !== modified ? path : undefined;
+				if (changed()) return path;
+				if (text === undefined ? file : !(file instanceof TFile) || await vault.read(file).catch(() => undefined) !== text) return path;
+				seen.push(changed);
+			}
+			// A file can change while Drift reads the others.
+			return seen.map(changed => changed()).find(path => path);
+		};
 		const reopen = async () => {
-			if (button.disabled) return;
-			button.disabled = true;
-			try {
-				for (const check of checks) {
-					if (undo !== reopen) return;
-					if (!await check.verify()) throw new Error();
-				}
-				if (undo !== reopen) return;
-				if (!checks.every(check => check.current())) throw new Error();
-			} catch {
-				if (undo === reopen) {
-					clear();
-					new Notice("Drift cannot undo this keep, because a file changed.");
-				}
+			const changed = await changedFile();
+			// A newer keep, or a reload, came first.
+			if (last() !== step) return;
+			steps.pop();
+			announce(last());
+			if (changed) {
+				popup.show(`Drift cannot undo this keep, because ${changed} changed.`);
 				return;
 			}
-			clear();
 			for (const snapshot of snapshots) {
 				const path = snapshot.path!;
 				pending.set(path, Object.assign(make(path, snapshot.oldContent, snapshot.newContent), snapshot));
@@ -114,15 +109,22 @@ export function installKeepUndo(plugin: Plugin, pending: Map<string, PendingDiff
 			}
 			rebuildRenameSources(pending);
 			await refresh(snapshots[0]!.path!, previous);
+			popup.show(`Back in the list: ${step.what}`);
 		};
 		// These reviews are closed, so also count a file that a group keep does not include.
 		const {files, renames, unclear, stay} = planKeep(new Map(snapshots.map(review => [review.path!, review as PendingDiff])), snapshots.map(review => review.path!));
 		const summary = destination ? count(1, "rename") : keepSummary({files: [...files, ...stay.map(({path}) => path)], renames, unclear});
-		undo = reopen;
-		button.disabled = false;
-		kept.setText(`Kept ${summary}. `);
-		show();
-		announce({summary, run: () => { void reopen(); }});
-		timer = window.setTimeout(clear, 60000);
+		const step: UndoOffer = {
+			what: destination ? `${snapshots[0]!.path} → ${destination}` : snapshots.length === 1 ? snapshots[0]!.path! : summary,
+			run: () => {
+				if (running) return;
+				running = true;
+				void reopen().finally(() => { running = false; });
+			},
+		};
+		steps.push(step);
+		trim();
+		popup.show(`Kept ${summary}.`, step.run);
 	};
+	return {record, trim};
 }

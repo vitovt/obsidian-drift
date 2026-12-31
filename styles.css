@@ -644,7 +644,10 @@ body:has(.diff-view-filepath:hover) .tooltip {
 .drift-modes {
 	display: flex;
 	gap: 5px;
-	margin-inline-end: auto;
+}
+
+.drift-review-bar .drift-undo-keep {
+	margin-inline: 8px auto;
 }
 
 .drift-modes button[aria-pressed="false"]::before {
@@ -710,9 +713,17 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	flex-wrap: wrap;
 }
 
+/* With the view buttons, all of this must stay on one line in a tab of usual width. */
 .drift-overview-tools input {
 	flex: 1;
-	min-width: 130px;
+	min-width: 110px;
+}
+
+.drift-overview-tools select {
+	flex: 1 1 120px;
+	min-width: 0;
+	max-width: max-content;
+	text-overflow: ellipsis;
 }
 
 .drift-bulk span {
@@ -973,15 +984,33 @@ body:has(.diff-view-filepath:hover) .tooltip {
 	flex-wrap: wrap;
 }
 
-/* Below the list, so that it never moves a button under the pointer. */
-.drift-undo-bar {
+/* Over the page, so that it takes no space from the list and moves nothing. */
+.drift-undo-popup {
+	position: fixed;
+	bottom: 48px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: var(--layer-notice);
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	flex-shrink: 0;
-	padding: 6px 12px;
-	border-top: 1px solid var(--background-modifier-border);
+	gap: 12px;
+	max-width: 90vw;
+	padding: 8px 14px;
+	border: 1px solid var(--background-modifier-border-hover);
+	border-radius: var(--radius-m);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	box-shadow: var(--shadow-s);
 	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
+}
+
+.drift-undo-popup button {
+	flex-shrink: 0;
+}
+
+.drift-empty-actions {
+	text-align: center;
 }
 
 /* Structural cues stay visible even when a theme replaces button colors. */

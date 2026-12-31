@@ -54,8 +54,8 @@ describe("Keep a folder with possible renames", () => {
     await folderButton("Vault root").click();
     await $(".drift-keep-modal").$("button=Keep 1 file + 7 renames").click();
     await browser.waitUntil(async () => (await pending()) === 8);
-    expect(await $(".drift-undo-bar").getText()).toContain("Kept 1 file + 7 renames.");
-    await $(".drift-undo-bar").$("button=Undo keep").click();
+    expect(await $(".drift-undo-popup").getText()).toContain("Kept 1 file + 7 renames.");
+    await $(".drift-undo-popup").$("button=Undo keep").click();
     await browser.waitUntil(async () => (await pending()) === 23);
     expect(await ObsidianApp.readFileFromVault("Area/Lesson 1.md")).toBe("current");
   });
