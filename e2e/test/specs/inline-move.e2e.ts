@@ -44,6 +44,17 @@ describe("Inline move review", () => {
       expect(from!.left).toBe(to!.left);
     }
     expect(await $(".diff-view-revert-btn").isExisting()).toBe(false);
+    // The order stays the same after the list changes.
+    for (let i = 0; i < 2; i++) {
+      expect(await browser.execute(() => [...document.querySelectorAll<HTMLElement>(".drift-has-move .diff-view-actions > button")]
+        .filter(button => button.offsetWidth).map(button => button.innerText || button.ariaLabel)))
+        .toEqual(["Drift cannot open this file.", "No, different files", "Yes, keep", "More actions"]);
+      await browser.execute(() => {
+        // @ts-expect-error Obsidian global
+        const plugin = app.plugins.plugins.drift;
+        plugin.getExistingDiffView().syncFiles(plugin.pendingDiffs);
+      });
+    }
     await browser.saveScreenshot("/tmp/drift-stage8-review.png");
     await browser.execute(() => {
       // @ts-expect-error Obsidian global

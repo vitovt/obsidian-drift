@@ -44,8 +44,9 @@ export class InlineMove {
 		this.button.addEventListener("click", () => this.decide());
 	}
 
+	/** Take the place of the hidden Keep button, so the main button is at the same place for all files. */
 	attach(actions: HTMLElement): void {
-		actions.prepend(this.button);
+		actions.insertBefore(this.button, actions.querySelector(".diff-view-btn-accept"));
 	}
 
 	start(): void {
