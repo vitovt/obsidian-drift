@@ -504,5 +504,6 @@ These rules replace the undo rows in sections 1, 2 and 8. The area below the lis
 | Popup after a keep, for 10 seconds | Kept 1 file. **Undo keep** |
 | Popup after an undo | Back in the list: Work/a.md |
 | A file changed after the keep | Drift cannot undo this keep, because Work/a.md changed. |
+| Setting | **Keeps that you can undo**: A folder keep counts as one. After a restart, you cannot undo older keeps. |
 
 The popup is at the bottom center, because messages of Obsidian at the top right would cover the **Keep** button in **One by one**.

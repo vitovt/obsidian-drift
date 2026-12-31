@@ -7,6 +7,8 @@ import {keepSummary, planKeep} from "./keepAsIs";
 import {count} from "./reviewActions";
 import {UndoPopup} from "./undoPopup";
 
+export const undoLimits = {min: 1, max: 50};
+
 export type RecordKeep = (reviews: PendingDiff[], destination?: string) => void;
 
 /** One keep that can be undone. */

@@ -102,6 +102,22 @@ describe("Undo keep", () => {
     });
   });
 
+  it("forgets the oldest keeps above the limit in the settings", async () => {
+    await keepRow("a.md");
+    await keepRow("c.md");
+    const limit = (value: number) => browser.execute(async (keeps: number) => {
+      // @ts-expect-error Obsidian global
+      const plugin = app.plugins.plugins.drift;
+      plugin.settings.undoKeeps = keeps;
+      await plugin.saveSettings();
+    }, value);
+    await limit(1);
+    await ObsidianApp.undoKeep();
+    await popupText("Back in the list: c.md");
+    expect(await $(".drift-undo-keep").isEnabled()).toBe(false);
+    await limit(10);
+  });
+
   it("stays available after the last file closes the tab", async () => {
     await seed(["a.md", "c.md"]);
     await ObsidianApp.focusDiffTab();

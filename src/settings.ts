@@ -7,6 +7,7 @@ import {displayNames, viewNames, type ViewMode} from "./viewModes";
 import type ExternalDiffPlugin from "./main";
 import {DEFAULT_EXPORT_TEMPLATE} from "./export/filename";
 import {addExportSettings} from "./export/settings";
+import {undoLimits} from "./undoKeep";
 
 export const DEFAULT_MANUAL_EDITOR_EVENTS = "input.type\ninput.paste\ndelete\nundo\nredo";
 
@@ -33,6 +34,7 @@ export interface ExternalDiffSettings {
 	ignoreList: string;
 	focusDiffOnChange: boolean;
 	reviewShortcuts: boolean;
+	undoKeeps: number;
 	defaultView: ViewMode | "Automatic";
 	reviewContextLines: ReviewContext;
 	customReviewContext?: number;
@@ -63,6 +65,7 @@ export const DEFAULT_SETTINGS: ExternalDiffSettings = {
 	ignoreList: "",
 	focusDiffOnChange: false,
 	reviewShortcuts: true,
+	undoKeeps: 10,
 	defaultView: "Automatic",
 	reviewContextLines: 3,
 	wordWrap: false,
@@ -192,6 +195,14 @@ export class ExternalDiffSettingTab extends PluginSettingTab {
 				await plugin.saveSettings();
 			}));
 		toggle(advanced, "trackInAppChanges", "Show my own typing", "Usually off.");
+		new Setting(advanced)
+			.setName("Keeps that you can undo")
+			.setDesc("A folder keep counts as one. After a restart, you cannot undo older keeps.")
+			.addSlider(slider => slider.setLimits(undoLimits.min, undoLimits.max, 1).setValue(settings.undoKeeps).setDynamicTooltip()
+				.onChange(async value => {
+					settings.undoKeeps = value;
+					await plugin.saveSettings();
+				}));
 		addExportSettings(advanced, plugin);
 		new Setting(advanced)
 			.setName("Error log")

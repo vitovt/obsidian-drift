@@ -1,5 +1,5 @@
 import {folderMenu} from "./folderPolicyUI";
-import {installKeepUndo, type RecordKeep, type UndoOffer} from "./undoKeep";
+import {installKeepUndo, undoLimits, type RecordKeep, type UndoOffer} from "./undoKeep";
 import {reviewLifecycle, reviewContent, validRules} from "./folderPolicies";
 import {App, MarkdownView, Modal, Notice, Plugin, Setting, TAbstractFile, TFile} from "obsidian";
 import {EditorView, ViewUpdate} from "@codemirror/view";
@@ -90,6 +90,7 @@ export default class ExternalDiffPlugin extends Plugin {
 	private restoringPath: string | null = null;
 	private recordKeep: RecordKeep;
 	private undoOffer?: UndoOffer;
+	private trimKeeps?: () => void;
 	private reviewOperations?: ReviewOperations;
 	private creationQueue = new CreationQueue((file, internal) => this.handleCreate(file, internal, true));
 
@@ -122,11 +123,12 @@ export default class ExternalDiffPlugin extends Plugin {
 				const view = await this.openDiffTab();
 				view.syncFiles(this.pendingDiffs);
 				view.revealUndo(path, previous);
-			}, () => 10, () => this.getExistingDiffView()?.containerEl, offer => {
+			}, () => this.settings.undoKeeps, () => this.getExistingDiffView()?.containerEl, offer => {
 				this.undoOffer = offer;
 				this.getExistingDiffView()?.showUndo();
 			});
 		this.recordKeep = undo.record;
+		this.trimKeeps = undo.trim;
 
 		this.registerView(DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf, this.settings,
 			() => this.renameMatcher?.status ?? "", () => this.saveSettings(),
@@ -246,6 +248,9 @@ export default class ExternalDiffPlugin extends Plugin {
 		}
 		if (!validContextLines(this.settings.customReviewContext)) delete this.settings.customReviewContext;
 		if (!validContextLines(this.settings.exportContextLines)) this.settings.exportContextLines = 3;
+		if (!Number.isInteger(this.settings.undoKeeps) || this.settings.undoKeeps < undoLimits.min || this.settings.undoKeeps > undoLimits.max) {
+			this.settings.undoKeeps = DEFAULT_SETTINGS.undoKeeps;
+		}
 		this.restoredDiffs = data.pendingDiffs ?? [];
 		this.savedBaselines = data.baselines;
 		this.savedRenameCandidates = data.recentRenameCandidates ?? [];
@@ -254,6 +259,7 @@ export default class ExternalDiffPlugin extends Plugin {
 	async saveSettings() {
 		this.manualEvents = manualEditorEvents(this.settings.manualEditorEvents);
 		this.debugLog.write("settings.changed");
+		this.trimKeeps?.();
 		this.renameMatcher?.schedule();
 		for (const leaf of this.app.workspace.getLeavesOfType(DIFF_VIEW_TYPE)) {
 			if (leaf.view instanceof DiffView) leaf.view.updateSettings();

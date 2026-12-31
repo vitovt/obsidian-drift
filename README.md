@@ -55,6 +55,7 @@ These settings are in **Advanced**:
 | Show changes that plugins make in an open note (experimental) | Off | Includes changes through the Editor API, for example a plugin that adds the title of a link. |
 | — Count these events as my typing | List | See below. |
 | Show my own typing | Off | Includes typing, pasting, and all changes in the editor that Drift does not recognise as Editor API calls. |
+| Keeps that you can undo | 10 | How many keeps **Undo keep** can put back, from 1 to 50. See **Undo a keep** below. |
 | Error log | Off | Writes a log for a bug report. It contains file names, but no note text. **Copy location** also works after you turn the log off. |
 
 If you rename a file that is in the list, it stays in the list with its new name, also if renamed files are not shown.
@@ -279,7 +280,7 @@ After each keep, a popup also shows the button for 10 seconds at the bottom of t
 
 Undo puts comparisons back in the list. It never writes to a file. Drift first compares the text of all files of that keep. If one of them changed, Drift tells you its name and changes nothing, and the next click undoes the keep before it. A file that was changed and then changed back to the same text is not a problem.
 
-Drift remembers the last 10 keeps. Drift forgets all keeps when you reload Drift or close Obsidian. **Undo keep** does not undo **Save my edit**, **Restore old version** or **Move to trash**.
+Drift remembers the last 10 keeps. To change the number, use **Settings → Drift → Advanced → Keeps that you can undo** (1 to 50). Drift forgets all keeps when you reload Drift or close Obsidian. **Undo keep** does not undo **Save my edit**, **Restore old version** or **Move to trash**.
 
 ### Folder rules
 
